@@ -186,12 +186,51 @@ CHECKIN.ui = (function () {
     </div>`;
   }
 
+  /* Medicines: one row per medicine with three large answers (from her Round 1
+     "LA-1c v2 · Option 3"). The assistant fills these rows when you speak;
+     you can also answer each row directly. "What changed?" opens only when needed. */
+  function medsHTML(step) {
+    const st = E.state;
+    const M = C.meds;
+    const focus = new Set(step.focus || []);
+    const sub = st.ui.sub;
+    const rows = sectionFieldIds('meds').map((fid) => {
+      const f = st.fields[fid];
+      if (sub && sub.type === 'edit' && sub.fid === fid) return `<div class="medrow infocus">${fieldHTML(fid)}</div>`;
+      const isNew = f.record == null;
+      const shown = isNew ? f.value : f.record;
+      const [name, ...rest] = (shown || '').split(', ');
+      const how = rest.join(', ');
+      const ms = f.medState;
+      const seg = isNew ? '' : `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${[['listed', M.listed], ['changed', M.changed], ['stopped', M.stopped]].map(([v, l]) =>
+        `<button role="radio" aria-checked="${ms === v}" class="${ms === v ? 'on' : ''}" data-act="medState" data-id="${fid}" data-v="${v}" data-k="ms-${fid}-${v}">${ms === v ? I('check') : ''}<span>${esc(l)}</span></button>`).join('')}</div>`;
+      const c = f.change || {};
+      const panel = ms === 'changed' ? `<div class="medchange" role="group" aria-labelledby="wc-${fid.replace('.', '-')}">
+          <div class="wch"><b id="wc-${fid.replace('.', '-')}">${esc(M.whatChanged)}</b><span>${esc(M.notSure)}</span></div>
+          <div class="wcf">${[['dose', M.dose], ['often', M.often], ['since', M.since]].map(([k, l]) =>
+            `<label><span>${esc(l)}</span><input class="medin" data-fid="${fid}" data-key="${k}" data-k="mc-${fid}-${k}" value="${esc(c[k] || '')}" autocomplete="off"></label>`).join('')}</div>
+        </div>` : '';
+      const note = f.note && !(ms === 'changed' && /^on (your )?record/i.test(f.note)) ? `<div class="note">${esc(f.note)}</div>` : '';
+      const status = f.status && f.status !== 'record' && !(f.status === 'confirmed' && ms) ? pill(f.status) : '';
+      return `<div class="medrow ${focus.has(fid) ? 'infocus' : ''} ${ms === 'stopped' ? 'stopped' : ''}" data-fid="${fid}">
+        <div class="medhead"><div class="medtxt">${isNew ? `<span class="newtag">${esc(M.newTag)}</span>` : ''}<span class="medname">${esc(name)}</span>${how ? `<span class="medhow">${esc(how.charAt(0).toUpperCase() + how.slice(1))}</span>` : ''}</div>
+          <div class="medside">${status}${isNew ? `<button class="linkbtn rm" data-act="removeMed" data-id="${fid}" data-k="rm-${fid}">${I('close')}<span>${esc(M.remove)}</span></button>` : ''}</div></div>
+        ${seg}${panel}${note}${provHTML(f)}
+      </div>`;
+    }).join('');
+    return `<div class="medlist">${rows}</div>
+      <button class="linkbtn addmed" data-act="addMed" data-k="addmed">${I('plus')}<span>${esc(M.add)}</span></button>`;
+  }
+
   function currentHTML(step) {
     const st = E.state;
     const sec = E.SEC[step.section];
     const manual = st.mode === 'manual';
     let inner = '';
-    if (sec.id === 'welcome') {
+    if (sec.id === 'meds') {
+      inner = medsHTML(step);
+      if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
+    } else if (sec.id === 'welcome') {
       inner = welcomeHTML();
     } else if (sec.id === 'review') {
       const R = C.review;
@@ -538,6 +577,7 @@ CHECKIN.ui = (function () {
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer' && st.ui.composer) target = root.querySelector('#composer-input');
+    else if (reason === 'med' && window.__medFocus) { target = root.querySelector(`[data-k="${window.__medFocus}"]`); window.__medFocus = null; }
     else if (reason === 'tree') target = root.querySelector(`[data-act="toggleTree"][data-id="${window.__lastToggle}"]`);
     else if (stepChanged) target = q();
     else if (st.ui.error && reason !== 'voice' && reason !== 'tick') target = root.querySelector('.notice.error [data-k]') || q();
@@ -597,6 +637,9 @@ CHECKIN.ui = (function () {
       case 'restart': V.stopReading(); E.restart(); break;
       case 'stillHere': E.stillHere(); break;
       case 'closeModal': E.closeModal(); break;
+      case 'medState': window.__medFocus = b.dataset.v === 'changed' ? `mc-${id}-dose` : null; E.setMed(id, b.dataset.v); break;
+      case 'removeMed': E.removeMed(id); break;
+      case 'addMed': E.addMed(); break;
       case 'openDoc': E.openDoc(id); break;
       case 'capture': E.capture(); break;
       case 'cancelCamera': E.cancelCamera(); break;
@@ -624,6 +667,7 @@ CHECKIN.ui = (function () {
 
   function onInput(ev) {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
+    if (ev.target.classList.contains('medin')) E.setMedChange(ev.target.dataset.fid, ev.target.dataset.key, ev.target.value);
     if (ev.target.id === 'composer-input') E.state.ui.draft = ev.target.value;
   }
 

@@ -165,6 +165,25 @@ window.CHECKIN = window.CHECKIN || {};
     },
     labelKey: 'What the labels mean',
 
+    /* Medicines: one row each (from Motor-Accessible Intake, LA-1c v2 Option 3)  NEW */
+    meds: {
+      listed: 'Still taking as listed',
+      changed: 'Dose or schedule changed',
+      stopped: 'No longer taking',
+      stoppedNote: 'You’re no longer taking this.',
+      whatChanged: 'What changed?',
+      notSure: 'Not sure? Leave it blank. Your nurse will go over it with you.',
+      dose: 'New dose',
+      often: 'How often',
+      since: 'Since when',
+      sinceNote: (v) => `Changed ${v.toLowerCase()}.`,
+      blankNote: 'You said the dose or schedule changed.',
+      add: 'Add a medicine',
+      remove: 'Remove',
+      newTag: 'New',
+      hintForm: 'Tap an answer for each medicine, or tell me what changed.',
+    },
+
     /* Review: what is shared and what stays behind (D20, D17)  NEW */
     review: {
       sentTitle: 'What Riverbend receives',
@@ -637,9 +656,9 @@ window.CHECKIN = window.CHECKIN || {};
       focus: ['meds.lisinopril', 'meds.metformin', 'meds.propranolol'],
       eyebrow: 'Medications',
       question: 'Are you taking your medicines as listed?',
-      hint: 'Tell me what changed and anything else you take, including vitamins.',
+      hint: 'Tell me what changed and anything else you take, including vitamins. Or answer each one on the left.',
       answers: [
-        { label: 'Yes, all as listed', intent: 'yes', do: ['confirm'], next: 'family.ask' },
+        { label: (s) => (s.medsTouched() ? 'Done with medicines' : 'Yes, all as listed'), intent: 'yes', do: ['confirm'], next: 'family.ask' },
         { label: 'Some things changed', intent: 'change', next: 'meds.listen' },
         notSure(),
       ],
@@ -661,7 +680,7 @@ window.CHECKIN = window.CHECKIN || {};
         { text: 'I’m taking 40 of propranolol now, not 20. And I take vitamin D every morning, and ibuprofen sometimes for my wrist.',
           stream: true, // words appear one by one; fields fill in as they're heard
           do: [{ set: {
-            'meds.propranolol': { value: 'Propranolol 40, twice a day', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg. You said “40.”' },
+            'meds.propranolol': { value: 'Propranolol 40, twice a day', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg. You said “40.”', medState: 'changed', change: { dose: '40', often: 'Twice a day', since: '' } },
             'meds.vitaminD':    { value: 'Vitamin D, every morning', status: 'said', group: 'New' },
             'meds.ibuprofen':   { value: 'Ibuprofen, when needed', status: 'said', group: 'New' },
           } }] },
@@ -676,7 +695,7 @@ window.CHECKIN = window.CHECKIN || {};
       question: 'Is that 40 mg of propranolol, twice a day?',
       hint: 'Your record says 20 mg. I want to make sure the dose is right.',
       answers: [
-        { label: 'Yes, 40 mg', intent: 'yes', do: [{ set: { 'meds.propranolol': { value: 'Propranolol 40 mg, twice a day', status: 'said', note: 'On your record: 20 mg.' } } }] },
+        { label: 'Yes, 40 mg', intent: 'yes', do: [{ set: { 'meds.propranolol': { value: 'Propranolol 40 mg, twice a day', status: 'said', note: 'On your record: 20 mg.', change: { dose: '40 mg', often: 'Twice a day', since: '' } } } }] },
         { label: 'No, a different dose', intent: 'change', do: [{ edit: 'meds.propranolol', placeholder: 'Dose and how often' }] },
         { label: 'I’m not sure', style: 'link', intent: 'unsure', do: [{ flag: ['meds.propranolol'], to: 'nurse', note: 'On your record: 20 mg. You weren’t sure of the new dose.' }] },
       ],

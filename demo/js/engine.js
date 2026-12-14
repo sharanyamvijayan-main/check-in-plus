@@ -81,6 +81,7 @@ CHECKIN.engine = (function () {
     answered: (sec, keys) => keys.filter((k) => st.fields[`${sec}.${k}`].value != null).length,
     flagged: () => flagged(),
     missing: () => SEC_ORDER.filter((id) => id !== 'review' && !st.done[id]),
+    medsTouched: () => Object.values(st.fields).some((f) => f.sec === 'meds' && f.medState && f.status !== 'record'),
   };
   const val = (x) => (typeof x === 'function' ? x(H) : x);
 
@@ -180,6 +181,7 @@ CHECKIN.engine = (function () {
       const f = st.fields[fid];
       if (!f || f.value == null) continue;
       if (['record', 'said', 'card', 'check', 'unreadable', null].includes(f.status)) f.status = 'confirmed';
+      if (f.sec === 'meds' && f.record != null && !f.medState) f.medState = 'listed';
     }
   }
 
@@ -510,6 +512,62 @@ CHECKIN.engine = (function () {
   }
   function cancelCamera() { st.ui.camera = null; emit(); }
 
+  /* ── Medicines: one row each, answered directly on the form ──
+     Still taking as listed / Dose or schedule changed / No longer taking.
+     A tap on the form is the patient's own answer, so it counts as confirmed. */
+  const drugName = (v) => (v || '').split(/\s\d/)[0];
+  function syncMed(f) {
+    if (f.medState === 'listed') { f.value = f.record; f.status = 'confirmed'; f.note = null; }
+    else if (f.medState === 'stopped') { f.value = f.record; f.status = 'confirmed'; f.note = F.COPY.meds.stoppedNote; }
+    else if (f.medState === 'changed') {
+      const c = f.change || {};
+      const how = (f.record || '').split(', ').slice(1).join(', ');
+      if (c.dose) {
+        f.value = `${drugName(f.record)} ${c.dose}, ${(c.often || how).toLowerCase()}`;
+        if (f.origin !== 'assistant') f.status = 'confirmed';   // the patient typed it: their own answer
+        else if (f.status === 'nurse') f.status = 'said';
+        f.note = `${F.COPY.onRecord(f.record)}${c.since ? ' ' + F.COPY.meds.sinceNote(c.since) : ''}`.replace('..', '.');
+      } else { f.status = 'nurse'; f.note = F.COPY.meds.blankNote; f.flagTitle = `${drugName(f.record)} dose`; }
+    }
+  }
+  const setMed = (...a) => tx(() => _setMed(...a));
+  function _setMed(fid, v) {
+    touch();
+    const f = st.fields[fid];
+    if (!f || f.record == null) return;
+    f.medState = f.medState === v && v !== 'changed' ? f.medState : v;
+    if (v === 'changed') f.change = f.change || { dose: '', often: '', since: '' };
+    else f.change = null;
+    f.origin = v === 'listed' ? 'record' : 'you';
+    syncMed(f);
+    st.flash.push(fid);
+    emit('med');
+  }
+  // Typing in the "What changed?" boxes: saved quietly (no redraw while typing)
+  function setMedChange(fid, key, val) {
+    const f = st.fields[fid];
+    if (!f || f.medState !== 'changed') return;
+    f.change = Object.assign({}, f.change, { [key]: val.trim() });
+    f.origin = 'you';
+    syncMed(f);
+  }
+  const removeMed = (...a) => tx(() => _removeMed(...a));
+  function _removeMed(fid) {
+    touch();
+    const f = st.fields[fid];
+    if (!f || f.record != null) return;
+    Object.assign(f, { value: null, hidden: true, status: null, note: null, origin: null, group: null });
+    emit('med');
+  }
+  function addMed() {
+    touch();
+    const step = cur();
+    const i = (step.answers || []).findIndex((a) => a.intent === 'change');
+    if (st.mode !== 'manual' && step.id === 'meds.ask' && i >= 0) { answer(i); return; }
+    const slot = Object.keys(st.fields).find((id) => st.fields[id].sec === 'meds' && st.fields[id].value == null);
+    if (slot) { st.fields[slot].hidden = false; editField(slot); }
+  }
+
   /* ── Go to any section from the list on the left ─────── */
   const jumpTo = (...a) => tx(() => _jumpTo(...a));
   function _jumpTo(sec) {
@@ -652,7 +710,7 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, openDoc, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    cur, flagged, sectionFlags, openDoc, setMed, setMedChange, removeMed, addMed, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

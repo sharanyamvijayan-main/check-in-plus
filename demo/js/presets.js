@@ -40,6 +40,11 @@ CHECKIN.presets = (function () {
   add('Labels', 'l1', 'After confirming: what the assistant added or changed', 'meds.confirm', (e) => { e.answer(0); e.jumpTo('meds'); });
   add('Labels', 'l2', 'What the labels mean (key)', 'contact.confirm', (e) => e.openDoc('labels'));
 
+  /* Medicines: answered row by row */
+  add('Medicines', 'md1', 'Medicines: one row each, nothing answered yet', 'meds.ask');
+  add('Medicines', 'md2', 'Medicines: dose changed, details open', 'meds.ask', (e) => { e.setMed('meds.lisinopril', 'listed'); e.setMed('meds.metformin', 'listed'); e.setMed('meds.propranolol', 'changed'); e.setMedChange('meds.propranolol', 'dose', '30 mg'); e.setMedChange('meds.propranolol', 'often', 'Twice a day'); e.setMedChange('meds.propranolol', 'since', 'About 2 weeks ago'); e.emit('med'); });
+  add('Medicines', 'md3', 'Medicines: filled by the assistant from one spoken answer', 'meds.confirm');
+
   /* Updating something */
   add('Updating something', 'u1', 'What would you like to update?', 'personal.confirm', (e) => e.answer(1));
   add('Updating something', 'u2', 'Editing a field', 'personal.confirm', (e) => { e.answer(1); e.chooseField('personal.language'); e.setDraft('Spanish'); e.emit('edit'); });
