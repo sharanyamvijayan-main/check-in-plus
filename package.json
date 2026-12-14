@@ -1,0 +1,9 @@
+{
+  "name": "check-in-plus",
+  "private": true,
+  "type": "module",
+  "description": "Optional live AI function for the Check-in+ prototype. The demo itself needs no build or install.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest"
+  }
+}
