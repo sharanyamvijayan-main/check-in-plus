@@ -51,8 +51,59 @@ window.CHECKIN = window.CHECKIN || {};
   };
 
   /* ── Copy used by the engine for shared states ───────────────── */
+  /* Full-screen choice: assistant or form  NEW (replaces the split welcome) */
+  const CHOOSE = {
+    title: 'How would you like to check in today?',
+    lead: `Hi, ${S.patient.first}. Both ways send the same information to ${S.clinic.short}. You can switch at any time.`,
+    assist: { title: 'With the assistant', button: 'Use the assistant',
+      points: ['What we have from your last visit is filled in. You confirm it, change it, or let staff fix it.', 'Answer by talking, tapping, or typing.', 'It’s an AI tool, not a person. Nothing is sent until you check it.'] },
+    manual: { title: 'On my own', button: 'Fill in the form myself',
+      points: ['The same questions on one form.', 'Tap and type your answers.', 'No AI is used.'] },
+    note: 'Choosing the assistant means you agree to how it works. You only agree once.',
+    more: 'How the assistant works and your privacy',
+  };
+
   const COPY = {
     product: 'Check-in+',
+    chat: {
+      assistant: 'Assistant',
+      ai: 'AI',
+      you: 'You',
+      helperName: (h) => (h.name ? `${h.name} (helping)` : 'Helper'),
+      helping: (h) => `Helping: ${h.name ? `${h.name}, ` : ''}${h.rel.toLowerCase()}`,
+      placeholder: 'Type a message',
+      send: 'Send',
+      speak: 'Speak',
+      stop: 'Stop',
+      focusPick: 'Tap what’s new or different below, or tell me.',
+      changesTitle: `What’s changed since ${S.visit.lastVisit}`,
+      updated: 'Updated',
+      added: 'New',
+      visit: 'Today’s visit',
+      forStaff: 'For staff',
+      same: `Everything else is the same as ${S.visit.lastVisit}.`,
+      answered: (n) => `You also answered ${n} questions about screening, family history and consents.`,
+      change: 'Change',
+      seeAll: 'Show everything I entered',
+      hideAll: 'Hide',
+      receives: 'What Riverbend receives and what stays behind',
+      helpedBy: (h) => `Answered with help from ${h.name ? `${h.name} (${h.rel.toLowerCase()})` : `a ${h.rel.toLowerCase()}`}.`,
+      cleared: 'This conversation was cleared from the device when you submitted.',
+      liveUpdated: (n) => `Live AI filled in ${n} ${n === 1 ? 'answer' : 'answers'} from what you said. Please check ${n === 1 ? 'it' : 'them'} below.`,
+      liveNothing: 'Live AI didn’t find anything to fill in. You can say it another way or choose an answer.',
+    },
+    card: {
+      fromVisit: `From your last visit on ${S.visit.lastVisit}`,
+      wrong: 'This isn’t right. Staff can fix it',
+      wrongNote: 'You said this isn’t right. Staff will update it with you.',
+      chooseHint: 'Tap what changed',
+      useAssistant: 'Use the assistant instead',
+      useForm: 'Switch to the form',
+      sections: 'All sections',
+      closeSections: 'Close',
+      handsFree: 'Hands-free is on',
+      handsFreeHint: 'Listening after each question',
+    },
     panelTitle: 'Check-in assistant',
     switchManual: 'Switch to manual check-in',
     speak: 'Speak your response',
@@ -90,7 +141,7 @@ window.CHECKIN = window.CHECKIN || {};
     /* Moving around  NEW */
     back: 'Back',
     forward: 'Forward',
-    forwardOff: 'Answer this question to go forward, or choose a section on the left.',
+    forwardOff: 'Answer this question to go forward.',
     revisit: 'You checked this section already. Change anything that isn’t right.',
     showSections: (n) => `Show sections 1–${n}`,
     hideSections: 'Hide',
@@ -117,6 +168,7 @@ window.CHECKIN = window.CHECKIN || {};
       noMic:            { title: 'No microphone found.', text: 'You can type your response or choose an answer.' },
       noSpeech:         { title: 'I didn’t hear anything.', text: 'Try again when you’re ready, or type or choose an answer.', action: 'Try again' },
       voiceNetwork:     { title: 'Voice needs an internet connection.', text: 'You can type your response or choose an answer.' },
+      liveFailed:       { title: 'The live AI didn’t respond.', text: 'Nothing was changed. Try again, choose an answer, or turn live AI off in Accessibility settings.' },
       voiceFailed:      { title: 'Voice stopped working.', text: 'Try again, or type or choose an answer.', action: 'Try again' },
       camera:           { title: 'The camera isn’t available.', text: 'You can use the insurance on file instead, or show your card at the front desk.' },
       incomplete:       { title: 'Some sections aren’t checked yet.', text: 'Finish them before you submit, or ask staff for help.' },
@@ -154,11 +206,14 @@ window.CHECKIN = window.CHECKIN || {};
     /* Simulation and integration labels (shown in the interface) */
     simulatedBadge: 'Simulated assistant',
     simulatedNote: 'Responses are scripted for this prototype. Nothing you enter leaves your browser.',
+    liveBadge: 'Live AI demo · sends text to Anthropic’s API · use the fictional patient only',
+    liveNote: 'Live AI is on: what you type or say is sent to Anthropic’s API to fill in the form. Use the fictional patient only. Never enter real health information.',
     proposedBadge: 'Proposed integration · not connected',
 
     /* Where an answer came from, shown under confirmed answers (D19)  NEW */
     prov: {
       assistant: 'Added by the assistant from what you said',
+      helper: (n) => `Added by the assistant from what ${n || 'your helper'} said`,
       you: 'You entered this',
       card: 'Read from your card',
       was: (v) => `Was: ${v}`,
@@ -210,9 +265,9 @@ window.CHECKIN = window.CHECKIN || {};
       gone: 'No longer have this',
       goneNote: 'You said you no longer have this.',
       empty: 'None added',
-      add: { condition: 'Add a condition', surgery: 'Add a surgery', hospital: 'Add a hospital stay' },
-      title: { condition: 'Add a condition', surgery: 'Add a surgery', hospital: 'Add a hospital stay', famcond: (who) => `Another condition for: ${who}` },
-      search: { condition: 'Search conditions', surgery: 'Search surgeries', famcond: 'Search conditions' },
+      add: { condition: 'Add a condition', surgery: 'Add a surgery', hospital: 'Add a hospital stay', allergy: 'Add an allergy' },
+      title: { condition: 'Add a condition', surgery: 'Add a surgery', hospital: 'Add a hospital stay', allergy: 'Add an allergy', famcond: (who) => `Another condition for: ${who}` },
+      search: { condition: 'Search conditions', surgery: 'Search surgeries', allergy: 'Search allergies', famcond: 'Search conditions' },
       searchHint: 'Type the first few letters. Everyday names and medical names both work.',
       noMatch: 'No match. Check the first few letters, or tell your nurse.',
       notFound: 'I can’t find it on the list',
@@ -224,13 +279,18 @@ window.CHECKIN = window.CHECKIN || {};
       when: 'When?',
       started: 'When did it start?',
       reason: 'What was it for?',
-      save: { condition: 'Add condition', surgery: 'Add surgery', hospital: 'Add hospital stay', famcond: 'Add condition' },
+      save: { condition: 'Add condition', surgery: 'Add surgery', hospital: 'Add hospital stay', allergy: 'Add allergy', famcond: 'Add condition' },
       hospitalAdded: 'Hospital stay added.',
       change: 'Change',
       cancel: 'Cancel',
       remove: 'Remove',
       optional: 'optional',
       famHint: 'Tap any that apply. You can choose more than one.',
+      allergies: 'Allergies',
+      still: 'Still allergic',
+      notAnymore: 'Not anymore',
+      reaction: 'What happens?',
+      allergyNote: 'New allergy. Your nurse will confirm it with you.',
       noneKnown: 'None known',
       unsure: 'Not sure',
       noSiblings: 'No siblings',
@@ -392,6 +452,36 @@ window.CHECKIN = window.CHECKIN || {};
   const notSure = (label = 'I’m not sure') => ({ label, style: 'link', intent: 'unsure', do: ['unsure'] });
   const askStaff = { label: 'Ask staff a question', style: 'link', intent: 'staff', do: ['staff'] };
 
+  /* Clarifying questions used from two places */
+  const unitStep = (id, next) => ({ id, section: 'meds', clarify: true,
+    when: (s) => s.status('meds.propranolol') === 'check',
+    focus: ['meds.propranolol'],
+    eyebrow: 'Propranolol',
+    question: 'Is that 40 mg of propranolol, twice a day?',
+    hint: 'Your record says 20 mg. I want to make sure the dose is right.',
+    answers: [
+      { label: 'Yes, 40 mg', intent: 'yes', do: [{ set: { 'meds.propranolol': { value: 'Propranolol 40 mg, twice a day', status: 'said', note: 'On your record: 20 mg.', change: { dose: '40 mg', often: 'Twice a day', since: '' } } } }] },
+      { label: 'No, a different dose', intent: 'change', do: [{ edit: 'meds.propranolol', placeholder: 'Dose and how often' }] },
+      { label: 'I’m not sure', style: 'link', intent: 'unsure', do: [{ flag: ['meds.propranolol'], to: 'nurse', note: 'On your record: 20 mg. You weren’t sure of the new dose.' }] },
+    ],
+    next,
+  });
+  const dosesStep = (id, next) => ({ id, section: 'meds', clarify: true,
+    when: (s) => !!s.v('meds.vitaminD') && !/\d/.test(s.v('meds.vitaminD')),
+    focus: ['meds.vitaminD', 'meds.ibuprofen'],
+    eyebrow: 'New medicines',
+    question: 'How much vitamin D and ibuprofen do you take?',
+    hint: 'Check the bottles if you have them with you.',
+    answers: [notSure()],
+    samples: [
+      { text: 'A thousand units of vitamin D. The ibuprofen is 200, I think.',
+        do: [{ set: {
+          'meds.vitaminD':  { value: 'Vitamin D 1,000 units, every morning', status: 'said' },
+          'meds.ibuprofen': { value: 'Ibuprofen 200 mg, when needed', status: 'nurse', note: 'You said “I think 200.”' } } }] },
+    ],
+    next,
+  });
+
   /* ── Steps, in order ─────────────────────────────────────────── */
   const STEPS = [
 
@@ -402,66 +492,82 @@ window.CHECKIN = window.CHECKIN || {};
       lead: ['Hi, I’m Riverbend’s check-in assistant. I’m an AI tool, not a person.'],
       eyebrow: 'Welcome',
       question: 'How would you like to check in today?',
-      hint: 'Choosing the assistant means you agree to how it works, as described on the left. You only need to agree once.',
+      hint: 'Choosing the assistant means you agree to how it works. You only need to agree once.',
       choices: true,
       answers: [
-        { label: 'Use the assistant', desc: 'I agree to how it works. I’ll answer in my own words and confirm what it fills in.', intent: 'yes', next: 'personal.confirm' },
+        { label: 'Use the assistant', desc: 'I agree to how it works. I’ll answer in my own words and confirm what it fills in.', intent: 'yes', next: 'chat.who' },
         { label: 'Continue without the assistant', desc: 'I’ll fill in the form myself. Same questions, no AI.', intent: 'no', do: ['manual'] },
         { label: 'What can the assistant do?', style: 'link', intent: 'about', do: ['about'] },
         askStaff,
       ],
     },
 
-    /* 2 · Personal information (F-02) */
-    { id: 'personal.confirm', section: 'personal',
-      lead: [`Welcome, ${S.patient.first}. Let’s review your information from your last visit.`],
-      focus: ['personal.legalFirst', 'personal.legalLast', 'personal.dob', 'personal.sex', 'personal.language', 'personal.interpreter', 'personal.preferred'],
-      eyebrow: 'Personal information',
-      question: 'Is your personal information still correct?',
-      hint: 'You can tell me what has changed or edit your information directly.',
+    /* Chat · who is answering (companion)  NEW */
+    { id: 'chat.who', section: 'welcome',
+      eyebrow: 'Getting started',
+      question: 'Who’s answering today?',
+      hint: `If someone is helping you, I’ll note who answered. Only ${S.patient.first} can agree to consents.`,
       answers: [
-        { label: 'Yes, everything is correct', intent: 'yes', do: ['confirm'] },
-        { label: 'I need to update something', intent: 'change', do: ['update'] },
-        notSure(),
+        { label: `I’m ${S.patient.first}`, intent: 'yes', do: [{ helper: null }], next: 'chat.open' },
+        { label: 'I’m helping someone', intent: 'change', next: 'chat.helper' },
       ],
-      next: 'contact.confirm',
+      next: 'chat.open',
+    },
+    { id: 'chat.helper', section: 'welcome',
+      eyebrow: 'Getting started',
+      question: 'How do you know the person checking in?',
+      hint: 'Tap one, or tell me your name and how you know them.',
+      answers: [
+        { label: 'Son or daughter', do: [{ helper: { rel: 'Son or daughter' } }] },
+        { label: 'Spouse or partner', do: [{ helper: { rel: 'Spouse or partner' } }] },
+        { label: 'Caregiver', do: [{ helper: { rel: 'Caregiver' } }] },
+        { label: 'Other family or friend', do: [{ helper: { rel: 'Family or friend' } }] },
+      ],
+      samples: [{ text: `I’m Alex, ${S.patient.first}’s son.`, do: [{ helper: { name: 'Alex', rel: 'Son' } }] }],
+      next: 'chat.open',
     },
 
-    /* 3 · Contact  NEW (question before F-03) */
-    { id: 'contact.confirm', section: 'contact',
-      focus: ['contact.address', 'contact.phone', 'contact.email', 'contact.ecName', 'contact.ecRel', 'contact.ecPhone'],
-      eyebrow: 'Contact',
-      question: 'Is your contact information still correct?',
-      hint: 'Your emergency contact is who the clinic calls if something happens during your visit.',
+    /* Chat · one open question first. One answer can fill many fields; then only what's unclear is asked.  NEW */
+    { id: 'chat.open', section: 'reason',
+      eyebrow: 'What’s changed',
+      question: (s) => (s.helper() ? `What’s changed for ${S.patient.first} since the last visit on ${S.visit.lastVisit}, and what brings them in today?`
+        : `What’s changed since your last visit on ${S.visit.lastVisit}, and what brings you in today?`),
+      hint: 'Say it in your own words, all at once if you like. I’ll fill in the form and only ask about what isn’t clear.',
       answers: [
-        { label: 'Yes, it’s all correct', intent: 'yes', do: ['confirm'] },
-        { label: 'I need to update something', intent: 'change', do: ['update'] },
-        notSure(),
+        { label: 'Nothing’s changed. Just my checkup', intent: 'no', do: [{ set: { 'reason.inWords': { value: 'Annual checkup', status: 'said' } } }] },
+        { label: 'I’m not sure what’s changed', style: 'link', intent: 'unsure', do: [{ set: { 'reason.inWords': { value: 'Annual checkup', status: 'said' } } }],
+          leadAfter: 'No problem. I’ll show you your record so you can check it.' },
       ],
-      // Choosing "Emergency contact" in the update list goes to a conversation, not a plain edit.
-      updateRoutes: { 'contact.ecName': 'contact.ecWho' },
       samples: [
-        { text: 'My daughter Maya is my emergency contact now. Her number is 541-555-0110.',
+        { text: 'My hands have been shaking more, mostly in the mornings, and it’s harder to button my shirts. I’m taking 40 of propranolol now, not 20, and I started vitamin D and sometimes ibuprofen for my wrist. Oh, and my daughter Maya is my emergency contact now. Her number is 541-555-0110.',
+          stream: true,
           do: [{ set: {
-            'contact.address': { status: 'confirmed' },
-            'contact.phone':   { status: 'confirmed' },
+            'reason.inWords':  { value: 'Yearly checkup. Hands shaking more, mostly in the mornings; harder to button shirts.', status: 'said' },
+            'reason.symptom1': { value: 'Hand tremor, worse in the mornings', status: 'said' },
+            'reason.symptom2': { value: 'Trouble with buttons and small tasks', status: 'said' },
+            'symptoms.symptom1': { value: 'Hand tremor, worse in the mornings', status: 'said' },
+            'symptoms.symptom2': { value: 'Trouble with buttons and small tasks', status: 'said' },
+            'meds.propranolol': { value: 'Propranolol 40, twice a day', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg. You said “40.”', medState: 'changed', change: { dose: '40', often: 'Twice a day', since: '' } },
+            'meds.vitaminD':    { value: 'Vitamin D, every morning', status: 'said', group: 'New' },
+            'meds.ibuprofen':   { value: 'Ibuprofen, when needed', status: 'said', group: 'New' },
             'contact.ecName':  { value: 'Maya  ·  last name?', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
             'contact.ecRel':   { value: 'Daughter', status: 'said' },
             'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
           } }],
-          next: 'contact.ecLast' },
+          outcome: 'Added: reason for visit, 2 symptoms, 3 medicine changes, new emergency contact.',
+          leadAfter: 'A few quick questions so it’s right.' },
       ],
-      next: 'insurance.photo',
+      next: 'contact.ecLast',
     },
 
     /* 3 · Who is the new emergency contact?  NEW */
-    { id: 'contact.ecWho', section: 'contact',
+    { id: 'contact.ecWho', section: 'contact', clarify: true,
       focus: ['contact.ecName', 'contact.ecRel', 'contact.ecPhone'],
       eyebrow: 'Emergency contact',
       question: 'Who is your new emergency contact?',
       hint: 'Tell me their name, how they’re related to you, and their phone number.',
       answers: [
-        { label: 'Keep my current contact', style: 'link', intent: 'no', do: ['confirm'], next: 'insurance.photo' },
+        { label: 'Keep my current contact', style: 'link', intent: 'no', do: ['confirm'], next: 'record.details' },
       ],
       samples: [
         { text: 'My daughter Maya. Her number is 541-555-0110.',
@@ -472,10 +578,12 @@ window.CHECKIN = window.CHECKIN || {};
           } }],
           next: 'contact.ecLast' },
       ],
+      next: 'contact.ecLast',
     },
 
     /* 3 · Missing last name (F-03). No guessed surname. */
-    { id: 'contact.ecLast', section: 'contact',
+    { id: 'contact.ecLast', section: 'contact', clarify: true,
+      when: (s) => /last name\?/.test(s.v('contact.ecName') || ''),
       focus: ['contact.ecName', 'contact.ecRel', 'contact.ecPhone'],
       eyebrow: 'Emergency contact',
       question: 'What is Maya’s last name?',
@@ -487,38 +595,11 @@ window.CHECKIN = window.CHECKIN || {};
       ],
       // Typing a single word here is treated as the last name.
       understandsLastName: true,
-      next: 'insurance.photo',
-    },
-
-    /* 4 · Insurance card photo  NEW (step before F-04) */
-    { id: 'insurance.photo', section: 'insurance',
-      focus: ['insurance.company', 'insurance.plan', 'insurance.memberId', 'insurance.policyholder', 'insurance.group'],
-      eyebrow: 'Insurance card',
-      question: 'Can you take a photo of the front of your insurance card?',
-      hint: 'I’ll check it against the insurance on file, so you don’t have to read out the numbers.',
-      answers: [
-        { label: 'Take a photo', intent: 'yes', do: ['retake'], next: 'insurance.group' },
-        { label: 'Use the insurance on file', intent: 'no', next: 'insurance.confirm' },
-        notSure('I don’t have my card'),
-      ],
-      next: 'reason.ask',
-    },
-
-    /* 4 · No photo: confirm insurance on file  NEW */
-    { id: 'insurance.confirm', section: 'insurance',
-      focus: ['insurance.company', 'insurance.plan', 'insurance.memberId', 'insurance.policyholder', 'insurance.group'],
-      eyebrow: 'Insurance and billing',
-      question: `Is your insurance still ${S.record.insurance.company.value}, ${S.record.insurance.plan.value}?`,
-      answers: [
-        { label: 'Yes, that’s correct', intent: 'yes', do: ['confirm'] },
-        { label: 'I need to update something', intent: 'change', do: ['update'] },
-        notSure(),
-      ],
-      next: 'reason.ask',
+      next: 'reason.onset',
     },
 
     /* 4 · Group number unreadable (F-04) */
-    { id: 'insurance.group', section: 'insurance',
+    { id: 'insurance.group', section: 'insurance', clarify: true,
       lead: ['Your insurance plan and member ID match the information on file.'],
       focus: ['insurance.group'],
       cardCrop: 'Insurance card · Group number',
@@ -531,35 +612,12 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Retake photo', style: 'link', intent: 'retry', do: ['retake'], next: 'insurance.group' },
         notSure(),
       ],
-      next: 'reason.ask',
-    },
-
-    /* 5 · Reason for visit  NEW (question before F-05) */
-    { id: 'reason.ask', section: 'reason',
-      focus: ['reason.inWords'],
-      eyebrow: 'Reason for visit',
-      question: `Is there anything you’d like ${S.visit.clinician} to know about today?`,
-      hint: 'Your booking says annual physical. You can add symptoms or questions.',
-      answers: [
-        { label: 'Just my annual checkup', intent: 'no',
-          do: [{ set: { 'reason.inWords': { value: 'Annual checkup', status: 'said' } } }],
-          next: 'symptoms.falls' },
-      ],
-      samples: [
-        { text: 'It’s my yearly checkup, but my hands have been shaking more, mostly in the mornings, and it’s harder to button my shirts.',
-          do: [{ set: {
-            'reason.inWords':  { value: 'Yearly checkup. My hands have been shaking more, mostly in the mornings, and it’s harder to button my shirts.', status: 'said' },
-            'reason.symptom1': { value: 'Hand tremor, worse in the mornings', status: 'said' },
-            'reason.symptom2': { value: 'Trouble with buttons and small tasks', status: 'said' },
-            'symptoms.symptom1': { value: 'Hand tremor, worse in the mornings', status: 'said' },
-            'symptoms.symptom2': { value: 'Trouble with buttons and small tasks', status: 'said' },
-          } }],
-          next: 'reason.onset' },
-      ],
+      next: 'history.confirm',
     },
 
     /* 5 · When it started (F-05) */
-    { id: 'reason.onset', section: 'reason',
+    { id: 'reason.onset', section: 'reason', clarify: true,
+      when: (s) => !!s.v('symptoms.symptom1') && !s.v('reason.onset'),
       focus: ['reason.onset'],
       note: 'Also added to Symptoms and screening.',
       eyebrow: 'When it started',
@@ -579,8 +637,8 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 6 · Daily life (F-06). Only if a symptom was mentioned. */
-    { id: 'symptoms.daily', section: 'symptoms',
-      when: (s) => !!s.v('symptoms.symptom1'),
+    { id: 'symptoms.daily', section: 'symptoms', clarify: true,
+      when: (s) => !!s.v('symptoms.symptom1') && !s.v('symptoms.daily'),
       focus: ['symptoms.daily'],
       eyebrow: 'Daily life',
       question: 'How much does the shaking get in the way of everyday things, like dressing or eating?',
@@ -590,7 +648,7 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'A lot, every day', do: [{ set: { 'symptoms.daily': { value: 'A lot, every day', status: 'said' } } }] },
         notSure(),
       ],
-      next: 'symptoms.falls',
+      next: 'meds.unit',
     },
 
     /* 6 · Falls  NEW · TO CONFIRM against the field inventory */
@@ -620,34 +678,39 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Nearly every day', do: [{ set: { 'symptoms.mood': { value: 'Nearly every day', status: 'said' } } }] },
         { label: 'I’d rather talk to my nurse', style: 'link', intent: 'unsure', do: ['unsure'] },
       ],
-      next: 'history.confirm',
+      next: 'family.ask',
     },
 
-    /* 7 · Conditions  NEW (question before F-07) */
-    { id: 'history.confirm', section: 'history',
-      focus: ['history.cond1', 'history.cond2', 'history.cond3', 'history.surgery'],
-      eyebrow: 'Health history',
-      question: 'Are these conditions still accurate?',
-      hint: 'You can also tell me about any surgeries you’ve had, or choose them from the list.',
+    /* 7–8 · Your health record: conditions, allergies, surgeries, hospital stays  NEW
+     * One answer when nothing is new. Follow-ups only for what's missing or doesn't match. */
+    { id: 'history.confirm', section: 'history', covers: ['allergies'],
+      focus: ['history.cond1', 'history.cond2', 'history.cond3', 'history.surgery', 'history.hospital', 'allergies.penicillin', 'allergies.other'],
+      eyebrow: 'Your record',
+      question: 'Here’s your health record. Is anything new or different?',
+      hint: 'Tell me about anything new since your last visit: conditions, allergies, surgeries or hospital stays. Or choose it from the lists.',
       answers: [
-        { label: (s) => (s.secTouched('history') ? 'Done with health history' : 'Yes, they’re accurate'), intent: 'yes', do: ['confirm'] },
-        { label: 'I need to update something', intent: 'change', do: [{ focusPick: 'history' }] },
+        { label: (s) => (s.secTouched('history') || s.secTouched('allergies') ? 'Done with my health record' : 'Yes, nothing new'), intent: 'yes',
+          do: ['confirm', { fill: { 'history.surgery': 'None', 'history.hospital': 'None', 'allergies.other': 'No new allergies' } }] },
+        { label: 'Something’s new or different', intent: 'change', do: [{ focusPick: 'history' }] },
         notSure(),
       ],
       samples: [
-        { text: 'Still accurate. I had carpal tunnel surgery on my right wrist in 2019.',
-          do: [{ set: {
-            'history.cond1': { status: 'confirmed' }, 'history.cond2': { status: 'confirmed' }, 'history.cond3': { status: 'confirmed' },
-            'history.surgery': { value: 'Carpal tunnel release, right wrist (2019)', status: 'said' } } }, 'confirm'] },
+        { text: 'Nothing new, but I had carpal tunnel surgery on my right wrist in 2019. And I don’t have any allergies.',
+          do: ['confirm', { set: {
+            'history.surgery': { value: 'Carpal tunnel release, right wrist (2019)', status: 'said', kind: 'surgery' },
+            'allergies.other': { value: 'None', status: 'said' },
+            'allergies.penicillin': { status: 'conflict', note: 'You said “no allergies,” but your record lists this one.' } } }],
+          next: 'history.hospital' },
       ],
       next: 'history.hospital',
     },
 
-    /* 7 · Hospital stays (F-07) */
-    { id: 'history.hospital', section: 'history',
+    /* 7 · Hospital stays (F-07). Only if not answered yet. */
+    { id: 'history.hospital', section: 'history', clarify: true,
+      when: (s) => !s.v('history.hospital'),
       focus: ['history.hospital'],
       eyebrow: 'Hospital stays',
-      question: (s) => (s.v('history.surgery')
+      question: (s) => (s.v('history.surgery') && s.v('history.surgery') !== 'None'
         ? 'Apart from that surgery, have you stayed overnight in a hospital?'
         : 'Have you ever stayed overnight in a hospital?'),
       answers: [
@@ -655,54 +718,18 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Yes, I have', intent: 'yes', do: [{ pick: 'hospital' }] },
         { label: 'I don’t remember', style: 'link', intent: 'unsure', do: [{ set: { 'history.hospital': { value: 'Doesn’t remember', status: 'said' } } }] },
       ],
-      next: 'allergies.ask',
+      next: 'allergies.conflict',
     },
 
-    /* 8 · Allergies  NEW (question before F-08) */
-    { id: 'allergies.ask', section: 'allergies',
-      focus: ['allergies.other', 'allergies.penicillin'],
-      eyebrow: 'Allergies',
-      question: 'Do you have any allergies to medicines, foods, latex or anything else?',
-      hint: 'Allergies decide which medicines are safe for you.',
-      answers: [
-        { label: 'No allergies', intent: 'no',
-          do: [{ set: {
-            'allergies.other': { value: 'None', status: 'said' },
-            'allergies.penicillin': { status: 'conflict', note: 'You said “no allergies,” but your record lists this one.' } } }],
-          next: 'allergies.conflict' },
-        { label: 'Only penicillin', do: [{ set: { 'allergies.other': { value: 'None', status: 'said' } } }], next: 'allergies.penicillin' },
-        { label: 'I have other allergies', intent: 'yes', do: [{ edit: 'allergies.other', placeholder: 'Allergy and what happens' }], next: 'allergies.penicillin' },
-      ],
-      samples: [
-        { text: 'No allergies.',
-          do: [{ set: {
-            'allergies.other': { value: 'None', status: 'said' },
-            'allergies.penicillin': { status: 'conflict', note: 'You said “no allergies,” but your record lists this one.' } } }],
-          next: 'allergies.conflict' },
-      ],
-    },
-
-    /* 8 · Answer doesn't match the record (F-08) */
-    { id: 'allergies.conflict', section: 'allergies',
+    /* 8 · Answer doesn't match the record (F-08). Only when it doesn't. */
+    { id: 'allergies.conflict', section: 'allergies', clarify: true,
+      when: (s) => s.status('allergies.penicillin') === 'conflict',
       focus: ['allergies.penicillin'],
       eyebrow: 'Penicillin',
       question: 'Your record lists a penicillin allergy that causes hives. Are you still allergic?',
       hint: 'Allergies decide which medicines are safe for you. If anything changed, a nurse will go over it with you.',
       answers: [
-        { label: 'Yes, I’m still allergic', intent: 'yes', do: [{ set: { 'allergies.penicillin': { status: 'confirmed', note: null } } }] },
-        { label: 'No, not anymore', intent: 'no', do: [{ flag: ['allergies.penicillin'], to: 'nurse', note: 'You said it no longer applies. Your record is unchanged until your nurse reviews it.' }] },
-        { label: 'I’m not sure', style: 'link', intent: 'unsure', do: [{ flag: ['allergies.penicillin'], to: 'nurse', note: 'You weren’t sure it still applies.' }] },
-      ],
-      next: 'meds.ask',
-    },
-
-    /* 8 · Penicillin check without a conflict  NEW */
-    { id: 'allergies.penicillin', section: 'allergies',
-      focus: ['allergies.penicillin'],
-      eyebrow: 'Penicillin',
-      question: 'Your record lists a penicillin allergy that causes hives. Is that still correct?',
-      answers: [
-        { label: 'Yes, that’s correct', intent: 'yes', do: [{ set: { 'allergies.penicillin': { status: 'confirmed' } } }] },
+        { label: 'Yes, I’m still allergic', intent: 'yes', do: [{ set: { 'allergies.penicillin': { status: 'confirmed', note: null, allergyState: 'still' } } }] },
         { label: 'No, not anymore', intent: 'no', do: [{ flag: ['allergies.penicillin'], to: 'nurse', note: 'You said it no longer applies. Your record is unchanged until your nurse reviews it.' }] },
         { label: 'I’m not sure', style: 'link', intent: 'unsure', do: [{ flag: ['allergies.penicillin'], to: 'nurse', note: 'You weren’t sure it still applies.' }] },
       ],
@@ -711,16 +738,16 @@ window.CHECKIN = window.CHECKIN || {};
 
     /* 9 · Medications (F-09, before listening) */
     { id: 'meds.ask', section: 'meds',
-      focus: ['meds.lisinopril', 'meds.metformin', 'meds.propranolol'],
-      eyebrow: 'Medications',
-      question: 'Are you taking your medicines as listed?',
-      hint: 'Tell me what changed and anything else you take, including vitamins. Or answer each one on the left.',
+      focus: ['meds.lisinopril', 'meds.metformin', 'meds.propranolol', 'meds.vitaminD', 'meds.ibuprofen'],
+      eyebrow: 'Your medicines',
+      question: (s) => (s.v('meds.vitaminD') ? 'Here are your medicines with the changes you told me. Is the list right?' : 'Are you taking your medicines as listed?'),
+      hint: 'Tell me what changed and anything else you take, including vitamins. Or answer each one below.',
       answers: [
-        { label: (s) => (s.medsTouched() ? 'Done with medicines' : 'Yes, all as listed'), intent: 'yes', do: ['confirm'], next: 'family.ask' },
+        { label: (s) => (s.medsTouched() ? 'Done with medicines' : s.v('meds.vitaminD') ? 'Yes, the list is right' : 'Yes, all as listed'), intent: 'yes', do: ['confirm'], next: 'symptoms.falls' },
         { label: 'Some things changed', intent: 'change', next: 'meds.listen' },
         notSure(),
       ],
-      next: 'family.ask',
+      next: 'symptoms.falls',
     },
 
     /* 9 · Listening (F-09). The sample plays back a spoken answer. */
@@ -732,7 +759,7 @@ window.CHECKIN = window.CHECKIN || {};
       question: 'Are you taking your medicines as listed?',
       hint: 'Tell me what changed and anything else you take, including vitamins.',
       answers: [
-        { label: 'I’m done', intent: 'yes', next: 'meds.unit' },
+        { label: 'I’m done', intent: 'yes', next: 'meds.unitB' },
       ],
       samples: [
         { text: 'I’m taking 40 of propranolol now, not 20. And I take vitamin D every morning, and ibuprofen sometimes for my wrist.',
@@ -746,41 +773,43 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 9 · Unit check: never assume mg  NEW */
-    { id: 'meds.unit', section: 'meds',
-      when: (s) => s.status('meds.propranolol') === 'check',
-      focus: ['meds.propranolol'],
-      eyebrow: 'Propranolol',
-      question: 'Is that 40 mg of propranolol, twice a day?',
-      hint: 'Your record says 20 mg. I want to make sure the dose is right.',
-      answers: [
-        { label: 'Yes, 40 mg', intent: 'yes', do: [{ set: { 'meds.propranolol': { value: 'Propranolol 40 mg, twice a day', status: 'said', note: 'On your record: 20 mg.', change: { dose: '40 mg', often: 'Twice a day', since: '' } } } }] },
-        { label: 'No, a different dose', intent: 'change', do: [{ edit: 'meds.propranolol', placeholder: 'Dose and how often' }] },
-        { label: 'I’m not sure', style: 'link', intent: 'unsure', do: [{ flag: ['meds.propranolol'], to: 'nurse', note: 'On your record: 20 mg. You weren’t sure of the new dose.' }] },
-      ],
-      next: 'meds.doses',
-    },
+    unitStep('meds.unit', 'meds.doses'),
+    unitStep('meds.unitB', 'meds.dosesB'),
 
     /* 9 · Doses of the new medicines  NEW */
-    { id: 'meds.doses', section: 'meds',
-      when: (s) => !!s.v('meds.vitaminD'),
-      focus: ['meds.vitaminD', 'meds.ibuprofen'],
-      eyebrow: 'New medicines',
-      question: 'How much vitamin D and ibuprofen do you take?',
-      hint: 'Check the bottles if you have them with you.',
+    dosesStep('meds.doses', 'record.details'),
+    dosesStep('meds.dosesB', 'meds.confirm'),
+
+    /* Record card · your details: personal information, contact and insurance together  NEW
+     * One answer confirms all three when nothing changed. */
+    { id: 'record.details', section: 'personal', covers: ['contact', 'insurance'],
+      focus: ['personal.legalFirst', 'personal.legalLast', 'personal.dob', 'personal.sex', 'personal.language', 'personal.interpreter', 'personal.preferred',
+        'contact.address', 'contact.phone', 'contact.email', 'contact.ecName', 'contact.ecRel', 'contact.ecPhone',
+        'insurance.company', 'insurance.plan', 'insurance.memberId', 'insurance.policyholder', 'insurance.group'],
+      eyebrow: 'Your record',
+      question: (s) => (s.v('contact.ecRel') === 'Daughter' ? 'Here are your details with your new emergency contact. Is everything else still correct?' : `Here are your details from ${S.visit.lastVisit}. Are they still correct?`),
+      hint: 'Tell me what’s changed, or tap it below. If something’s wrong, staff can fix it for you.',
       answers: [
+        { label: 'Yes, all correct', intent: 'yes', do: ['confirm'] },
+        { label: 'Something changed', intent: 'change', do: ['update'] },
+        { label: 'Scan my new insurance card', style: 'link', intent: 'retry', do: ['confirm', 'retake'], next: 'insurance.group' },
         notSure(),
       ],
+      updateRoutes: { 'contact.ecName': 'contact.ecWho' },
       samples: [
-        { text: 'A thousand units of vitamin D. The ibuprofen is 200, I think.',
-          do: [{ set: {
-            'meds.vitaminD':  { value: 'Vitamin D 1,000 units, every morning', status: 'said' },
-            'meds.ibuprofen': { value: 'Ibuprofen 200 mg, when needed', status: 'nurse', note: 'You said “I think 200.”' } } }] },
+        { text: 'My daughter Maya is my emergency contact now. Her number is 541-555-0110.',
+          do: ['confirm', { set: {
+            'contact.ecName':  { value: 'Maya  ·  last name?', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
+            'contact.ecRel':   { value: 'Daughter', status: 'said' },
+            'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
+          } }],
+          next: 'contact.ecLast' },
       ],
-      next: 'meds.confirm',
+      next: 'history.confirm',
     },
 
     /* 9 · Confirm the list (F-10) */
-    { id: 'meds.confirm', section: 'meds',
+    { id: 'meds.confirm', section: 'meds', clarify: true,
       when: (s) => !!s.v('meds.vitaminD'),
       caption: 'Your nurse will also review this list.',
       focus: ['meds.lisinopril', 'meds.metformin', 'meds.propranolol', 'meds.vitaminD', 'meds.ibuprofen'],
@@ -792,19 +821,19 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'I need to change a medicine', intent: 'change', do: ['update'] },
         notSure(),
       ],
-      next: 'family.ask',
+      next: 'symptoms.falls',
     },
 
     /* 10 · Family and social history  NEW (question before F-11) */
     { id: 'family.ask', section: 'family',
-      focus: ['family.mother', 'family.father', 'family.tobacco', 'family.alcohol'],
+      focus: ['family.mother', 'family.father', 'family.siblings', 'family.tobacco', 'family.alcohol'],
       eyebrow: 'Family and social history',
-      question: 'Do your parents have any health conditions?',
-      hint: 'You can also tell me about smoking or alcohol.',
+      question: 'Does anyone in your close family have health conditions?',
+      hint: 'Your parents, brothers or sisters. You can also tell me about smoking or alcohol.',
       answers: [
         { label: (s) => (s.touched(['family.mother', 'family.father', 'family.tobacco', 'family.alcohol']) ? 'Done' : 'None that I know of'), intent: 'no',
           do: (s) => (s.touched(['family.mother', 'family.father', 'family.tobacco', 'family.alcohol']) ? ['confirm']
-            : [{ set: { 'family.mother': { value: 'None known', status: 'said', picks: ['none'] }, 'family.father': { value: 'None known', status: 'said', picks: ['none'] } } }]),
+            : [{ set: { 'family.mother': { value: 'None known', status: 'said', picks: ['none'] }, 'family.father': { value: 'None known', status: 'said', picks: ['none'] }, 'family.siblings': { value: 'None known', status: 'said', picks: ['none'] } } }]),
           next: 'family.habits' },
         { label: 'Yes, they do', intent: 'yes', do: [{ focusPick: 'family.mother', open: ['family.mother', 'family.father'] }], next: 'family.habits' },
         notSure(),
@@ -823,7 +852,7 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 10 · Habits, if not already answered  NEW */
-    { id: 'family.habits', section: 'family',
+    { id: 'family.habits', section: 'family', clarify: true,
       when: (s) => !s.v('family.tobacco'),
       focus: ['family.tobacco', 'family.alcohol'],
       eyebrow: 'Smoking and alcohol',
@@ -840,7 +869,8 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 10 · Siblings (F-11). Doesn't assume Jordan has any. */
-    { id: 'family.siblings', section: 'family',
+    { id: 'family.siblings', section: 'family', clarify: true,
+      when: (s) => !s.v('family.siblings'),
       focus: ['family.siblings'],
       eyebrow: 'Brothers or sisters',
       question: 'Do any of your brothers or sisters have health conditions?',
@@ -850,62 +880,30 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Yes, they do', intent: 'yes', do: [{ focusPick: 'family.siblings' }] },
         { label: 'I don’t have siblings', style: 'link', do: [{ set: { 'family.siblings': { value: 'No siblings', status: 'said', picks: ['nosib'] } } }] },
       ],
-      next: 'consents.privacy',
+      next: 'consents.agree',
     },
 
-    /* 11 · Privacy notice (acknowledgement, not a consent)  NEW */
-    { id: 'consents.privacy', section: 'consents',
-      focus: ['consents.privacy'],
-      eyebrow: 'Notice of privacy practices',
-      question: 'Have you read the notice of privacy practices?',
-      hint: `It explains how ${S.clinic.short} uses and protects your health information.`,
-      answers: [
-        { label: 'Yes, I’ve read it', intent: 'yes', do: [{ set: { 'consents.privacy': { value: `Acknowledged at ${S.visit.privacyTime}`, status: 'confirmed' } } }] },
-        { label: 'Read the full text', do: [{ modal: 'privacy' }], next: 'consents.privacy' },
-        askStaff,
+    /* 11 · Four documents, one answer  NEW · TO CONFIRM with the clinic: one signature for several listed documents.
+     * Each document stays readable; the privacy notice is an acknowledgement, not a consent. */
+    { id: 'consents.agree', section: 'consents',
+      focus: ['consents.privacy', 'consents.treatment', 'consents.financial', 'consents.release'],
+      eyebrow: 'Consents and documents',
+      question: 'Do you agree to these documents?',
+      hint: (s) => (s.helper() ? `Only ${S.patient.first} can agree to these. ${S.patient.first}, tap “I agree” or say it. One answer covers all four.`
+        : 'One answer covers all four. Open any of them to read it first. The assistant can explain them, but only you can agree.'),
+      docs: [
+        { fid: 'consents.privacy', doc: 'privacy', text: `How ${S.clinic.short} uses and protects your health information. You’re confirming you’ve read it.` },
+        { fid: 'consents.treatment', doc: 'treatment', text: 'You agree to be examined and treated at today’s visit. You can still say no to any test or treatment.' },
+        { fid: 'consents.financial', doc: 'financial', text: 'You agree to pay costs your insurance doesn’t cover, such as copays. Staff can explain your options.' },
+        { fid: 'consents.release', doc: 'release', text: `${S.clinic.short} can share the health information needed for your care and billing with your insurance and other providers treating you.` },
       ],
-      next: 'consents.treatment',
-    },
-
-    /* 11 · Consent to treatment (F-12). 1 of 5: the privacy notice is an acknowledgement. */
-    { id: 'consents.treatment', section: 'consents',
-      focus: ['consents.treatment'],
-      consent: { count: '1 of 5', text: 'You agree to be examined and treated at today’s visit. You can still say no to any test or treatment.' },
-      eyebrow: 'Consent to treatment',
-      question: 'Do you agree to be examined and treated at today’s visit?',
-      hint: 'The assistant can explain consents, but only you can agree to them.',
       answers: [
-        { label: 'I agree', intent: 'yes', do: [{ set: { 'consents.treatment': { value: 'Agreed', status: 'confirmed' } } }] },
-        { label: 'Read the full text', do: [{ modal: 'treatment' }], next: 'consents.treatment' },
-        askStaff,
-      ],
-      next: 'consents.financial',
-    },
-
-    /* 11 · Financial responsibility  NEW · TO CONFIRM wording */
-    { id: 'consents.financial', section: 'consents',
-      focus: ['consents.financial'],
-      consent: { count: '2 of 5', text: 'You agree to pay costs your insurance doesn’t cover, such as copays. Staff can explain your options.' },
-      eyebrow: 'Financial responsibility',
-      question: 'Do you agree to pay costs your insurance doesn’t cover?',
-      answers: [
-        { label: 'I agree', intent: 'yes', do: [{ set: { 'consents.financial': { value: 'Agreed', status: 'confirmed' } } }] },
-        { label: 'Read the full text', do: [{ modal: 'financial' }], next: 'consents.financial' },
-        askStaff,
-      ],
-      next: 'consents.release',
-    },
-
-    /* 11 · Release of information  NEW · TO CONFIRM wording */
-    { id: 'consents.release', section: 'consents',
-      focus: ['consents.release'],
-      consent: { count: '3 of 5', text: `${S.clinic.short} can share the health information needed for your care and billing with your insurance and other providers treating you.` },
-      eyebrow: 'Release of health information',
-      question: `Do you agree to let ${S.clinic.short} share information for your care and billing?`,
-      answers: [
-        { label: 'I agree', intent: 'yes', do: [{ set: { 'consents.release': { value: 'Agreed', status: 'confirmed' } } }] },
-        { label: 'Read the full text', do: [{ modal: 'release' }], next: 'consents.release' },
-        askStaff,
+        { label: 'I agree to all 4', intent: 'yes', do: [{ set: {
+          'consents.privacy': { value: `Read at ${S.visit.privacyTime}`, status: 'confirmed', origin: 'you' },
+          'consents.treatment': { value: 'Agreed', status: 'confirmed', origin: 'you' },
+          'consents.financial': { value: 'Agreed', status: 'confirmed', origin: 'you' },
+          'consents.release': { value: 'Agreed', status: 'confirmed', origin: 'you' } } }] },
+        { label: 'I have a question first', intent: 'staff', do: ['staff'] },
       ],
       next: 'consents.directive',
     },
@@ -913,7 +911,7 @@ window.CHECKIN = window.CHECKIN || {};
     /* 11 · Advance directive  NEW · TO CONFIRM wording */
     { id: 'consents.directive', section: 'consents',
       focus: ['consents.directive'],
-      consent: { count: '4 of 5', text: 'An advance directive says what care you want if you can’t speak for yourself.' },
+      consent: { count: '', text: 'An advance directive says what care you want if you can’t speak for yourself.' },
       eyebrow: 'Advance directive',
       question: 'Do you have an advance directive?',
       answers: [
@@ -927,7 +925,7 @@ window.CHECKIN = window.CHECKIN || {};
     /* 11 · Behavioral health sharing (optional)  NEW · TO CONFIRM wording */
     { id: 'consents.behavioral', section: 'consents',
       focus: ['consents.behavioral'],
-      consent: { count: '5 of 5', text: 'Optional. Lets your behavioral health providers see records from this clinic. Saying no doesn’t affect your care.' },
+      consent: { count: '', text: 'Optional. Lets your behavioral health providers see records from this clinic. Saying no doesn’t affect your care.' },
       eyebrow: 'Behavioral health sharing',
       question: 'Can your behavioral health providers see your records from this clinic?',
       hint: 'This one is optional. Saying no doesn’t affect your care.',
@@ -944,11 +942,7 @@ window.CHECKIN = window.CHECKIN || {};
       lead: (s) => (s.missing().length ? [] : ['All sections checked.']),
       eyebrow: 'Review and submit',
       question: `Ready to send your check-in to ${S.clinic.short}?`,
-      hint: (s) => {
-        const n = s.flagged().length;
-        const marked = n === 0 ? '' : n === 1 ? 'One item is marked for staff. ' : `${n} items are marked for staff. `;
-        return `${marked}Check what Riverbend receives on the left.`;
-      },
+      hint: (s) => (s.mode() === 'manual' ? 'Check what Riverbend receives below.' : 'Here’s what changed since your last visit. Everything else is the same.'),
       answers: [
         { label: `Submit to ${S.clinic.short}`, intent: 'yes', do: ['submit'], next: 'done' },
         { label: 'Review a section first', intent: 'change', do: ['reviewMode'] },
@@ -1001,15 +995,31 @@ window.CHECKIN = window.CHECKIN || {};
       { id: 'voice', label: 'Voice and audio', settings: [
         { key: 'readAloud', label: 'Read questions aloud', desc: 'The assistant reads each question out loud.', options: [['off', 'Off'], ['on', 'On']] },
         { key: 'rate', label: 'Speaking speed', options: [['slow', 'Slower'], ['normal', 'Normal']] },
-        { key: 'voiceInput', label: 'Speak your answers', desc: 'Show or hide the Speak your response button.', options: [['on', 'On'], ['off', 'Off']] },
+        { key: 'voiceInput', label: 'Speak your answers', desc: 'Show or hide the Speak button.', options: [['on', 'On'], ['off', 'Off']] },
+        { key: 'liveAI', requires: 'liveUrl', label: 'Live AI (demo)', desc: 'Sends what you type or say to Anthropic’s API so a real model fills in the form. Use the fictional patient only.', options: [['off', 'Off'], ['on', 'On']] },
       ] },
       { id: 'layout', label: 'Layout and navigation', settings: [
-        { key: 'side', label: 'Assistant side', desc: 'Put the assistant on the side that’s easier to reach.', options: [['right', 'Right'], ['left', 'Left']] },
+        { key: 'side', pending: true /* not needed now each mode is full screen */, label: 'Assistant side', desc: 'Put the assistant on the side that’s easier to reach.', options: [['right', 'Right'], ['left', 'Left']] },
         { key: 'simplified', label: 'Simplified form', desc: 'Show only the section you’re on.', options: [['off', 'Off'], ['on', 'On']] },
         { key: 'motion', label: 'Reduce motion', desc: 'Turns off animations.', options: [['standard', 'Off'], ['reduce', 'On']] },
       ] },
     ],
   };
 
-  CHECKIN.flow = { STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, STEPS, HANDOFF, A11Y };
+  const PHASES = [
+    { id: 'start', label: 'Start' },
+    { id: 'changed', label: 'What’s changed' },
+    { id: 'record', label: 'Your record' },
+    { id: 'questions', label: 'A few questions' },
+    { id: 'consents', label: 'Consents' },
+    { id: 'review', label: 'Review' },
+  ];
+  const PHASE_OF = { welcome: 'start', reason: 'changed', contact: 'changed', insurance: 'record', personal: 'record', history: 'record', allergies: 'record',
+    meds: 'record', symptoms: 'questions', family: 'questions', consents: 'consents', review: 'review' };
+  for (const st of STEPS) {
+    st.phase = st.phase || PHASE_OF[st.section];
+    if (['reason.onset', 'symptoms.daily', 'meds.unit', 'meds.doses', 'contact.ecLast', 'contact.ecWho'].includes(st.id)) st.phase = 'changed';
+  }
+
+  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, STEPS, HANDOFF, A11Y };
 })();

@@ -16,7 +16,7 @@ CHECKIN.engine = (function () {
     text: '100', contrast: 'standard', theme: 'light',
     buttons: 'standard', spacing: 'standard', extraTime: 'off',
     readAloud: 'off', rate: 'normal', voiceInput: 'on',
-    side: 'right', simplified: 'off', motion: 'standard',
+    side: 'right', simplified: 'off', motion: 'standard', liveAI: 'off',
   };
 
   const FLAG_TITLES = {
@@ -59,6 +59,9 @@ CHECKIN.engine = (function () {
       fields: freshFields(),
       done: {},               // section id → true
       mode: 'assistant',      // or 'manual'
+      chat: [], chatKey: null,  // the conversation (temporary: cleared on submit)
+      answeredBy: null,         // { who: 'self' } or { who: 'helper', name, rel }
+      returnTo: null,
       leadOutcome: null, leadQuote: null, leadExtra: null, sectionOutcome: null,
       history: [], future: [],   // Back / Forward
       submitted: false,
@@ -86,9 +89,44 @@ CHECKIN.engine = (function () {
     touched: (fids) => fids.some((fid) => st.fields[fid] && st.fields[fid].touched),
     secTouched: (sec) => Object.values(st.fields).some((f) => f.sec === sec && f.touched),
     has: (fid) => { const v = st.fields[fid] && st.fields[fid].value; return v != null && v !== 'None'; },
+    helper: () => (st.answeredBy && st.answeredBy.who === 'helper' ? st.answeredBy : null),
+    mode: () => st.mode,
+    changes: () => changes(),
     medsTouched: () => Object.values(st.fields).some((f) => f.sec === 'meds' && f.medState && f.status !== 'record'),
   };
   const val = (x) => (typeof x === 'function' ? x(H) : x);
+
+  /* "What's changed since June": only what's different from the record, in plain words */
+  const PLAIN = ['None', 'None known', 'No new allergies', 'Never smoked', 'Doesn’t remember', 'No siblings'];
+  function changes() {
+    const updated = [], added = [], visit = [];
+    let answered = 0;
+    for (const [fid, f] of Object.entries(st.fields)) {
+      if (f.value == null) continue;
+      const short = (v) => String(v).replace(/\s+·\s+last name\?/, ' (last name to come)');
+      if (f.record != null) {
+        if (f.condState === 'gone') updated.push({ fid, text: `No longer have: ${f.record}` });
+        else if (f.allergyState === 'gone') updated.push({ fid, text: `${f.record}: you said it no longer applies` });
+        else if (f.value !== f.record) updated.push({ fid, text: `${f.label === 'On your record' ? '' : `${f.label}: `}${short(f.value)}`, was: f.record });
+      } else if (['contact', 'personal', 'insurance', 'history', 'allergies', 'meds'].includes(f.sec)) {
+        if (!PLAIN.includes(f.value)) added.push({ fid, text: f.value });
+      } else if (f.sec === 'reason' && ['inWords', 'onset'].includes(f.key)) visit.push({ fid, text: `${f.key === 'onset' ? 'Started: ' : ''}${f.value}` });
+      else if (['symptoms', 'family', 'consents'].includes(f.sec)) answered++;
+    }
+    // One line for the emergency contact instead of three
+    const ec = updated.filter((x) => /^contact\.ec/.test(x.fid));
+    if (ec.length > 1) {
+      const F_ = (k) => st.fields['contact.' + k] || {};
+      const now = (f) => String(f.value || '').replace(/\s+·\s+last name\?/, ' (last name to come)');
+      const line = (n, r, p) => [n, r ? `(${String(r).toLowerCase()})` : '', p ? `· ${p}` : ''].filter(Boolean).join(' ');
+      const merged = { fid: 'contact.ecName', text: `Emergency contact: ${line(now(F_('ecName')), F_('ecRel').value, F_('ecPhone').value)}`,
+        was: line(F_('ecName').record, F_('ecRel').record, F_('ecPhone').record) };
+      const at = updated.indexOf(ec[0]);
+      for (const x of ec) updated.splice(updated.indexOf(x), 1);
+      updated.splice(at, 0, merged);
+    }
+    return { updated, added, visit, staff: flagged(), answered };
+  }
 
   function flagged() {
     const seen = new Map();
@@ -103,17 +141,49 @@ CHECKIN.engine = (function () {
   const sectionFlags = (sec) => flagged().filter((x) => x.sec === sec);
 
   /* ── Subscriptions ─────────────────────────────────────── */
-  function emit(reason) { for (const fn of listeners) fn(st, reason || 'change'); }
+  function emit(reason) { syncChat(); for (const fn of listeners) fn(st, reason || 'change'); }
+
+  /* ── The conversation (assistant mode) ──────────────────
+   * Each new prompt from the assistant is added once; replies are added where they happen. */
+  function promptKey() {
+    const u = st.ui || {};
+    const sub = u.sub;
+    return [st.stepId, sub ? sub.type : '', sub && sub.fid ? sub.fid : '', u.camera ? 'cam' : '', u.promptNote || ''].join('|');
+  }
+  function promptText() {
+    const step = STEP[st.stepId];
+    const u = st.ui;
+    const sub = u.sub;
+    if (u.camera) return F.COPY.camera.question;
+    if (sub && sub.type === 'chooser') return F.COPY.update.question;
+    if (sub && sub.type === 'edit') return sub.prefix ? val(step.question) : F.COPY.update.editQuestion(st.fields[sub.fid].label);
+    if (sub && sub.type === 'more') return F.COPY.update.anythingElse(SEC[step.section].title);
+    if (u.promptNote) return u.promptNote;
+    return val(step.question);
+  }
+  function syncChat() {
+    if (!st || st.mode === 'manual' || st.stepId === 'welcome.start' || st.ui.intro) return;
+    const key = promptKey();
+    if (key === st.chatKey) return;
+    st.chatKey = key;
+    st.chat.push({ role: 'a', id: st.stepId, text: promptText(), outcome: st.leadOutcome || null, extra: st.leadExtra || null });
+  }
+  function pushUser(text) {
+    if (!text || st.mode === 'manual' || st.stepId === 'welcome.start') return;
+    const h = H.helper();
+    st.chat.push({ role: 'u', text, by: h ? { name: h.name || null, rel: h.rel } : null });
+  }
+  let skipUser = false;
   function subscribe(fn) { listeners.push(fn); }
 
   /* ── Back and forward ──────────────────────────────────
    * Every change to the step or the answers is saved, so Back restores the previous
    * question AND undoes what the answer changed. Forward returns to where you were,
    * until you answer something differently. */
-  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "leadAge", "mode"];
+  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "leadAge", "mode", "chat", "chatKey", "answeredBy", "returnTo"];
   const snap = () => JSON.parse(JSON.stringify(Object.fromEntries(SNAP_KEYS.map((k) => [k, st[k]]))));
   const keyOf = () => JSON.stringify([st.stepId, st.fields, st.done, st.mode]);
-  function restore(s) { for (const k of SNAP_KEYS) st[k] = s[k]; clearTransient(); }
+  function restore(s) { for (const k of SNAP_KEYS) st[k] = s[k]; clearTransient(); st.chatKey = promptKey(); }
   let depth = 0;
   function tx(fn) {
     if (depth > 0) return fn();
@@ -132,7 +202,7 @@ CHECKIN.engine = (function () {
   /* Forward = redo if you went Back; otherwise, in a section you already
      finished, it moves on without changing your answer. */
   function skipTarget() {
-    if (st.submitted || st.mode === 'manual') return null;
+    if (st.submitted || st.mode !== 'manual') return null;
     const step = STEP[st.stepId];
     if (step.final || !st.done[step.section] || step.section === 'review') return null;
     const n = resolve(step.next || (step.answers && step.answers[0] && step.answers[0].next));
@@ -178,6 +248,8 @@ CHECKIN.engine = (function () {
     // Where the value came from (D19): record, card, the assistant (from what you said), or you (typed on the form)
     if (patch.value !== undefined && !patch.origin) f.origin = patch.value == null ? null : ['card', 'unreadable'].includes(patch.status) ? 'card' : patch.status === 'record' ? 'record' : 'assistant';
     if (patch.value !== undefined && patch.value != null) f.hidden = false;
+    // Who said it, when someone is helping (shown as “from what Alex said”)
+    if (patch.value !== undefined) f.saidBy = f.origin === 'assistant' && st.answeredBy && st.answeredBy.who === 'helper' ? (st.answeredBy.name || '') : null;
     st.flash.push(fid);
   }
 
@@ -188,6 +260,7 @@ CHECKIN.engine = (function () {
       if (['record', 'said', 'card', 'check', 'unreadable', null].includes(f.status)) f.status = 'confirmed';
       if (f.sec === 'meds' && f.record != null && !f.medState) f.medState = 'listed';
       if (f.sec === 'history' && f.record != null && !f.condState) f.condState = 'have';
+      if (f.sec === 'allergies' && f.record != null && f.status === 'confirmed' && !f.allergyState) f.allergyState = 'still';
     }
   }
 
@@ -206,9 +279,15 @@ CHECKIN.engine = (function () {
         st.sectionOutcome = F.COPY.unsure[to];
       } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
       else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
-      else if (e === 'manual') { st.mode = 'manual'; result = 'stay'; }
+      else if (e === 'manual') {
+        st.mode = 'manual';
+        if (step.section === 'welcome') { st.done.welcome = true; st.stepId = firstStepOf('personal'); }
+        result = 'stay';
+      }
+      else if (e.fill) { for (const [fid, v] of Object.entries(e.fill)) if (st.fields[fid] && st.fields[fid].value == null) setField(fid, { value: v, status: 'confirmed', origin: 'you' }); }
       else if (e.pick) { openPicker(e.pick, e.target || null); result = 'stay'; }
-      else if (e.focusPick) { for (const fid of [].concat(e.open || e.focusPick)) st.ui.open[fid] = true; st.ui.focusPick = e.focusPick; result = 'stay'; }
+      else if (e.focusPick) { for (const fid of [].concat(e.open || e.focusPick)) st.ui.open[fid] = true; st.ui.focusPick = e.focusPick; st.ui.promptNote = F.COPY.chat.focusPick; result = 'stay'; }
+      else if (typeof e === 'object' && 'helper' in e) st.answeredBy = e.helper ? Object.assign({}, st.answeredBy && st.answeredBy.who === 'helper' ? st.answeredBy : {}, e.helper, { who: 'helper' }) : { who: 'self' };
       else if (e === 'about') { st.ui.privacyOpen = true; st.ui.aboutFocus = true; result = 'stay'; }
       else if (e === 'retake') {
         if (st.sim.cameraError) { st.ui.error = { kind: 'camera' }; result = 'stay'; }
@@ -250,7 +329,13 @@ CHECKIN.engine = (function () {
   }
 
   function firstStepOf(sec) {
-    const s = F.STEPS.find((x) => x.section === sec && (!x.when || x.when(H)));
+    const ok = (x) => !x.when || x.when(H);
+    // The assistant reviews some sections together; the form keeps one page per section.
+    if (st.mode !== 'manual') {
+      const c = F.STEPS.find((x) => !x.clarify && (x.section === sec || (x.covers || []).includes(sec)) && ok(x));
+      if (c) return c.id;
+    }
+    const s = F.STEPS.find((x) => x.section === sec && ok(x)) || F.STEPS.find((x) => x.section === sec);
     return s && s.id;
   }
 
@@ -258,9 +343,14 @@ CHECKIN.engine = (function () {
     const cur = STEP[st.stepId];
     let id = resolve(nextId);
     if (!id) return;
+    const chat = st.mode !== 'manual';
+    if (chat && st.returnTo && !STEP[id].clarify && !STEP[id].final) id = st.returnTo;
+    if (id === st.returnTo) st.returnTo = null;
+    if (chat) for (const c of [cur.section, ...(cur.covers || [])]) if (c !== 'review') st.done[c] = true;
     if (STEP[id].section !== cur.section) {
       st.done[cur.section] = true;
-      if (st.done[STEP[id].section] && !STEP[id].final) {
+      for (const c of cur.covers || []) if (c !== STEP[id].section) st.done[c] = true;
+      if (!chat && st.done[STEP[id].section] && !STEP[id].final) {
         const open = SEC_ORDER.find((s) => !st.done[s]);
         id = open ? (open === 'review' ? 'review.submit' : firstStepOf(open)) : 'review.submit';
       }
@@ -282,11 +372,12 @@ CHECKIN.engine = (function () {
   function clearTempData() {
     st.leadQuote = null; st.leadOutcome = null; st.leadExtra = null; st.history = []; st.future = [];
     Object.assign(st.ui, { transcript: '', draft: '' });
+    st.chat = []; st.chatKey = null;
     st.tempCleared = true;
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null });
   }
 
   const cur = () => STEP[st.stepId];
@@ -300,8 +391,10 @@ CHECKIN.engine = (function () {
     if (!ans) return;
     st.ui.error = null; st.ui.notice = null;
     st.leadQuote = null; st.leadExtra = null;
+    if (!skipUser) pushUser(val(ans.label));
     const r = run(ans.do, step, ans);
     if (r === 'go') advance(ans.next || step.next);
+    if (ans.leadAfter && r === 'go') st.leadExtra = ans.leadAfter;
     emit('answer');
   }
 
@@ -317,8 +410,10 @@ CHECKIN.engine = (function () {
   function _applySample(sm, quote) {
     const step = cur();
     st.leadQuote = F.COPY.youSaid(quote);
-    st.leadExtra = sm.leadAfter || null;
+    if (!skipUser) pushUser(quote);
     run(sm.do, step, sm);
+    if (sm.outcome) st.sectionOutcome = sm.outcome;
+    st.leadExtra = sm.leadAfter || null;
     if (sm.next) advance(sm.next);
     else if (!step.listening) advance(step.next);
     else { st.ui.voice = 'heard'; }
@@ -368,6 +463,7 @@ CHECKIN.engine = (function () {
       const fid = (step.focus || []).find((id) => t.toLowerCase().includes(st.fields[id].label.toLowerCase()));
       return fid ? () => chooseField(fid) : null;
     }
+    if (/^(go )?back\.?$/i.test(t) || /^previous( question)?\.?$/i.test(t)) return () => back();
     if (step.understandsLastName && /^[A-Za-zÀ-ÿ'’-]{2,}$/.test(t)) {
       return () => { run(step.answers[0].do, step, step.answers[0]); saveEdit(t); };
     }
@@ -402,19 +498,20 @@ CHECKIN.engine = (function () {
     if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
+    if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t); return; }
     if (!act) {
       st.ui.voice = null;
       st.ui.error = { kind: 'notUnderstood', quote: t };
       emit();
       return;
     }
-    if (instant || (st.ui.sub && st.ui.sub.type === 'edit')) { act(); return; }
+    if (instant || (st.ui.sub && st.ui.sub.type === 'edit')) { tx(() => { pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } }); return; }
     st.ui.voice = 'processing'; st.ui.transcript = t; st.ui.error = null;
     emit('voice');
     setTimeout(() => {
       st.ui.voice = null;
       st.leadQuote = F.COPY.youSaid(t);
-      tx(act);
+      tx(() => { pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } });
       if (!st.leadQuote && !st.ui.error) { st.leadQuote = F.COPY.youSaid(t); emit(); }
     }, st.settings.motion === 'reduce' ? 200 : 700);
   }
@@ -429,6 +526,11 @@ CHECKIN.engine = (function () {
       const f = st.fields[fid];
       if (f.record != null) { st.ui.focusPick = fid; emit('med'); return; }
       openPicker(f.kind === 'hospital' ? 'hospital' : f.kind === 'surgery' ? 'surgery' : 'condition'); emit('addMed'); return;
+    }
+    if (fid.startsWith('allergies.') && st.fields[fid]) {
+      st.ui.sub = null;
+      if (st.fields[fid].record != null) { st.ui.focusPick = fid; emit('med'); return; }
+      openPicker('allergy'); emit('addMed'); return;
     }
     if (fid.startsWith('family.') && st.fields[fid]) { st.ui.sub = null; st.ui.open[fid] = true; st.ui.focusPick = fid; emit('med'); return; }
     // Medicines are changed with the row's own answers, not a text box
@@ -482,6 +584,7 @@ CHECKIN.engine = (function () {
     const value = (sub.prefix || '') + res.value;
     const note = sub.prefix ? f.note
       : (old != null && old !== value ? `${F.COPY.onRecord(old)} ${F.COPY.staffUpdates}` : null);
+    if (raw == null && !skipUser) pushUser(value);
     setField(sub.fid, { value, status: 'said', note, origin: raw != null && st.mode !== 'manual' ? 'assistant' : 'you' });
     if (st.mode === 'manual') { st.ui.sub = null; emit('saved'); return; }
     const step = cur();
@@ -625,21 +728,21 @@ CHECKIN.engine = (function () {
     return out.sort((a, b) => a.score - b.score || a.item.name.localeCompare(b.item.name)).slice(0, 6);
   }
   const V = () => CHECKIN.vocab;
-  const listFor = (kind) => (kind === 'surgery' ? V().surgeries : V().conditions);
+  const listFor = (kind) => (kind === 'surgery' ? V().surgeries : kind === 'allergy' ? V().allergens : V().conditions);
   const searchVocab = (kind, q) => searchList(listFor(kind), q);
-  const vocabName = (id) => { const c = [...V().conditions, ...V().surgeries].find((x) => x.id === id); return c ? c.name : id; };
+  const vocabName = (id) => { const c = [...V().conditions, ...V().surgeries, ...V().allergens].find((x) => x.id === id); return c ? c.name : id; };
 
   /* Health history and family history: choose, don't type */
   function openPicker(kind, target, replace) {
     touch();
-    st.ui.adding = { kind, target: target || null, replace: replace || null, q: '', item: null, side: null, when: null, reason: null };
+    st.ui.adding = { kind, target: target || null, replace: replace || null, q: '', item: null, side: null, when: null, reason: null, reaction: null };
     st.ui.sub = null; st.ui.pickFocus = true;
   }
   function pickItem(key, v) {
     touch();
     const a = st.ui.adding; if (!a) return;
     a[key] = a[key] === v && key !== 'item' ? null : v;
-    if (key === 'item') { a.side = null; a.when = null; }
+    if (key === 'item') { a.side = null; a.when = null; a.reaction = null; }
     emit('pickMed');
   }
   function addField(sec, prefix, patch) {
@@ -664,6 +767,13 @@ CHECKIN.engine = (function () {
       f.picks = (f.picks || []).filter((x) => x !== 'none' && x !== 'unsure').concat(a.item);
       f.detail = null; f.value = famValue(f); f.status = 'confirmed'; f.origin = 'you'; f.touched = true; f.note = null;
       st.flash.push(a.target);
+    } else if (a.kind === 'allergy') {
+      const item = V().allergens.find((x) => x.id === a.item); if (!item) return;
+      const value = `${item.name}${a.reaction && a.reaction !== 'Not sure' ? `, ${a.reaction.toLowerCase()}` : ''}`;
+      const other = st.fields['allergies.other'];
+      if (other.value === 'No new allergies' || other.value === 'None') Object.assign(other, { value: null, status: null, origin: null, note: null });
+      addField('allergies', 'added', { label: 'Allergy', kind: 'allergy', value, status: 'nurse', origin: 'you', touched: true,
+        note: F.COPY.hist.allergyNote, flagTitle: `New allergy: ${item.name}` });
     } else if (a.kind === 'hospital') {
       if (!a.reason) return;
       const value = `${a.reason}${when ? ` (${when})` : ''}`;
@@ -685,6 +795,28 @@ CHECKIN.engine = (function () {
     st.ui.adding = null;
     emit('med');
   }
+  // Allergies on your record: still allergic / not anymore (not anymore goes to the nurse)
+  const setAllergy = (...a) => tx(() => _setAllergy(...a));
+  function _setAllergy(fid, v) {
+    touch();
+    const f = st.fields[fid]; if (!f) return;
+    f.allergyState = v; f.touched = true;
+    if (v === 'still') Object.assign(f, { status: 'confirmed', note: null, flagTitle: null, origin: 'record' });
+    else Object.assign(f, { status: 'nurse', origin: 'you', note: 'You said it no longer applies. Your record is unchanged until your nurse reviews it.' });
+    st.flash.push(fid);
+    emit('med');
+  }
+  // "This isn't right": staff fix it, nothing to type
+  const flagWrong = (...a) => tx(() => _flagWrong(...a));
+  function _flagWrong(fid) {
+    touch();
+    const f = st.fields[fid]; if (!f) return;
+    Object.assign(f, { status: SEC[f.sec].staff, note: F.COPY.card.wrongNote, flagTitle: f.label, origin: 'you', touched: true });
+    st.ui.sub = null;
+    st.flash.push(fid);
+    emit('saved');
+  }
+
   const itemNotFound = (...a) => tx(() => _itemNotFound(...a));
   function _itemNotFound() {
     touch();
@@ -820,6 +952,7 @@ CHECKIN.engine = (function () {
     if (st.submitted) return;
     const target = sec === 'review' ? 'review.submit' : firstStepOf(sec);
     if (!target || (STEP[st.stepId].section === sec && !st.ui.review)) { st.ui.review = false; emit('answer'); return; }
+    if (st.mode !== 'manual' && sec !== 'review' && STEP[st.stepId].section === 'review') st.returnTo = 'review.submit';
     st.stepId = target;
     st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.leadAge = 0;
     st.leadExtra = st.done[sec] && sec !== 'review' ? F.COPY.revisit : null;
@@ -836,7 +969,12 @@ CHECKIN.engine = (function () {
     touch();
     st.mode = on ? 'manual' : 'assistant';
     clearTransient();
-    if (!on && st.stepId === 'welcome.start') { st.done.welcome = true; st.stepId = 'personal.confirm'; }
+    if (!on) {
+      // Back to the conversation: continue with the first section that isn't checked yet
+      st.done.welcome = true;
+      const open = SEC_ORDER.find((s) => !st.done[s]);
+      st.stepId = !open || open === 'review' ? 'review.submit' : open === 'reason' ? 'chat.open' : firstStepOf(open);
+    }
     emit('mode');
   }
   const manualNext = (...a) => tx(() => _manualNext(...a));
@@ -915,6 +1053,54 @@ CHECKIN.engine = (function () {
   }
   function stillHere() { clearInterval(warnTimer); st.ui.timeout = null; touch(); emit('timeout'); }
 
+  /* ── Live AI (optional, off by default) ─────────────────
+   * Only when CHECKIN.config.liveUrl is set AND the person turned on “Live AI (demo)”.
+   * Used only for replies the simulated assistant doesn't recognize. The model may fill
+   * fields shown on this card (or, on the opening question, the visit and history fields);
+   * every value arrives as “You said” and still needs the person's confirmation. */
+  const LIVE_SECS = ['reason', 'symptoms', 'contact', 'history', 'allergies', 'meds', 'family'];
+  function liveOn() { return st.settings.liveAI === 'on' && !!(window.CHECKIN.config && CHECKIN.config.liveUrl); }
+  function liveFields() {
+    const step = cur();
+    const ok = (fid) => st.fields[fid] && !(st.fields[fid].hidden && st.fields[fid].value == null);
+    const ids = (step.focus || []).filter(ok);
+    if (ids.length) return ids;
+    return Object.keys(st.fields).filter((fid) => LIVE_SECS.includes(st.fields[fid].sec) && ok(fid)).slice(0, 80);
+  }
+  async function liveAsk(t) {
+    const allowed = liveFields();
+    st.ui.voice = 'processing'; st.ui.transcript = t; st.ui.error = null;
+    emit('voice');
+    try {
+      const res = await fetch(CHECKIN.config.liveUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: promptText(), text: t,
+          fields: allowed.map((fid) => ({ fid, label: st.fields[fid].label, value: st.fields[fid].value == null ? null : String(st.fields[fid].value) })),
+          history: st.chat.slice(-6).map((m) => ({ role: m.role === 'u' ? 'user' : 'assistant', text: m.text })),
+        }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      st.ui.voice = null; st.ui.transcript = '';
+      tx(() => {
+        pushUser(t);
+        const ups = (Array.isArray(data.updates) ? data.updates : [])
+          .filter((u) => u && allowed.includes(u.fid) && typeof u.value === 'string' && u.value.trim())
+          .slice(0, 20);
+        for (const u of ups) setField(u.fid, { value: u.value.trim().slice(0, 200), status: 'said', note: null });
+        const clarify = typeof data.clarify === 'string' && data.clarify.trim() ? data.clarify.trim().slice(0, 300) : null;
+        st.leadOutcome = ups.length ? F.COPY.chat.liveUpdated(ups.length) : clarify ? null : F.COPY.chat.liveNothing;
+        st.ui.promptNote = clarify;
+      });
+      emit('answer');
+    } catch (e) {
+      st.ui.voice = null; st.ui.transcript = '';
+      st.ui.error = { kind: 'liveFailed', quote: t };
+      emit();
+    }
+  }
+
   /* ── Start ─────────────────────────────────────────────── */
   function start() { st.ui.intro = false; touch(); emit('start'); }
   function init() {
@@ -926,12 +1112,11 @@ CHECKIN.engine = (function () {
 
   /* Presets: fast-forward along the main path for screenshots and the state gallery. */
   const GOLDEN = {
-    'welcome.start': 0, 'personal.confirm': 0, 'contact.confirm': 's', 'contact.ecLast': ['edit', 'Lee'],
-    'insurance.photo': 0, 'insurance.group': 0, 'reason.ask': 's', 'reason.onset': 's', 'symptoms.daily': 1,
-    'symptoms.falls': 0, 'symptoms.mood': 0, 'history.confirm': 's', 'history.hospital': 0, 'allergies.ask': 's',
-    'allergies.conflict': 2, 'meds.ask': 1, 'meds.listen': ['s', 0], 'meds.unit': 0, 'meds.doses': 's', 'meds.confirm': 0,
-    'family.ask': 's', 'family.siblings': 0, 'consents.privacy': 0, 'consents.treatment': 0, 'consents.financial': 0,
-    'consents.release': 0, 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,
+    'welcome.start': 0, 'chat.who': 0, 'chat.helper': 0, 'chat.open': 's', 'contact.ecLast': ['edit', 'Lee'], 'contact.ecWho': 0,
+    'reason.onset': 's', 'symptoms.daily': 1, 'meds.unit': 0, 'meds.doses': 's', 'record.details': 2, 'insurance.group': 0,
+    'history.confirm': 's', 'history.hospital': 0, 'allergies.conflict': 2, 'meds.ask': 0, 'meds.listen': ['s', 0], 'meds.unitB': 0, 'meds.dosesB': 's', 'meds.confirm': 0,
+    'symptoms.falls': 0, 'symptoms.mood': 0, 'family.ask': 's', 'family.habits': 0, 'family.siblings': 0,
+    'consents.agree': 0, 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,
   };
   function goTo(target) {
     instant = true;
@@ -954,9 +1139,9 @@ CHECKIN.engine = (function () {
   function setInstant(v) { instant = v; }
 
   return {
-    init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
+    init, start, subscribe, liveOn, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
-    searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

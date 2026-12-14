@@ -13,6 +13,7 @@ CHECKIN.ui = (function () {
   const C = F.COPY;
   let root, live, liveAlert;
   let lastAnnounced = '';
+  let lastChatLen = 0;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const val = E.val;
@@ -31,7 +32,7 @@ CHECKIN.ui = (function () {
     if (f.value == null) return '';
     const changed = f.record != null && f.value !== f.record && !/on (your )?record/i.test(f.note || '');
     const showSource = !['said', 'card', 'unreadable', 'record', 'check', 'conflict'].includes(f.status);
-    const src = showSource && f.origin && f.origin !== 'record' ? C.prov[f.origin] : '';
+    const src = showSource && f.origin && f.origin !== 'record' ? (f.origin === 'assistant' && f.saidBy != null ? C.prov.helper(f.saidBy) : C.prov[f.origin]) : '';
     const parts = [src, changed ? C.prov.was(f.record) : ''].filter(Boolean);
     if (!parts.length) return '';
     return `<div class="prov ${f.origin === 'assistant' ? 'ai' : ''}">${f.origin === 'assistant' && src ? I('spark') : ''}<span>${esc(parts.join(' · '))}</span></div>`;
@@ -43,6 +44,11 @@ CHECKIN.ui = (function () {
     const sub = st.ui.sub;
     const editing = sub && sub.type === 'edit' && sub.fid === fid;
     const label = f.group || f.label;
+    if (opts && opts.choose && !editing) {
+      return `<button class="field choose ${f.half ? 'half' : ''}" data-act="chooseField" data-id="${fid}" data-k="ch-${fid}" data-fid="${fid}">
+        <span class="lab"><span>${esc(label)}</span></span><span class="val ${f.value == null ? 'empty' : ''}">${esc(f.value == null ? 'Not answered' : f.value)}</span>
+        <span class="chg">${I('pencil')}<span>${esc(C.chat.change)}</span></span></button>`;
+    }
     let body;
     if (editing) {
       const err = sub.error;
@@ -58,6 +64,7 @@ CHECKIN.ui = (function () {
             <button class="btn primary small" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button>
             <button class="btn small quiet" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button>
           </div>
+          ${f.record != null ? `<button class="linkbtn wrong" data-act="flagWrong" data-id="${fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}
         </div>`;
     } else {
       const empty = f.value == null;
@@ -275,7 +282,7 @@ CHECKIN.ui = (function () {
   function pickResultsHTML(kind, q) {
     const H = C.hist;
     if ((q || '').trim().length < 2) return '';
-    const res = E.searchVocab(kind === 'surgery' ? 'surgery' : 'condition', q);
+    const res = E.searchVocab(kind === 'famcond' ? 'condition' : kind, q);
     if (!res.length) return `<p class="nomatch" role="status">${esc(H.noMatch)}</p>`;
     return `<p class="sr-only" role="status">${res.length} matches</p><ul class="medresults">${res.map((r) => `<li><button class="medresult" data-act="pickItem" data-id="item" data-v="${r.item.id}" data-k="pr-${r.item.id}">
       <span class="rn">${esc(r.item.name)}</span>${r.alias || r.item.aka[0] ? `<span class="ra">${esc(H.alsoCalled(r.alias || r.item.aka[0]))}</span>` : ''}</button></li>`).join('')}</ul>`;
@@ -299,12 +306,13 @@ CHECKIN.ui = (function () {
         <div id="pick-results">${pickResultsHTML(k, a.q)}</div>
         <button class="linkbtn" data-act="itemNotFound" data-k="pinotfound">${esc(H.notFound)}</button>`;
     } else {
-      const item = (k === 'surgery' ? V.surgeries : V.conditions).find((x) => x.id === a.item);
+      const item = (k === 'surgery' ? V.surgeries : k === 'allergy' ? V.allergens : V.conditions).find((x) => x.id === a.item);
       const ready = k !== 'surgery' || !item.side || a.side;
       body = `<div class="picked"><div><span class="rn" id="pick-picked" tabindex="-1">${esc(item.name)}</span>${item.aka[0] ? `<span class="ra">${esc(H.alsoCalled(item.aka.join(', ')))}</span>` : ''}</div>
           <button class="linkbtn" data-act="pickItem" data-id="item" data-v="" data-k="pi-change">${esc(H.change)}</button></div>
         ${k === 'surgery' && item.side ? chipGroup(H.side, V.sides.map((x) => [x, x]), a.side, pick('side')) : ''}
-        ${k !== 'famcond' && ready ? chipGroup(k === 'surgery' ? H.when : H.started, V.when.map((w) => [w, w]), a.when, pick('when'), true) : ''}
+        ${k === 'allergy' ? chipGroup(H.reaction, V.reactions.map((w) => [w, w]), a.reaction, pick('reaction'), true) : ''}
+        ${k !== 'famcond' && k !== 'allergy' && ready ? chipGroup(k === 'surgery' ? H.when : H.started, V.when.map((w) => [w, w]), a.when, pick('when'), true) : ''}
         <div class="addbtns"><button class="btn primary small" data-act="saveItem" data-k="pisave" ${ready ? '' : 'disabled'}>${esc(H.save[k])}</button></div>`;
     }
     const title = k === 'famcond' ? H.title.famcond(who) : H.title[k];
@@ -314,17 +322,18 @@ CHECKIN.ui = (function () {
   }
   const isPicking = (kind, target) => { const a = E.state.ui.adding; return !!(a && a.kind === kind && (!target || a.target === target)); };
 
-  function historyHTML(step) {
+  function historyHTML(step, opt) {
+    opt = opt || {};
     const st = E.state;
     const H = C.hist;
     const focus = new Set(step.focus || []);
     const ids = sectionFieldIds('history');
     const row = (fid, extra) => {
       const f = st.fields[fid];
-      const status = f.status && f.status !== 'record' && !(f.status === 'confirmed' && f.condState) ? pill(f.status) : '';
-      const plain = ['None', 'Doesn’t remember'].includes(f.value);
+      const status = f.status && f.status !== 'record' && !(f.status === 'confirmed' && (f.condState || f.allergyState)) ? pill(f.status) : '';
+      const plain = ['None', 'Doesn’t remember', 'No new allergies'].includes(f.value);
       const rm = f.record == null && f.value != null && !plain ? `<button class="linkbtn rm" data-act="removeItem" data-id="${fid}" data-k="rm-${fid}">${I('close')}<span>${esc(H.remove)}</span></button>` : '';
-      return `<div class="medrow ${focus.has(fid) ? 'infocus' : ''} ${f.condState === 'gone' ? 'stopped' : ''}" data-fid="${fid}">
+      return `<div class="medrow ${focus.has(fid) ? 'infocus' : ''} ${f.condState === 'gone' || f.allergyState === 'gone' ? 'stopped' : ''}" data-fid="${fid}">
         <div class="medhead"><div class="medtxt">${f.record == null && !plain ? `<span class="newtag">${esc(C.meds.newTag)}</span>` : ''}<span class="medname">${esc(f.record || f.value)}</span></div>
           <div class="medside">${status}${rm}</div></div>
         ${extra || ''}${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${provHTML(f)}</div>`;
@@ -341,7 +350,22 @@ CHECKIN.ui = (function () {
         ${isPicking(kind) ? pickPanelHTML() : `<button class="linkbtn addmed" data-act="openPicker" data-id="${kind}" data-k="add-${kind}">${I('plus')}<span>${esc(H.add[kind])}</span></button>`}</div>`;
     };
     const kindOf = (fid) => st.fields[fid].kind || 'condition';
+    // Allergies on record: still allergic / not anymore. New ones are chosen from a list.
+    const allergyGroup = () => {
+      const aids = sectionFieldIds('allergies').filter((fid) => st.fields[fid].value != null);
+      const aseg = (fid) => {
+        const f = st.fields[fid];
+        return `<div class="seg two" role="radiogroup" aria-label="${esc(f.record)}">${[['still', H.still], ['gone', H.notAnymore]].map(([v, l]) =>
+          `<button role="radio" aria-checked="${f.allergyState === v}" class="${f.allergyState === v ? 'on' : ''}" data-act="setAllergy" data-id="${fid}" data-v="${v}" data-k="as-${fid}-${v}">${f.allergyState === v ? I('check') : ''}<span>${esc(l)}</span></button>`).join('')}</div>`;
+      };
+      return `<div class="hgroup"><h2 class="wh" data-fp="history-allergy" tabindex="-1">${esc(H.allergies)}</h2>
+        <div class="medlist">${aids.map((fid) => row(fid, st.fields[fid].record != null ? aseg(fid) : '')).join('') || `<p class="hempty">${esc(H.empty)}</p>`}</div>
+        ${isPicking('allergy') ? pickPanelHTML() : `<button class="linkbtn addmed" data-act="openPicker" data-id="allergy" data-k="add-allergy">${I('plus')}<span>${esc(H.add.allergy)}</span></button>`}</div>`;
+    };
+    if (opt.only === 'allergy') return allergyGroup();
+    if (opt.only === 'hospital') return group('hospital', H.hospital, ids.filter((x) => kindOf(x) === 'hospital'));
     return group('condition', H.conditions, ids.filter((x) => kindOf(x) === 'condition'))
+      + (opt.allergies ? allergyGroup() : '')
       + group('surgery', H.surgeries, ids.filter((x) => kindOf(x) === 'surgery'))
       + group('hospital', H.hospital, ids.filter((x) => kindOf(x) === 'hospital'));
   }
@@ -389,8 +413,8 @@ CHECKIN.ui = (function () {
     const sec = E.SEC[step.section];
     const manual = st.mode === 'manual';
     let inner = '';
-    if (sec.id === 'meds' || sec.id === 'history' || sec.id === 'family') {
-      inner = sec.id === 'meds' ? medsHTML(step) : sec.id === 'history' ? historyHTML(step) : familyHTML(step);
+    if (['meds', 'history', 'family', 'allergies'].includes(sec.id)) {
+      inner = sec.id === 'meds' ? medsHTML(step) : sec.id === 'history' ? historyHTML(step) : sec.id === 'allergies' ? historyHTML(step, { only: 'allergy' }) : familyHTML(step);
       if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     } else if (sec.id === 'welcome') {
       inner = welcomeHTML();
@@ -403,6 +427,7 @@ CHECKIN.ui = (function () {
         <div class="share temp"><h2 class="wh">${esc(R.tempTitle)} <span class="badge">${esc(R.tempTag)}</span></h2>
           <ul>${R.tempItems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
           <p>${esc(R.tempText)}</p><p class="protonote">${esc(R.proto)}</p></div>`;
+      if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="answer" data-i="0" data-k="msubmit">${esc(val(step.answers[0].label))}</button></div></div>`;
     } else {
       const ids = sectionFieldIds(sec.id);
       const sub = st.ui.sub;
@@ -418,7 +443,7 @@ CHECKIN.ui = (function () {
         ${inFocus.length ? `<div class="focusbox" aria-label="The assistant is asking about these">${inFocus.map((id) => fieldHTML(id)).join('')}</div>` : ''}
         ${after.map((id) => fieldHTML(id)).join('')}
       </div>`;
-      if (step.consent && !manual) inner += `<div class="consent"><div class="card"><div class="ct">${esc(step.eyebrow)} · ${esc(step.consent.count)}</div><p>${esc(step.consent.text)}</p></div></div>`;
+      if (step.consent && !manual) inner += `<div class="consent"><div class="card"><div class="ct">${esc(step.eyebrow)}${step.consent.count ? ` · ${esc(step.consent.count)}` : ''}</div><p>${esc(step.consent.text)}</p></div></div>`;
       if (step.note && !manual) inner += `<p class="formnote">${esc(step.note)}</p>`;
       if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     }
@@ -452,12 +477,11 @@ CHECKIN.ui = (function () {
     const step = E.cur();
     const final = step.final;
     return `<main class="form" aria-label="Check-in form">
-      <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} · ${S.visit.day}, ${S.visit.time} · ${S.visit.clinician}`)}</span></div>
       ${progressHTML()}
       <div class="scroll" data-scroll="form">
         ${final ? doneScreenHTML() : `<div class="sections">${treeBefore(step.section)}${currentHTML(step)}${treeAfter(step.section)}</div>`}
       </div>
-      <div class="ffoot">${fabHTML()}<button class="linkbtn keybtn" data-act="openDoc" data-id="labels" data-k="labelkey">${esc(C.labelKey)}</button></div>
+      <div class="ffoot"><button class="linkbtn keybtn" data-act="openDoc" data-id="labels" data-k="labelkey">${esc(C.labelKey)}</button></div>
     </main>`;
   }
 
@@ -529,77 +553,225 @@ CHECKIN.ui = (function () {
     return '';
   }
 
-  function assistantMain() {
-    const st = E.state;
+  /* ── Full-screen views ─────────────────────────────────
+   * choose: assistant or form · chat: the assistant · manual: the form */
+  function topbarHTML(view) {
     const step = E.cur();
-    const sub = st.ui.sub;
+    const h = E.H.helper();
+    const switcher = view === 'chat' && !step.final ? `<button class="linkbtn" data-act="manualOn" data-k="manual">${esc(C.card.useForm)}</button>`
+      : view === 'manual' && !step.final ? `<button class="linkbtn" data-act="assistantOn" data-k="on">${esc(C.card.useAssistant)}</button>` : '';
+    return `<header class="topbar">
+      <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} · ${S.visit.day}, ${S.visit.time}`)}</span></div>
+      ${view === 'chat' ? phasesHTML(step) : '<div class="tspace"></div>'}
+      <div class="tright">
+        ${h && view === 'chat' ? `<span class="helping">${esc(C.chat.helping(h))}</span>` : ''}
+        ${switcher}
+        <button class="linkbtn" data-act="askStaff" data-k="help">Ask staff for help</button>
+        <span class="em">Emergency? Call 911</span>
+        ${fabHTML()}
+      </div>
+    </header>`;
+  }
+  function phasesHTML(step) {
+    const P = F.PHASES;
+    const now = P.findIndex((p) => p.id === step.phase);
+    const final = step.final;
+    return `<ol class="phases" aria-label="Progress">${P.map((p, i) => {
+      const cls = final || i < now ? 'done' : i === now ? 'now' : '';
+      return `<li class="${cls}" ${i === now && !final ? 'aria-current="step"' : ''}><span class="phd">${cls === 'done' ? I('check') : i + 1}</span><span class="pl">${esc(p.label)}</span></li>`;
+    }).join('')}</ol>`;
+  }
 
-    if (st.mode === 'manual') {
-      return `${noticeHTML()}${questionBlock(C.manual.eyebrow, C.manual.question, C.manual.hint)}
-        <div class="answers"><button class="btn primary" data-act="assistantOn" data-k="on">${esc(C.manual.turnOn)}</button></div>`;
-    }
+  /* Choose: two equal options, nothing preselected (D9, D11). Layer 1 of the disclosure is on the cards. */
+  function chooseHTML() {
+    const st = E.state;
+    const W = F.WELCOME;
+    const CH = F.CHOOSE;
+    const open = st.ui.privacyOpen;
+    const ex = W.example;
+    const card = (k, i) => `<button class="mode" data-act="answer" data-i="${i}" data-k="ans-${i}">
+        <span class="mt">${esc(CH[k].title)}</span>
+        <span class="mpoints">${CH[k].points.map((p) => `<span class="mp">${I('check')}<span>${esc(p)}</span></span>`).join('')}</span>
+        <span class="mb">${esc(CH[k].button)}</span></button>`;
+    return `<div class="choosev">
+      ${topbarHTML('choose')}
+      <div class="scroll" data-scroll="choose"><div class="cwrap">
+        <p class="proto"><span class="tag">${esc(W.prototype.tag)}</span>${esc(W.prototype.text)}</p>
+        <h1 class="ctitle" id="q" tabindex="-1">${esc(CH.title)}</h1>
+        <p class="clead">${esc(CH.lead)}</p>
+        ${noticeHTML()}
+        <div class="modes" role="group" aria-labelledby="q">${card('assist', 0)}${card('manual', 1)}</div>
+        <p class="cnote">${esc(CH.note)}</p>
+        <section class="commit slim" aria-labelledby="commit-title"><span class="badge">${esc(W.commitment.tag)}</span>
+          <h2 id="commit-title">${esc(W.commitment.title)}</h2>
+          <ul>${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul></section>
+        <button class="treetoggle details" data-act="toggleTree" data-id="privacyOpen" aria-expanded="${open}" aria-controls="privacy-details" data-k="tg-privacyOpen">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(CH.more)}</span></button>
+        ${open ? `<div class="pdetails" id="privacy-details">
+          <h2 class="wh" id="about-ai" tabindex="-1">${esc(W.title)}</h2>
+          <dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+          <div class="kinds"><h2 class="wh">${esc(W.dataKinds.title)} <span class="badge">${esc(W.dataKinds.tag)}</span></h2>
+            <div class="kgrid">${[W.dataKinds.kept, W.dataKinds.temp].map((k, i) => `<div class="kind ${i ? 'temp' : 'kept'}"><h3>${esc(k.h)}</h3><p>${esc(k.p)}</p></div>`).join('')}</div></div>
+          <figure class="example"><figcaption>${esc(ex.title)}</figcaption><p class="exq"><span class="who">You say</span>“${esc(ex.quote)}”</p>
+            <div class="exf">${ex.fields.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div><p class="exc">${esc(ex.caption)}</p></figure>
+          ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="badge">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
+        </div>` : ''}
+      </div></div>
+    </div>`;
+  }
+
+  /* Manual: the whole form, full screen */
+  function manualHTML() {
+    const n = noticeHTML();
+    return `<div class="manualv">${topbarHTML('manual')}${n ? `<div class="mnotice">${n}</div>` : ''}${formHTML()}</div>`;
+  }
+
+  /* Chat: the conversation. The newest assistant message holds the record card. */
+  function chatParts(step) {
+    const st = E.state;
+    const sub = st.ui.sub;
     if (st.ui.review && !step.final) {
-      return `${noticeHTML()}${questionBlock('Review', 'Choose a section to change.', 'Use the edit button next to any section. When you’re ready, submit your check-in.')}
-        <div class="answers"><button class="btn primary" data-act="answer" data-i="0" data-k="ans-0">${esc(val(step.answers[0].label))}</button></div>`;
+      return { top: questionBlock('Review', 'Choose a section to change.', 'When you’re ready, submit your check-in.'),
+        bar: `<div class="answers"><button class="btn primary" data-act="answer" data-i="0" data-k="ans-0">${esc(val(step.answers[0].label))}</button></div>` };
     }
     if (st.ui.camera) {
-      return `${questionBlock(C.camera.eyebrow, C.camera.question, null, `
+      return { top: questionBlock(C.camera.eyebrow, C.camera.question, null, `
         <div class="camera" aria-label="${esc(C.camera.sim)}"><div class="frame"><div class="icard" aria-hidden="true">
           <b>Northwind Health</b><span>Choice PPO</span><span>Member ID NWH 4482 1937 06</span><span class="blur">Group NW-20418</span></div></div>
-          <div class="cap">${esc(C.camera.sim)}</div></div>`)}
-        <div class="answers"><button class="btn primary" data-act="capture" data-k="cap">${I('camera')}${esc(C.camera.take)}</button>
-          <div class="links"><button class="linkbtn" data-act="cancelCamera">${esc(C.camera.cancel)}</button></div></div>`;
+          <div class="cap">${esc(C.camera.sim)}</div></div>`),
+        bar: `<div class="answers"><button class="btn primary" data-act="capture" data-k="cap">${I('camera')}${esc(C.camera.take)}</button>
+          <div class="links"><button class="linkbtn" data-act="cancelCamera">${esc(C.camera.cancel)}</button></div></div>` };
     }
     if (sub && sub.type === 'chooser') {
-      const ids = (step.focus || []).filter((fid) => !st.fields[fid].hidden || st.fields[fid].value != null);
-      return `${noticeHTML()}${questionBlock(C.update.eyebrow, C.update.question, C.update.hint)}
-        <div class="choices">${ids.map((fid) => {
-          const f = st.fields[fid];
-          return `<button class="btn choice" data-act="chooseField" data-id="${fid}" data-k="ch-${fid}"><span>${esc(f.label)}</span><small>${esc(f.value == null ? 'Not answered' : f.value)}</small></button>`;
-        }).join('')}
-        <div class="links"><button class="linkbtn" data-act="cancelChooser" data-k="ch-cancel">${esc(C.update.cancel)}</button></div></div>`;
+      return { top: questionBlock(C.update.eyebrow, C.update.question, C.update.hint),
+        bar: `<div class="answers"><div class="links"><button class="linkbtn" data-act="cancelChooser" data-k="ch-cancel">${esc(C.update.cancel)}</button></div></div>` };
     }
     if (sub && sub.type === 'edit') {
       const f = st.fields[sub.fid];
-      const q = sub.prefix ? val(step.question) : C.update.editQuestion(f.label);
-      return `${noticeHTML()}${questionBlock(f.label, q, C.update.editHint)}
-        <div class="links" style="margin-top:20px"><button class="linkbtn" data-act="cancelEdit">${esc(C.update.cancelEdit)}</button></div>`;
+      return { top: questionBlock(f.label, sub.prefix ? val(step.question) : C.update.editQuestion(f.label), C.update.editHint),
+        bar: `<div class="answers"><div class="links"><button class="linkbtn" data-act="cancelEdit">${esc(C.update.cancelEdit)}</button></div></div>` };
     }
     if (sub && sub.type === 'more') {
-      return `${leadHTML({})}${noticeHTML()}${questionBlock(E.SEC[step.section].title, C.update.anythingElse(E.SEC[step.section].title), null)}
-        <div class="answers"><button class="btn primary" data-act="moreDone" data-k="more-done">${esc(C.update.noMore)}</button>
-        <button class="btn" data-act="moreAnother" data-k="more-another">${esc(C.update.another)}</button></div>`;
+      return { top: questionBlock(E.SEC[step.section].title, C.update.anythingElse(E.SEC[step.section].title), null),
+        bar: `<div class="answers"><button class="btn primary" data-act="moreDone" data-k="more-done">${esc(C.update.noMore)}</button>
+          <button class="btn" data-act="moreAnother" data-k="more-another">${esc(C.update.another)}</button></div>` };
     }
     const crop = step.cardCrop ? `<div class="crop"><div class="k">${esc(step.cardCrop)}</div><div class="v" aria-label="Unreadable on the photo">NW-20418</div>
       <div class="k" style="margin-top:6px">From your ${esc(S.visit.lastVisit)} visit</div><div class="v2">${esc(S.record.insurance.group.value)}</div></div>` : '';
-    return `${leadHTML(step)}${noticeHTML()}${questionBlock(step.eyebrow, val(step.question), val(step.hint), crop)}
-      ${voiceHTML(step)}
-      ${st.ui.voice === 'processing' ? '' : answersHTML(step.answers || [], 'answer', step.choices)}`;
+    const consent = step.consent ? `<div class="consent"><div class="card"><p>${esc(step.consent.text)}</p></div></div>` : '';
+    const note = st.ui.promptNote;
+    return { top: questionBlock(step.eyebrow, note || val(step.question), note ? null : val(step.hint), crop + consent),
+      bar: st.ui.voice === 'processing' ? '' : answersHTML(step.answers || [], 'answer', false) };
   }
 
-  function footerHTML() {
+  function recordCardHTML(step) {
     const st = E.state;
-    const step = E.cur();
-    if (st.mode === 'manual' || step.final || st.ui.camera) return '';
+    const sub = st.ui.sub;
+    if (st.ui.camera) return '';
+    const wrap = (inner, head) => `<div class="rcard">${head ? `<div class="rhead">${head}</div>` : ''}${inner}</div>`;
+    if (step.final) return wrap(doneScreenHTML());
+    if (st.ui.review) return wrap(`<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`);
+    if (step.id === 'review.submit') return changesHTML();
+    if (step.docs) {
+      return wrap(`<ul class="docs">${step.docs.map((d) => { const f = st.fields[d.fid]; return `<li data-fid="${d.fid}"><div class="dt"><b>${esc(f.label)}</b>${f.value ? pill('confirmed') : ''}</div>
+        <p>${esc(d.text)}</p><button class="linkbtn" data-act="openDoc" data-id="${d.doc}" data-k="doc-${d.doc}">Read the full text</button></li>`; }).join('')}</ul>`);
+    }
+    const head = `<span>${esc(C.card.fromVisit)}</span><button class="linkbtn" data-act="openDoc" data-id="labels" data-k="labelkey">${esc(C.labelKey)}</button>`;
+    if (['meds.ask', 'meds.listen', 'meds.confirm'].includes(step.id)) return wrap(medsHTML(step), head);
+    if (step.id === 'history.confirm') return wrap(historyHTML(step, { allergies: true }), head);
+    if (step.id === 'history.hospital') return wrap(historyHTML(step, { only: 'hospital' }));
+    if (step.id === 'allergies.conflict') return wrap(historyHTML(step, { only: 'allergy' }), head);
+    if (step.section === 'family') return wrap(familyHTML(step));
+    const ids = (step.focus || []).filter((fid) => st.fields[fid] && (!st.fields[fid].hidden || st.fields[fid].value != null));
+    const editing = sub && sub.type === 'edit';
+    if (editing && !ids.includes(sub.fid)) ids.push(sub.fid);
+    if (!ids.some((fid) => st.fields[fid].value != null) && !editing) return '';
+    const choose = sub && sub.type === 'chooser';
+    const groups = [];
+    for (const fid of ids) { const sec = st.fields[fid].sec; let g = groups.find((x) => x.sec === sec); if (!g) groups.push(g = { sec, ids: [] }); g.ids.push(fid); }
+    return wrap(groups.map((g) => `<div class="rgroup">${groups.length > 1 ? `<h3>${esc(E.SEC[g.sec].title)}</h3>` : ''}<div class="fields">${g.ids.map((fid) => fieldHTML(fid, { choose })).join('')}</div></div>`).join(''),
+      ids.some((fid) => st.fields[fid].record != null) ? head : '');
+  }
+
+  /* "What's changed since June" (review) */
+  function changesHTML() {
+    const st = E.state;
+    const X = E.H.changes();
+    const CH = C.chat;
+    const secOf = (fid) => st.fields[fid] && st.fields[fid].sec;
+    const line = (x, tag) => `<li><span class="ctag ${tag}">${esc(tag === 'up' ? CH.updated : tag === 'new' ? CH.added : CH.visit)}</span><span class="ctx">${esc(x.text)}${x.was ? ` <span class="was">${esc(C.prov.was(x.was))}</span>` : ''}</span>
+      <button class="linkbtn" data-act="jump" data-id="${secOf(x.fid)}" data-k="chg-${x.fid}">${esc(CH.change)}<span class="sr-only"> ${esc(x.text)}</span></button></li>`;
+    const staff = X.staff.map((x) => `<li><span class="ctag staff">${esc(CH.forStaff)}</span><span class="ctx">${esc(x.title)}${x.note ? ` <span class="was">${esc(x.note)}</span>` : ''}</span>${pill(x.to)}</li>`).join('');
+    const h = E.H.helper();
+    const R = C.review;
+    const secs = E.SEC_ORDER.slice(1, -1);
+    return `<div class="rcard changes">
+      <h3>${esc(CH.changesTitle)}</h3>
+      <ul class="clist">${X.updated.map((x) => line(x, 'up')).join('')}${X.added.map((x) => line(x, 'new')).join('')}${X.visit.map((x) => line(x, 'visit')).join('')}${staff}</ul>
+      <p class="same">${I('check')}<span>${esc(CH.same)}</span></p>
+      ${X.answered ? `<p class="muted">${esc(CH.answered(X.answered))}</p>` : ''}
+      ${h ? `<p class="muted">${esc(CH.helpedBy(h))}</p>` : ''}
+      <button class="treetoggle" data-act="toggleTree" data-id="shareOpen" aria-expanded="${!!st.ui.shareOpen}" data-k="tg-shareOpen">${I(st.ui.shareOpen ? 'chevUp' : 'chevDown')}<span>${esc(CH.receives)}</span></button>
+      ${st.ui.shareOpen ? `<div class="share"><h2 class="wh">${esc(R.sentTitle)}</h2><p>${esc(R.sentText(secs.length, E.flagged().length))}</p></div>
+        <div class="share temp"><h2 class="wh">${esc(R.tempTitle)} <span class="badge">${esc(R.tempTag)}</span></h2><ul>${R.tempItems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(R.tempText)}</p><p class="protonote">${esc(R.proto)}</p></div>` : ''}
+      <button class="treetoggle" data-act="toggleTree" data-id="showAll" aria-expanded="${!!st.ui.showAll}" data-k="tg-showAll">${I(st.ui.showAll ? 'chevUp' : 'chevDown')}<span>${esc(CH.seeAll)}</span></button>
+      ${st.ui.showAll ? `<div class="reviewlist">${secs.map(sectionRow).join('')}</div>` : ''}
+    </div>`;
+  }
+
+  function aiWho() { return `<div class="who ai">${I('spark')}<span>${esc(C.chat.assistant)}</span><span class="aitag">${esc(C.chat.ai)}</span></div>`; }
+
+  function currentMsgHTML(step, entry) {
+    const parts = chatParts(step);
+    const outcome = entry && entry.outcome ? `<p class="lead ok">${I('check')}<span>${esc(entry.outcome)}</span></p>` : '';
+    const extra = entry && entry.extra ? `<p class="lead">${esc(entry.extra)}</p>` : '';
+    const leads = (val(step.lead) || []).map((l) => `<p class="lead">${esc(l)}</p>`).join('');
+    return { html: `<div class="msg ai current" id="cur-msg">${aiWho()}${outcome}${extra}${leads}${noticeHTML()}${parts.top}${voiceHTML(step)}${recordCardHTML(step)}</div>`, bar: parts.bar };
+  }
+
+  function threadHTML(step) {
+    const st = E.state;
+    const list = st.chat;
+    let last = -1;
+    list.forEach((e, i) => { if (e.role === 'a') last = i; });
+    let bar = '';
+    const out = list.map((e, i) => {
+      if (e.role === 'u') return `<div class="msg user"><div class="who">${esc(e.by ? C.chat.helperName(e.by) : C.chat.you)}</div><div class="bubble">${esc(e.text)}</div></div>`;
+      if (i === last) { const c = currentMsgHTML(step, e); bar = c.bar; return c.html; }
+      return `<div class="msg ai past">${aiWho()}${e.outcome ? `<p class="lead ok">${I('check')}<span>${esc(e.outcome)}</span></p>` : ''}${e.extra ? `<p class="lead">${esc(e.extra)}</p>` : ''}<p class="ptext">${esc(e.text)}</p></div>`;
+    });
+    if (last === -1) { const c = currentMsgHTML(step, null); bar = c.bar; out.push(c.html); }
+    if (step.final && st.tempCleared) out.unshift(`<p class="cleared">${I('check')}<span>${esc(C.chat.cleared)}</span></p>`);
+    return { html: out.join(''), bar };
+  }
+
+  function composerHTML(step, bar) {
+    const st = E.state;
     const sub = st.ui.sub;
     let samples = '';
-    if (step.samples && !sub && !st.ui.review && !['processing', 'listening', 'heard'].includes(st.ui.voice)) {
+    if (step.samples && !sub && !st.ui.review && !st.ui.camera && !['processing', 'listening', 'heard'].includes(st.ui.voice)) {
       samples = `<div class="samples">${step.samples.map((sm, i) =>
         `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`).join('')}</div>`;
     }
-    if (st.ui.composer) {
-      return `<div class="afoot">${samples}<form class="composer" data-form="composer">
-        <label for="composer-input">${esc(C.type)}</label>
-        <textarea id="composer-input" data-k="composer" rows="2">${esc(st.ui.draft || '')}</textarea>
-        <div class="row"><button type="button" class="btn small quiet" data-act="closeComposer">Cancel</button>
-        <button type="submit" class="btn small primary">${I('send')}Send</button></div></form></div>`;
-    }
     const voiceOn = st.settings.voiceInput === 'on';
     const listening = st.ui.voice === 'listening' && !step.listening;
-    return `<div class="afoot">${samples}<div class="inputs ${voiceOn ? '' : 'one'}">
-      ${voiceOn ? `<button class="btn" data-act="${listening ? 'stopListening' : 'speak'}" data-k="speak">${I(listening ? 'micOff' : 'mic')}${esc(listening ? C.stopListening : C.speak)}</button>` : ''}
-      <button class="btn" data-act="openComposer" data-k="type">${I('keyboard')}${esc(C.type)}</button>
-    </div></div>`;
+    const input = step.final || st.ui.camera ? '' : `<form class="chatin" data-form="composer">
+        ${voiceOn ? `<button type="button" class="btn mic ${listening ? 'on' : ''}" data-act="${listening ? 'stopListening' : 'speak'}" data-k="speak">${I(listening ? 'micOff' : 'mic')}<span>${esc(listening ? C.chat.stop : C.chat.speak)}</span></button>` : ''}
+        <label class="sr-only" for="composer-input">${esc(C.chat.placeholder)}</label>
+        <input id="composer-input" data-k="composer" autocomplete="off" placeholder="${esc(C.chat.placeholder)}" value="${esc(st.ui.draft || '')}">
+        <button type="submit" class="btn sendbtn" data-k="send">${I('send')}<span>${esc(C.chat.send)}</span></button>
+      </form>`;
+    return `<div class="composer-wrap"><div class="cin">${samples}<div class="quick">${bar}</div>${input}</div></div>`;
+  }
+
+  function chatHTML() {
+    const step = E.cur();
+    const t = threadHTML(step);
+    return `<div class="chatv">
+      ${topbarHTML('chat')}
+      <div class="subbar"><div class="sbin">${stepNavHTML()}${E.liveOn() ? `<span class="badge live" title="${esc(C.liveNote)}">${esc(C.liveBadge)}</span>` : `<span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span>`}</div></div>
+      <div class="scroll thread" data-scroll="thread"><div class="tcol" aria-live="off">${t.html}</div></div>
+      ${composerHTML(step, t.bar)}
+    </div>`;
   }
 
   function stepNavHTML() {
@@ -610,18 +782,6 @@ CHECKIN.ui = (function () {
       <button class="navbtn" data-act="back" data-k="nav-back" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button>
       <button class="navbtn" data-act="forward" data-k="nav-fwd" ${f ? '' : 'disabled'} ${f ? '' : `title="${esc(C.forwardOff)}"`}>${esc(C.forward)}${I('chev')}</button>
     </nav>`;
-  }
-
-  function assistantHTML() {
-    const st = E.state;
-    return `<aside class="assistant" aria-label="Check-in assistant">
-      <div class="helpbar"><button class="linkbtn" data-act="askStaff" data-k="help">Ask staff for help</button><span class="em">Emergency? Call 911</span></div>
-      <div class="ahead"><h2>${esc(C.panelTitle)} <span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span></h2>
-        ${st.mode === 'assistant' && !E.cur().final ? `<button class="linkbtn" data-act="manualOn" data-k="manual">${esc(C.switchManual)}</button>` : ''}</div>
-      ${stepNavHTML()}
-      <div class="scroll" data-scroll="assistant"><div class="aview" aria-live="off">${assistantMain()}<div class="spacer"></div></div></div>
-      ${footerHTML()}
-    </aside>`;
   }
 
   /* ── Overlays ──────────────────────────────────────────── */
@@ -635,7 +795,7 @@ CHECKIN.ui = (function () {
       <div class="body">
         <nav role="tablist" aria-label="Categories">${A.tabs.map((t) =>
           `<button role="tab" aria-selected="${t.id === tab.id}" data-act="settingsTab" data-id="${t.id}" data-k="tab-${t.id}">${esc(t.label)}</button>`).join('')}</nav>
-        <div class="pane" role="tabpanel">${tab.settings.filter((s) => !s.pending).map((s) => `
+        <div class="pane" role="tabpanel">${tab.settings.filter((s) => !s.pending && (!s.requires || (CHECKIN.config || {})[s.requires])).map((s) => `
           <div class="setting" role="group" aria-labelledby="sl-${s.key}">
             <div class="sl" id="sl-${s.key}">${esc(s.label)}</div>${s.desc ? `<div class="sd">${esc(s.desc)}</div>` : '<div class="sd"></div>'}
             <div class="seg">${s.options.map(([v, l]) =>
@@ -690,19 +850,28 @@ CHECKIN.ui = (function () {
   /* ── Render ────────────────────────────────────────────── */
   function render(st, reason) {
     const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    const view = E.cur().id === 'welcome.start' && !st.submitted ? 'choose' : st.mode === 'manual' ? 'manual' : 'chat';
     const scrolls = {};
     root.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
 
     root.innerHTML = `
       ${st.ui.offline ? `<div class="banner" role="status">${I('wifiOff')}<span>${esc(C.offline)}</span></div>` : ''}
-      <div class="app">${formHTML()}${assistantHTML()}</div>
+      <div class="app view-${view}">${view === 'choose' ? chooseHTML() : view === 'manual' ? manualHTML() : chatHTML()}</div>
       ${settingsHTML()}${dialogsHTML()}`;
 
     const stepChanged = ['answer', 'start', 'restart', 'mode', 'saved'].includes(reason);
     root.querySelectorAll('[data-scroll]').forEach((el) => {
-      if (stepChanged && el.dataset.scroll === 'assistant') el.scrollTop = 0;
-      else if (scrolls[el.dataset.scroll] != null) el.scrollTop = scrolls[el.dataset.scroll];
+      if (scrolls[el.dataset.scroll] != null) el.scrollTop = scrolls[el.dataset.scroll];
     });
+    // The conversation: show the newest assistant message from its top
+    const th = root.querySelector('[data-scroll="thread"]');
+    const grew = st.chat.length !== lastChatLen;
+    lastChatLen = st.chat.length;
+    if (th && (grew || stepChanged || reason === 'preset')) {
+      const cm = th.querySelector('#cur-msg');
+      if (cm && getComputedStyle(th).overflowY === 'visible') window.scrollTo(0, Math.max(0, cm.getBoundingClientRect().top + window.scrollY - 12));
+      else if (cm) th.scrollTop = Math.max(0, cm.offsetTop - 12);
+    }
 
     // Keep the current section in view after moving between steps
     if (stepChanged) {
@@ -717,7 +886,7 @@ CHECKIN.ui = (function () {
 
     // Opening the privacy details brings them into view
     if (reason === 'tree' && window.__lastToggle === 'privacyOpen' && st.ui.privacyOpen) {
-      const fs = root.querySelector('[data-scroll="form"]');
+      const fs = root.querySelector('[data-scroll="choose"]');
       const tg = fs && fs.querySelector('[data-id="privacyOpen"]');
       if (tg) fs.scrollTop += tg.getBoundingClientRect().top - fs.getBoundingClientRect().top - 24;
     }
@@ -738,7 +907,7 @@ CHECKIN.ui = (function () {
     else if (st.ui.modal) target = root.querySelector('#doc-title');
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
-    else if (reason === 'composer' && st.ui.composer) target = root.querySelector('#composer-input');
+    else if (reason === 'composer') target = root.querySelector('#composer-input');
     else if (st.ui.pickFocus) { st.ui.pickFocus = false; target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip'); }
     else if (st.ui.focusPick) { const fp = st.ui.focusPick; st.ui.focusPick = null; const row = root.querySelector(`[data-fp="${fp}"]`) || root.querySelector(`[data-fid="${fp}"]`); target = (row && row.closest('.medrow') && row.closest('.medrow').querySelector('.chip, [role=radio]')) || row; }
     else if (reason === 'addMed' && st.ui.adding && st.ui.adding.kind) target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip');
@@ -824,6 +993,8 @@ CHECKIN.ui = (function () {
       case 'toggleFam': window.__medFocus = `fc-${id}-${b.dataset.v}`; E.toggleFam(id, b.dataset.v); break;
       case 'setHabit': window.__medFocus = `hb-${id}-${b.dataset.key}-${b.dataset.v}`; E.setHabit(id, b.dataset.key, b.dataset.v); break;
       case 'openRow': E.openRow(id); break;
+      case 'setAllergy': window.__medFocus = `as-${id}-${b.dataset.v}`; E.setAllergy(id, b.dataset.v); break;
+      case 'flagWrong': E.flagWrong(id); break;
       case 'capture': E.capture(); break;
       case 'cancelCamera': E.cancelCamera(); break;
       case 'openComposer': E.openComposer(); break;

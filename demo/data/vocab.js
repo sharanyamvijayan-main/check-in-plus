@@ -61,6 +61,27 @@ CHECKIN.vocab = {
     { id: 'tonsils', name: 'Tonsil removal', aka: ['Tonsillectomy'] },
   ],
 
+  /* Allergies: common medicine, material and food allergies */
+  allergens: [
+    { id: 'amoxicillin', name: 'Amoxicillin', aka: ['Penicillin-type antibiotic'] },
+    { id: 'aspirin', name: 'Aspirin', aka: [] },
+    { id: 'codeine', name: 'Codeine', aka: ['Opioids'] },
+    { id: 'contrast', name: 'Contrast dye', aka: ['Iodine', 'X-ray dye'] },
+    { id: 'eggs', name: 'Eggs', aka: [] },
+    { id: 'ibuprofen', name: 'Ibuprofen', aka: ['Advil', 'Motrin', 'NSAIDs'] },
+    { id: 'latex', name: 'Latex', aka: ['Rubber gloves'] },
+    { id: 'milk', name: 'Milk', aka: ['Dairy'] },
+    { id: 'peanuts', name: 'Peanuts', aka: [] },
+    { id: 'penicillin', name: 'Penicillin', aka: [] },
+    { id: 'pollen', name: 'Pollen', aka: ['Hay fever', 'Seasonal allergies'] },
+    { id: 'shellfish', name: 'Shellfish', aka: ['Shrimp', 'Crab'] },
+    { id: 'stings', name: 'Insect stings', aka: ['Bee stings', 'Wasp stings'] },
+    { id: 'sulfa', name: 'Sulfa drugs', aka: ['Bactrim', 'Sulfamethoxazole'] },
+    { id: 'tape', name: 'Medical tape', aka: ['Adhesive', 'Bandages'] },
+    { id: 'treenuts', name: 'Tree nuts', aka: ['Almonds', 'Walnuts', 'Cashews'] },
+  ],
+  reactions: ['Rash or hives', 'Swelling', 'Trouble breathing', 'Upset stomach', 'Not sure'],
+
   sides: ['Left', 'Right', 'Both'],
   when: ['This year', '1–5 years ago', '5–10 years ago', 'More than 10 years ago', 'Not sure'],
   hospitalReasons: ['Surgery', 'Heart problem', 'Breathing problem', 'Infection', 'Injury or accident', 'Childbirth', 'Mental health', 'Something else'],
