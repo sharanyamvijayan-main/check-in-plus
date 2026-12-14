@@ -675,3 +675,21 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .field.choose .chg { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-status); font-weight: 700; color: var(--action); }
 .field.choose .chg svg { width: 16px; height: 16px; }
 .badge.live { color: var(--check); border-color: var(--check); background: var(--check-tint); white-space: normal; font-weight: 700; }
+
+/* Record with past items: read first, edit after "Something changed" */
+.rcard.locked .seg, .rcard.locked .addmed, .rcard.locked .chrow, .rcard.locked .rm, .rcard.locked .medside .linkbtn,
+.rcard.locked .medchange, .rcard.locked .addpanel, .rcard.locked .chips { display: none; }
+.rcard.locked .medrow.infocus { background: none; }
+
+/* Moving to a new stage */
+.stage { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; color: var(--action); }
+.stage::before, .stage::after { content: ""; flex: 1; height: 2px; background: var(--action); opacity: .35; }
+.stage .sn { font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+.stage b { font-family: var(--font-serif); font-size: var(--fs-value); color: var(--ink); }
+
+/* Choice questions: options in the message, tap to choose */
+.optlist { display: flex; flex-direction: column; gap: calc(10px * var(--space)); margin-top: calc(18px * var(--space)); }
+.opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: var(--btn-h); padding: 10px 18px; border: 2px solid var(--line-strong); border-radius: var(--radius); background: var(--page); color: var(--ink); font: inherit; font-size: var(--fs-body); font-weight: 600; text-align: left; cursor: pointer; }
+.opt:hover { border-color: var(--action); background: var(--action-tint); }
+.opt .rad { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); flex: none; }
+.opt:hover .rad { border-color: var(--action); box-shadow: inset 0 0 0 4px var(--page); background: var(--action); }

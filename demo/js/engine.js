@@ -87,6 +87,8 @@ CHECKIN.engine = (function () {
     flagged: () => flagged(),
     missing: () => SEC_ORDER.filter((id) => id !== 'review' && !st.done[id]),
     touched: (fids) => fids.some((fid) => st.fields[fid] && st.fields[fid].touched),
+    // Editing is open once you said something changed, or after you already edited this card
+    unlocked: () => { const s = STEP[st.stepId] || {}; const secs = [s.section, ...(s.covers || [])]; return !!st.ui.unlocked || Object.values(st.fields).some((f) => secs.includes(f.sec) && (f.touched || f.origin === 'you')); },
     secTouched: (sec) => Object.values(st.fields).some((f) => f.sec === sec && f.touched),
     has: (fid) => { const v = st.fields[fid] && st.fields[fid].value; return v != null && v !== 'None'; },
     helper: () => (st.answeredBy && st.answeredBy.who === 'helper' ? st.answeredBy : null),
@@ -286,7 +288,7 @@ CHECKIN.engine = (function () {
       }
       else if (e.fill) { for (const [fid, v] of Object.entries(e.fill)) if (st.fields[fid] && st.fields[fid].value == null) setField(fid, { value: v, status: 'confirmed', origin: 'you' }); }
       else if (e.pick) { openPicker(e.pick, e.target || null); result = 'stay'; }
-      else if (e.focusPick) { for (const fid of [].concat(e.open || e.focusPick)) st.ui.open[fid] = true; st.ui.focusPick = e.focusPick; st.ui.promptNote = F.COPY.chat.focusPick; result = 'stay'; }
+      else if (e.focusPick) { for (const fid of [].concat(e.open || e.focusPick)) st.ui.open[fid] = true; st.ui.focusPick = e.focusPick; st.ui.promptNote = F.COPY.chat.focusPick; st.ui.unlocked = true; result = 'stay'; }
       else if (typeof e === 'object' && 'helper' in e) st.answeredBy = e.helper ? Object.assign({}, st.answeredBy && st.answeredBy.who === 'helper' ? st.answeredBy : {}, e.helper, { who: 'helper' }) : { who: 'self' };
       else if (e === 'about') { st.ui.privacyOpen = true; st.ui.aboutFocus = true; result = 'stay'; }
       else if (e === 'retake') {
@@ -377,7 +379,7 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false });
   }
 
   const cur = () => STEP[st.stepId];

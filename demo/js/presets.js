@@ -49,21 +49,20 @@ CHECKIN.presets = (function () {
 
   /* Where answers came from */
   add('Labels', 'l1', 'Form after the assistant: what it added or changed', 'symptoms.falls', (e) => { e.setManual(true); e.jumpTo('meds'); });
-  add('Labels', 'l2', 'What the labels mean (key)', 'record.details', (e) => e.openDoc('labels'));
 
   /* Medicines: answered row by row */
   add('Medicines', 'md1', 'Medicines in the form: nothing answered yet', 'welcome.start', (e) => { e.answer(1); e.jumpTo('meds'); });
-  add('Medicines', 'md2', 'Medicines: dose changed, details open', 'meds.ask', (e) => { e.setMed('meds.lisinopril', 'listed'); e.setMed('meds.metformin', 'listed'); e.setMed('meds.propranolol', 'changed'); e.setMedChange('meds.propranolol', 'dose', '40 mg'); e.setMedChange('meds.propranolol', 'often', 'Twice a day'); e.setMedChange('meds.propranolol', 'since', 'About 2 weeks ago'); e.emit('med'); });
+  add('Medicines', 'md2', 'Medicines: dose changed, details open', 'meds.ask', (e) => { e.answer(1); e.setMed('meds.lisinopril', 'listed'); e.setMed('meds.metformin', 'listed'); e.setMed('meds.propranolol', 'changed'); e.setMedChange('meds.propranolol', 'dose', '40 mg'); e.setMedChange('meds.propranolol', 'often', 'Twice a day'); e.setMedChange('meds.propranolol', 'since', 'About 2 weeks ago'); e.emit('med'); });
   add('Medicines', 'md3', 'Medicines: describe the changes out loud', 'meds.ask', (e) => { e.answer(1); e.sample(0); });
-  add('Medicines', 'md4', 'Add a medicine: search by first letters', 'meds.ask', (e) => { e.addMed(); e.setMedQuery('ator'); e.emit('addMed'); });
-  add('Medicines', 'md5', 'Add a medicine: tap form, strength, how often', 'meds.ask', (e) => { e.addMed(); e.pickMed('drug', 'atorvastatin'); e.pickMed('strength', '20 mg'); e.pickMed('often', 'At bedtime'); });
+  add('Medicines', 'md4', 'Add a medicine: search by first letters', 'meds.ask', (e) => { e.answer(1); e.addMed(); e.setMedQuery('ator'); e.emit('addMed'); });
+  add('Medicines', 'md5', 'Add a medicine: tap form, strength, how often', 'meds.ask', (e) => { e.answer(1); e.addMed(); e.pickMed('drug', 'atorvastatin'); e.pickMed('strength', '20 mg'); e.pickMed('often', 'At bedtime'); });
 
   /* Health history and family history: choose from a list */
-  add('History lists', 'h1', 'Health history: still have it, or not', 'history.confirm', (e) => { e.setCond('history.cond2', 'gone'); });
-  add('History lists', 'h2', 'Add a condition: search by first letters', 'history.confirm', (e) => { e.openPicker('condition'); e.setMedQuery('asth'); e.emit('addMed'); });
-  add('History lists', 'h3', 'Add a surgery: side and when', 'history.confirm', (e) => { e.openPicker('surgery'); e.pickItem('item', 'knee'); e.pickItem('side', 'Left'); e.pickItem('when', '1–5 years ago'); });
+  add('History lists', 'h1', 'Health history: still have it, or not', 'history.confirm', (e) => { e.answer(1); e.setCond('history.cond2', 'gone'); });
+  add('History lists', 'h2', 'Add a condition: search by first letters', 'history.confirm', (e) => { e.answer(1); e.openPicker('condition'); e.setMedQuery('asth'); e.emit('addMed'); });
+  add('History lists', 'h3', 'Add a surgery: side and when', 'history.confirm', (e) => { e.answer(1); e.openPicker('surgery'); e.pickItem('item', 'knee'); e.pickItem('side', 'Left'); e.pickItem('when', '1–5 years ago'); });
   add('History lists', 'h4', 'Hospital stay: what for, and when', 'history.hospital', (e) => e.answer(1));
-  add('History lists', 'h5', 'Add an allergy: what and the reaction', 'history.confirm', (e) => { e.openPicker('allergy'); e.pickItem('item', 'latex'); e.pickItem('reaction', 'Rash or hives'); });
+  add('History lists', 'h5', 'Add an allergy: what and the reaction', 'history.confirm', (e) => { e.answer(1); e.openPicker('allergy'); e.pickItem('item', 'latex'); e.pickItem('reaction', 'Rash or hives'); });
   add('History lists', 'fh1', 'Family history: tap conditions for each parent', 'family.ask', (e) => { e.toggleFam('family.mother', 'diabetes2'); e.toggleFam('family.mother', 'highbp'); e.toggleFam('family.father', 'heartattack'); });
   add('History lists', 'fh2', 'Family history: another condition by search', 'family.ask', (e) => { e.openPicker('famcond', 'family.father'); e.setMedQuery('park'); e.emit('addMed'); });
   add('History lists', 'fh3', 'Smoking and alcohol: tap answers', 'family.ask', (e) => { e.setHabit('family.tobacco', 'use', 'Used to'); e.setHabit('family.tobacco', 'quit', '5–10 years ago'); });

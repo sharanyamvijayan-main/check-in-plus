@@ -247,7 +247,7 @@ CHECKIN.ui = (function () {
       const f = st.fields[fid];
       if (sub && sub.type === 'edit' && sub.fid === fid) return `<div class="medrow infocus">${fieldHTML(fid)}</div>`;
       const isNew = f.record == null;
-      const shown = isNew ? f.value : f.record;
+      const shown = isNew || (f.medState === 'changed' && f.value) ? f.value : f.record;
       const [name, ...rest] = (shown || '').split(', ');
       const how = rest.join(', ');
       const ms = f.medState;
@@ -481,7 +481,6 @@ CHECKIN.ui = (function () {
       <div class="scroll" data-scroll="form">
         ${final ? doneScreenHTML() : `<div class="sections">${treeBefore(step.section)}${currentHTML(step)}${treeAfter(step.section)}</div>`}
       </div>
-      <div class="ffoot"><button class="linkbtn keybtn" data-act="openDoc" data-id="labels" data-k="labelkey">${esc(C.labelKey)}</button></div>
     </main>`;
   }
 
@@ -518,9 +517,9 @@ CHECKIN.ui = (function () {
     return lines.length ? `<div class="leads">${lines.join('')}</div><div class="divider"></div>` : '';
   }
 
-  function answersHTML(list, actName, choices) {
-    const main = list.filter((a) => a.style !== 'link');
-    const links = list.filter((a) => a.style === 'link');
+  function answersHTML(list, actName, choices, skip) {
+    const main = list.filter((a) => a.style !== 'link' && !(skip && skip(a)));
+    const links = list.filter((a) => a.style === 'link' && !(skip && skip(a)));
     const idx = (a) => list.indexOf(a);
     if (choices) return `<div class="answers"><div class="choices">${main.map((a) => `<button class="choice" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}"><span class="ct">${esc(val(a.label))}</span><span class="cd">${esc(a.desc || '')}</span></button>`).join('')}</div>
       ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}</div>`;
@@ -659,15 +658,24 @@ CHECKIN.ui = (function () {
       <div class="k" style="margin-top:6px">From your ${esc(S.visit.lastVisit)} visit</div><div class="v2">${esc(S.record.insurance.group.value)}</div></div>` : '';
     const consent = step.consent ? `<div class="consent"><div class="card"><p>${esc(step.consent.text)}</p></div></div>` : '';
     const note = st.ui.promptNote;
+    const all = step.answers || [];
+    if (step.inline && !note) {
+      const main = all.filter((a) => a.style !== 'link');
+      const opts = `<div class="optlist" role="group" aria-labelledby="q">${main.map((a) => { const i = all.indexOf(a); return `<button class="opt" data-act="answer" data-i="${i}" data-k="ans-${i}"><span class="rad" aria-hidden="true"></span><span>${esc(val(a.label))}</span></button>`; }).join('')}</div>`;
+      return { top: questionBlock(step.eyebrow, val(step.question), val(step.hint), crop + consent + opts),
+        bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.style !== 'link') };
+    }
     return { top: questionBlock(step.eyebrow, note || val(step.question), note ? null : val(step.hint), crop + consent),
-      bar: st.ui.voice === 'processing' ? '' : answersHTML(step.answers || [], 'answer', false) };
+      // Once editing is open, "Something changed" has done its job
+      bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.intent === 'change' && ['meds.ask', 'history.confirm'].includes(step.id) && E.H.unlocked()) };
   }
 
   function recordCardHTML(step) {
     const st = E.state;
     const sub = st.ui.sub;
     if (st.ui.camera) return '';
-    const wrap = (inner, head) => `<div class="rcard">${head ? `<div class="rhead">${head}</div>` : ''}${inner}</div>`;
+    const locked = st.mode !== 'manual' && !E.H.unlocked() && ['meds.ask', 'history.confirm'].includes(step.id);
+    const wrap = (inner, head) => `<div class="rcard ${locked ? 'locked' : ''}">${head ? `<div class="rhead">${head}</div>` : ''}${inner}</div>`;
     if (step.final) return wrap(doneScreenHTML());
     if (st.ui.review) return wrap(`<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`);
     if (step.id === 'review.submit') return changesHTML();
@@ -675,7 +683,7 @@ CHECKIN.ui = (function () {
       return wrap(`<ul class="docs">${step.docs.map((d) => { const f = st.fields[d.fid]; return `<li data-fid="${d.fid}"><div class="dt"><b>${esc(f.label)}</b>${f.value ? pill('confirmed') : ''}</div>
         <p>${esc(d.text)}</p><button class="linkbtn" data-act="openDoc" data-id="${d.doc}" data-k="doc-${d.doc}">Read the full text</button></li>`; }).join('')}</ul>`);
     }
-    const head = `<span>${esc(C.card.fromVisit)}</span><button class="linkbtn" data-act="openDoc" data-id="labels" data-k="labelkey">${esc(C.labelKey)}</button>`;
+    const head = `<span>${esc(C.card.fromVisit)}</span>`;
     if (['meds.ask', 'meds.listen', 'meds.confirm'].includes(step.id)) return wrap(medsHTML(step), head);
     if (step.id === 'history.confirm') return wrap(historyHTML(step, { allergies: true }), head);
     if (step.id === 'history.hospital') return wrap(historyHTML(step, { only: 'hospital' }));
@@ -734,10 +742,20 @@ CHECKIN.ui = (function () {
     let last = -1;
     list.forEach((e, i) => { if (e.role === 'a') last = i; });
     let bar = '';
+    const P = F.PHASES;
+    let lastPh = null;
+    const stage = (e) => {
+      const ph = (E.STEP[e.id] || {}).phase;
+      const n = P.findIndex((p) => p.id === ph);
+      const show = ph && lastPh && ph !== lastPh && n >= 0;
+      if (ph) lastPh = ph;
+      return show ? `<div class="stage" role="separator"><span class="sn">${esc(C.chat.stageNext(n + 1, P.length))}</span><b>${esc(P[n].label)}</b></div>` : '';
+    };
     const out = list.map((e, i) => {
       if (e.role === 'u') return `<div class="msg user"><div class="who">${esc(e.by ? C.chat.helperName(e.by) : C.chat.you)}</div><div class="bubble">${esc(e.text)}</div></div>`;
-      if (i === last) { const c = currentMsgHTML(step, e); bar = c.bar; return c.html; }
-      return `<div class="msg ai past">${aiWho()}${e.outcome ? `<p class="lead ok">${I('check')}<span>${esc(e.outcome)}</span></p>` : ''}${e.extra ? `<p class="lead">${esc(e.extra)}</p>` : ''}<p class="ptext">${esc(e.text)}</p></div>`;
+      const div = stage(e);
+      if (i === last) { const c = currentMsgHTML(step, e); bar = c.bar; return div + c.html; }
+      return div + `<div class="msg ai past">${aiWho()}${e.outcome ? `<p class="lead ok">${I('check')}<span>${esc(e.outcome)}</span></p>` : ''}${e.extra ? `<p class="lead">${esc(e.extra)}</p>` : ''}<p class="ptext">${esc(e.text)}</p></div>`;
     });
     if (last === -1) { const c = currentMsgHTML(step, null); bar = c.bar; out.push(c.html); }
     if (step.final && st.tempCleared) out.unshift(`<p class="cleared">${I('check')}<span>${esc(C.chat.cleared)}</span></p>`);
