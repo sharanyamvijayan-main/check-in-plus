@@ -59,7 +59,7 @@ CHECKIN.engine = (function () {
       done: {},               // section id → true
       mode: 'assistant',      // or 'manual'
       leadOutcome: null, leadQuote: null, leadExtra: null, sectionOutcome: null,
-      returnTo: null,
+      history: [], future: [],   // Back / Forward
       submitted: false,
       flash: [],
       settings: keepSettings ? { ...st.settings } : { ...DEFAULT_SETTINGS },
@@ -68,7 +68,7 @@ CHECKIN.engine = (function () {
         intro: true, sub: null, voice: null, transcript: '', composer: false, draft: '',
         notice: null, error: null, modal: null, review: false, camera: null,
         settings: false, settingsTab: 'display', timeout: null, offline: typeof navigator !== 'undefined' && navigator.onLine === false,
-        reading: false,
+        reading: false, showDone: false, showAll: false,
       },
     };
   }
@@ -80,6 +80,7 @@ CHECKIN.engine = (function () {
     count: (sec) => Object.values(st.fields).filter((f) => f.sec === sec && f.value != null && !(f.hidden && f.value == null)).length,
     answered: (sec, keys) => keys.filter((k) => st.fields[`${sec}.${k}`].value != null).length,
     flagged: () => flagged(),
+    missing: () => SEC_ORDER.filter((id) => id !== 'review' && !st.done[id]),
   };
   const val = (x) => (typeof x === 'function' ? x(H) : x);
 
@@ -98,6 +99,47 @@ CHECKIN.engine = (function () {
   /* ── Subscriptions ─────────────────────────────────────── */
   function emit(reason) { for (const fn of listeners) fn(st, reason || 'change'); }
   function subscribe(fn) { listeners.push(fn); }
+
+  /* ── Back and forward ──────────────────────────────────
+   * Every change to the step or the answers is saved, so Back restores the previous
+   * question AND undoes what the answer changed. Forward returns to where you were,
+   * until you answer something differently. */
+  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "leadAge", "mode"];
+  const snap = () => JSON.parse(JSON.stringify(Object.fromEntries(SNAP_KEYS.map((k) => [k, st[k]]))));
+  const keyOf = () => JSON.stringify([st.stepId, st.fields, st.done, st.mode]);
+  function restore(s) { for (const k of SNAP_KEYS) st[k] = s[k]; clearTransient(); }
+  let depth = 0;
+  function tx(fn) {
+    if (depth > 0) return fn();
+    depth++;
+    const before = snap(); const k = keyOf();
+    try { return fn(); } finally {
+      depth--;
+      if (st.submitted) { st.history = []; st.future = []; }
+      else if (keyOf() !== k) { st.history.push(before); if (st.history.length > 200) st.history.shift(); st.future = []; }
+    }
+  }
+  function canBack() {
+    const u = st.ui;
+    return !st.submitted && !!(u.sub || u.camera || st.history.length);
+  }
+  const canForward = () => !st.submitted && st.future.length > 0;
+  function back() {
+    touch();
+    const u = st.ui;
+    if (u.sub || u.camera) { u.sub = null; u.camera = null; u.error = null; emit("answer"); return; }
+    if (!st.history.length || st.submitted) return;
+    st.future.push(snap());
+    restore(st.history.pop());
+    emit("answer");
+  }
+  function forward() {
+    touch();
+    if (!st.future.length) return;
+    st.history.push(snap());
+    restore(st.future.pop());
+    emit("answer");
+  }
 
   /* ── Effects ───────────────────────────────────────────── */
   function setField(fid, patch) {
@@ -137,7 +179,9 @@ CHECKIN.engine = (function () {
         else if (instant) applyCard();
         else { st.ui.camera = { next: (ans && ans.next) || step.next }; result = 'stay'; }
       } else if (e === 'submit') {
-        if (st.sim.submitError || st.ui.offline) { st.ui.error = { kind: 'submit' }; result = 'stay'; }
+        const missing = SEC_ORDER.filter((id) => id !== 'review' && !st.done[id]);
+        if (missing.length) { st.ui.error = { kind: 'incomplete', missing }; result = 'stay'; }
+        else if (st.sim.submitError || st.ui.offline) { st.ui.error = { kind: 'submit' }; result = 'stay'; }
         else st.submitted = true;
       } else if (e === 'reviewMode') { st.ui.review = true; result = 'stay'; }
       else if (e === 'restart') { restart(); return 'stop'; }
@@ -178,9 +222,12 @@ CHECKIN.engine = (function () {
     const cur = STEP[st.stepId];
     let id = resolve(nextId);
     if (!id) return;
-    if (st.returnTo && STEP[id].section !== cur.section) { id = st.returnTo; st.returnTo = null; }
     if (STEP[id].section !== cur.section) {
       st.done[cur.section] = true;
+      if (st.done[STEP[id].section] && !STEP[id].final) {
+        const open = SEC_ORDER.find((s) => !st.done[s]);
+        id = open ? (open === 'review' ? 'review.submit' : firstStepOf(open)) : 'review.submit';
+      }
       st.leadOutcome = st.sectionOutcome || (sectionFlags(cur.section).length ? null : SEC[cur.section].done) || null;
       st.sectionOutcome = null;
       st.leadAge = 0;
@@ -202,7 +249,8 @@ CHECKIN.engine = (function () {
   const cur = () => STEP[st.stepId];
 
   /* ── Actions: answering ────────────────────────────────── */
-  function answer(i) {
+  const answer = (...a) => tx(() => _answer(...a));
+  function _answer(i) {
     touch();
     const step = cur();
     const ans = step.answers[i];
@@ -222,7 +270,8 @@ CHECKIN.engine = (function () {
     hear(sm.text, () => applySample(sm, sm.text), opts);
   }
 
-  function applySample(sm, quote) {
+  const applySample = (...a) => tx(() => _applySample(...a));
+  function _applySample(sm, quote) {
     const step = cur();
     st.leadQuote = F.COPY.youSaid(quote);
     st.leadExtra = sm.leadAfter || null;
@@ -320,13 +369,14 @@ CHECKIN.engine = (function () {
     setTimeout(() => {
       st.ui.voice = null;
       st.leadQuote = F.COPY.youSaid(t);
-      act();
+      tx(act);
       if (!st.leadQuote && !st.ui.error) { st.leadQuote = F.COPY.youSaid(t); emit(); }
     }, st.settings.motion === 'reduce' ? 200 : 700);
   }
 
   /* ── Actions: update path ──────────────────────────────── */
-  function chooseField(fid) {
+  const chooseField = (...a) => tx(() => _chooseField(...a));
+  function _chooseField(fid) {
     touch();
     const step = cur();
     if (step.updateRoutes && step.updateRoutes[fid]) {
@@ -361,7 +411,8 @@ CHECKIN.engine = (function () {
     return { value: t };
   }
 
-  function saveEdit(raw) {
+  const saveEdit = (...a) => tx(() => _saveEdit(...a));
+  function _saveEdit(raw) {
     touch();
     const sub = st.ui.sub;
     if (!sub || sub.type !== 'edit') return;
@@ -394,14 +445,16 @@ CHECKIN.engine = (function () {
     emit('edit');
   }
   function setDraft(text) { if (st.ui.sub) st.ui.sub.draft = text; }
-  function cancelChooser() { // "Never mind, it's correct"
+  const cancelChooser = (...a) => tx(() => _cancelChooser(...a));
+  function _cancelChooser() { // "Never mind, it's correct"
     const step = cur();
     st.ui.sub = null;
     confirmFields(step.focus || []);
     advance(step.next);
     emit('answer');
   }
-  function moreDone() {
+  const moreDone = (...a) => tx(() => _moreDone(...a));
+  function _moreDone() {
     const step = cur();
     confirmFields((step.focus || []).filter((fid) => st.fields[fid].status !== 'said'));
     st.ui.sub = null;
@@ -411,7 +464,8 @@ CHECKIN.engine = (function () {
   function moreAnother() { st.ui.sub = { type: 'chooser' }; emit('edit'); }
 
   /* ── Camera (simulated) ────────────────────────────────── */
-  function capture() {
+  const capture = (...a) => tx(() => _capture(...a));
+  function _capture() {
     const next = st.ui.camera && st.ui.camera.next;
     st.ui.camera = null;
     applyCard();
@@ -421,35 +475,41 @@ CHECKIN.engine = (function () {
   }
   function cancelCamera() { st.ui.camera = null; emit(); }
 
-  /* ── Review, edit a finished section ───────────────────── */
-  function editSection(sec) {
+  /* ── Go to any section from the list on the left ─────── */
+  const jumpTo = (...a) => tx(() => _jumpTo(...a));
+  function _jumpTo(sec) {
     touch();
-    if (st.mode === 'manual') { st.stepId = firstStepOf(sec); delete st.done[sec]; clearTransient(); emit('answer'); return; }
-    if (!st.returnTo) st.returnTo = st.stepId;
-    delete st.done[sec];
-    st.stepId = firstStepOf(sec);
-    st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null;
+    if (st.submitted) return;
+    const target = sec === 'review' ? 'review.submit' : firstStepOf(sec);
+    if (!target || (STEP[st.stepId].section === sec && !st.ui.review)) { st.ui.review = false; emit('answer'); return; }
+    st.stepId = target;
+    st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.leadAge = 0;
+    st.leadExtra = st.done[sec] && sec !== 'review' ? F.COPY.revisit : null;
     clearTransient();
+    st.ui.showDone = false; st.ui.showAll = false;
     emit('answer');
   }
+  const editSection = jumpTo;
+  function toggleTree(which) { st.ui[which] = !st.ui[which]; emit('tree'); }
 
   /* ── Manual mode ───────────────────────────────────────── */
-  function setManual(on) {
+  const setManual = (...a) => tx(() => _setManual(...a));
+  function _setManual(on) {
     touch();
     st.mode = on ? 'manual' : 'assistant';
     clearTransient();
     if (!on && st.stepId === 'welcome.start') { st.done.welcome = true; st.stepId = 'personal.confirm'; }
     emit('mode');
   }
-  function manualNext() {
+  const manualNext = (...a) => tx(() => _manualNext(...a));
+  function _manualNext() {
     touch();
     const sec = cur().section;
     const fids = Object.keys(st.fields).filter((fid) => st.fields[fid].sec === sec);
     confirmFields(fids);
     st.done[sec] = true;
-    const i = SEC_ORDER.indexOf(sec);
-    const nextSec = SEC_ORDER[i + 1];
-    st.stepId = nextSec ? (nextSec === 'review' ? 'review.submit' : firstStepOf(nextSec)) : st.stepId;
+    const open = SEC_ORDER.find((s) => !st.done[s]) || 'review';
+    st.stepId = open === 'review' ? 'review.submit' : firstStepOf(open);
     clearTransient();
     emit('answer');
   }
@@ -556,7 +616,7 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    cur, flagged, sectionFlags, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

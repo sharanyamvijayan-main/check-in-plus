@@ -87,6 +87,16 @@ window.CHECKIN = window.CHECKIN || {};
       another: 'Update another detail',
     },
 
+    /* Moving around  NEW */
+    back: 'Back',
+    forward: 'Forward',
+    revisit: 'You checked this section already. Change anything that isn’t right.',
+    showSections: (n) => `Show sections 1–${n}`,
+    hideSections: 'Hide',
+    moreSections: (n) => `${n} more sections`,
+    notChecked: 'Not checked yet',
+    goToSection: (title) => `Go to ${title}`,
+
     /* Generic "I'm not sure" outcome  NEW */
     unsure: {
       desk: 'No problem. The front desk will check this with you.',
@@ -108,6 +118,7 @@ window.CHECKIN = window.CHECKIN || {};
       voiceNetwork:     { title: 'Voice needs an internet connection.', text: 'You can type your response or choose an answer.' },
       voiceFailed:      { title: 'Voice stopped working.', text: 'Try again, or type or choose an answer.', action: 'Try again' },
       camera:           { title: 'The camera isn’t available.', text: 'You can use the insurance on file instead, or show your card at the front desk.' },
+      incomplete:       { title: 'Some sections aren’t checked yet.', text: 'Finish them before you submit, or ask staff for help.' },
       submit:           { title: 'Your check-in couldn’t be sent.', text: 'Your answers are saved on this device. Try again, or ask staff for help.', action: 'Try again' },
       assistantDown:    { title: 'The assistant isn’t available right now.', text: 'Your answers are saved. You can keep going on the form, or ask staff for help.' },
     },
@@ -746,7 +757,7 @@ window.CHECKIN = window.CHECKIN || {};
 
     /* 12 · Review and submit (F-13) */
     { id: 'review.submit', section: 'review',
-      lead: ['All sections checked.'],
+      lead: (s) => (s.missing().length ? [] : ['All sections checked.']),
       eyebrow: 'Review and submit',
       question: `Ready to send your check-in to ${S.clinic.short}?`,
       hint: (s) => {

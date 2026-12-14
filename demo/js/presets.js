@@ -26,6 +26,14 @@ CHECKIN.presets = (function () {
   add('Main path', 'f14', 'Checked in', 'done');
   add('Main path', 'f15', 'Manual check-in (assistant off)', 'contact.ecLast', (e) => { e.setManual(true); e.editField('contact.ecName'); e.setDraft('Maya Lee'); e.emit('edit'); });
 
+  /* Moving around: back, forward, any section */
+  add('Moving around', 'm1', 'Back: the previous question, answer undone', 'contact.confirm', (e) => e.back());
+  add('Moving around', 'm2', 'Forward: return to where you were', 'insurance.group', (e) => { e.back(); e.back(); });
+  add('Moving around', 'm3', 'All sections shown', 'meds.confirm', (e) => { e.toggleTree('showDone'); e.toggleTree('showAll'); });
+  add('Moving around', 'm4', 'Revisiting a finished section', 'meds.ask', (e) => e.jumpTo('contact'));
+  add('Moving around', 'm5', 'Jumped ahead: earlier sections not checked', 'personal.confirm', (e) => e.jumpTo('meds'));
+  add('Moving around', 'm6', 'Submit stopped: sections not checked yet', 'insurance.photo', (e) => { e.jumpTo('review'); e.answer(0); });
+
   /* Updating something */
   add('Updating something', 'u1', 'What would you like to update?', 'personal.confirm', (e) => e.answer(1));
   add('Updating something', 'u2', 'Editing a field', 'personal.confirm', (e) => { e.answer(1); e.chooseField('personal.language'); e.setDraft('Spanish'); e.emit('edit'); });

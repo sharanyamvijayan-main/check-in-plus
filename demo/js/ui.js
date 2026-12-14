@@ -83,50 +83,65 @@ CHECKIN.ui = (function () {
     </div>`;
   }
 
-  function doneRowsHTML(curSec) {
-    const st = E.state;
-    const idx = E.SEC_ORDER.indexOf(curSec);
-    const done = E.SEC_ORDER.slice(0, idx).filter((id) => st.done[id]);
-    if (st.settings.simplified === 'on' || !done.length) return '';
-    const rows = [];
-    const flagsIn = (ids) => E.flagged().filter((x) => ids.includes(x.sec));
-    const statusText = (flags) => {
-      if (!flags.length) return `<span class="st ok">${I('check')}${esc(F.STATUS.confirmed)}</span>`;
-      const nurse = flags.filter((x) => x.to === 'nurse').length;
-      const desk = flags.length - nurse;
-      return `<span class="st staff">${esc(nurse ? C.forNurse(nurse) : C.forDesk(desk))}</span>`;
-    };
-    let single = done;
-    if (done.length >= 3) {
-      const grouped = done.slice(0, -1);
-      single = done.slice(-1);
-      const flags = flagsIn(grouped);
-      rows.push(`<div class="srow done"><span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
-        <div class="txt"><div class="t">${esc(C.sectionsDone(E.SEC[grouped[grouped.length - 1]].n))}</div>
-        <div class="sub">${esc(flags.length ? C.allChecked : C.allConfirmed)}</div></div>${statusText(flags)}</div>`);
-    }
-    for (const id of single) {
-      const s = E.SEC[id];
-      const flags = flagsIn([id]);
-      const sub = id === 'welcome' ? (st.mode === 'manual' ? C.manual.status : 'Assistant on') : (s.summary ? s.summary(E.H) : '');
-      rows.push(`<div class="srow done"><span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
-        <div class="txt"><div class="t">${esc(s.title)}</div><div class="sub">${esc(sub)}</div></div>
-        ${statusText(flags)}
-        ${id === 'welcome' ? '' : `<button class="pencil done" data-act="editSection" data-id="${id}" data-k="sec-${id}" aria-label="Change ${esc(s.title)}">${I('pencil')}</button>`}
-      </div>`);
-    }
-    return rows.join('');
+  /* ── Section list on the left: every section can be opened ── */
+  function flagStatus(flags) {
+    if (!flags.length) return `<span class="st ok">${I('check')}${esc(F.STATUS.confirmed)}</span>`;
+    const nurse = flags.filter((x) => x.to === 'nurse').length;
+    const desk = flags.length - nurse;
+    return `<span class="st staff">${esc(nurse ? C.forNurse(nurse) : C.forDesk(desk))}</span>`;
   }
 
-  function upcomingHTML(curSec) {
-    if (E.state.settings.simplified === 'on') return '';
+  function expander(which, label, expanded) {
+    return `<button class="treetoggle" data-act="toggleTree" data-id="${which}" aria-expanded="${expanded}" data-k="tg-${which}">${I(expanded ? 'chevUp' : 'chevDown')}<span>${esc(label)}</span></button>`;
+  }
+
+  function sectionRow(id) {
+    const st = E.state;
+    const s = E.SEC[id];
+    const flags = E.sectionFlags(id);
+    if (st.done[id]) {
+      const sub = id === 'welcome' ? (st.mode === 'manual' ? C.manual.status : 'Assistant on') : (s.summary ? s.summary(E.H) : '');
+      return `<button class="srow done" data-act="jump" data-id="${id}" data-k="sec-${id}" aria-label="${esc(C.goToSection(s.title))}, ${esc(flags.length ? 'has items for staff' : 'confirmed')}">
+        <span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
+        <span class="txt"><span class="t">${esc(s.title)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>
+        ${flagStatus(flags)}<span class="pencil done" aria-hidden="true">${I('pencil')}</span></button>`;
+    }
+    const hasRecord = Object.values(S.record[id] || {}).some((f) => f.value != null);
+    const behind = E.SEC_ORDER.indexOf(id) < E.SEC_ORDER.indexOf(E.cur().section);
+    const sub = behind ? C.notChecked : hasRecord ? C.fromLastVisit : '';
+    return `<button class="srow upcoming ${behind ? 'skipped' : ''}" data-act="jump" data-id="${id}" data-k="sec-${id}" aria-label="${esc(C.goToSection(s.title))}${behind ? ', not checked yet' : ''}">
+      <span class="dot">${s.n}</span><span class="txt"><span class="t">${esc(s.title)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>
+      <span class="go" aria-hidden="true">${I('chev')}</span></button>`;
+  }
+
+  function treeBefore(curSec) {
+    const st = E.state;
     const idx = E.SEC_ORDER.indexOf(curSec);
-    return E.SEC_ORDER.slice(idx + 1, idx + 3).map((id) => {
-      const s = E.SEC[id];
-      const hasRecord = Object.values(S.record[id] || {}).some((f) => f.value != null);
-      return `<div class="srow upcoming"><span class="dot">${s.n}</span><div class="txt"><div class="t">${esc(s.title)}</div>
-        ${hasRecord ? `<div class="sub">${esc(C.fromLastVisit)}</div>` : ''}</div></div>`;
-    }).join('');
+    const before = E.SEC_ORDER.slice(0, idx);
+    if (!before.length) return '';
+    if (st.settings.simplified === 'on' && !st.ui.showDone) return expander('showDone', C.showSections(idx), false);
+    const allDone = before.every((id) => st.done[id]);
+    if (allDone && before.length >= 3 && !st.ui.showDone) {
+      const grouped = before.slice(0, -1);
+      const flags = E.flagged().filter((x) => grouped.includes(x.sec));
+      return `<button class="srow done" data-act="toggleTree" data-id="showDone" aria-expanded="false" data-k="grp">
+        <span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
+        <span class="txt"><span class="t">${esc(C.sectionsDone(E.SEC[grouped[grouped.length - 1]].n))}</span><span class="sub">${esc(flags.length ? C.allChecked : C.allConfirmed)}</span></span>
+        ${flagStatus(flags)}<span class="go" aria-hidden="true">${I('chevDown')}</span></button>${sectionRow(before[before.length - 1])}`;
+    }
+    return (st.ui.showDone ? expander('showDone', C.hideSections, true) : '') + before.map(sectionRow).join('');
+  }
+
+  function treeAfter(curSec) {
+    const st = E.state;
+    const idx = E.SEC_ORDER.indexOf(curSec);
+    const after = E.SEC_ORDER.slice(idx + 1);
+    if (!after.length) return '';
+    const shown = st.ui.showAll ? after : after.slice(0, st.settings.simplified === 'on' ? 0 : 2);
+    const rest = after.length - shown.length;
+    const toggle = rest > 0 ? expander('showAll', C.moreSections(rest), false)
+      : st.ui.showAll && after.length > 2 ? expander('showAll', C.hideSections, true) : '';
+    return shown.map(sectionRow).join('') + toggle;
   }
 
   function currentHTML(step) {
@@ -138,14 +153,7 @@ CHECKIN.ui = (function () {
       inner = `<div class="fields"><div class="focusbox">${F.WELCOME_POINTS.map(([a, b]) =>
         `<div class="field"><div class="val">${esc(a)}</div><div class="note">${esc(b)}</div></div>`).join('')}</div></div>`;
     } else if (sec.id === 'review') {
-      inner = `<div class="fields"><div class="field reviewlist">${E.SEC_ORDER.slice(1, -1).map((id) => {
-        const s = E.SEC[id];
-        const flags = E.sectionFlags(id);
-        return `<div class="srow"><span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
-          <div class="txt"><div class="t">${esc(s.title)}</div><div class="sub">${esc(s.summary ? s.summary(E.H) : '')}</div></div>
-          ${flags.length ? pill(flags[0].to) : `<span class="st ok">${I('check')}${esc(F.STATUS.confirmed)}</span>`}
-          <button class="pencil done" data-act="editSection" data-id="${id}" data-k="sec-${id}" aria-label="Change ${esc(s.title)}">${I('pencil')}</button></div>`;
-      }).join('')}</div></div>`;
+      inner = `<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`;
     } else {
       const ids = sectionFieldIds(sec.id);
       const sub = st.ui.sub;
@@ -163,7 +171,7 @@ CHECKIN.ui = (function () {
       </div>`;
       if (step.consent && !manual) inner += `<div class="consent"><div class="card"><div class="ct">${esc(step.eyebrow)} · ${esc(step.consent.count)}</div><p>${esc(step.consent.text)}</p></div></div>`;
       if (step.note && !manual) inner += `<p class="formnote">${esc(step.note)}</p>`;
-      if (manual) inner += `<div style="margin:20px 0 0 46px"><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div>`;
+      if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     }
     const caption = (!manual && step.caption) || sec.caption || '';
     return `<section class="current" aria-labelledby="sec-title">
@@ -197,7 +205,7 @@ CHECKIN.ui = (function () {
       <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} · ${S.visit.day}, ${S.visit.time} · ${S.visit.clinician}`)}</span></div>
       ${progressHTML()}
       <div class="scroll" data-scroll="form">
-        ${final ? doneScreenHTML() : `<div class="sections">${doneRowsHTML(step.section)}${currentHTML(step)}${upcomingHTML(step.section)}</div>`}
+        ${final ? doneScreenHTML() : `<div class="sections">${treeBefore(step.section)}${currentHTML(step)}${treeAfter(step.section)}</div>`}
       </div>
       <div class="ffoot">${fabHTML()}</div>
     </main>`;
@@ -218,6 +226,7 @@ CHECKIN.ui = (function () {
       if (e.kind === 'submit') action = `<button class="linkbtn" data-act="retrySubmit" data-k="retry">${esc(c.action)}</button><button class="linkbtn" data-act="askStaff">Ask staff for help</button>`;
       else if (e.kind === 'noSpeech' || e.kind === 'voiceFailed') action = `<button class="linkbtn" data-act="speak" data-k="retry">${esc(c.action)}</button><button class="linkbtn" data-act="openComposer">${esc(C.type)}</button>`;
       else if (['voiceUnsupported', 'micDenied', 'noMic', 'voiceNetwork', 'notUnderstood', 'empty'].includes(e.kind)) action = `<button class="linkbtn" data-act="openComposer" data-k="err-type">${esc(C.type)}</button>`;
+      else if (e.kind === 'incomplete') action = e.missing.slice(0, 3).map((id) => `<button class="linkbtn" data-act="jump" data-id="${id}">${esc(C.goToSection(E.SEC[id].title))}</button>`).join('');
       else if (e.kind === 'camera') action = `<button class="linkbtn" data-act="answerById" data-id="1" data-k="err-file">Use the insurance on file</button>`;
       out += `<div class="notice error" role="alert">${I('alert')}<div><b>${esc(c.title)}</b>${e.quote ? `<span class="lead quote">${esc(C.youSaid(e.quote))}</span><br>` : ''}${esc(c.text)}
         ${action ? `<div class="act">${action}</div>` : ''}</div></div>`;
@@ -231,7 +240,7 @@ CHECKIN.ui = (function () {
     if (st.leadOutcome) lines.push(`<p class="lead ok">${I('check')}<span>${esc(st.leadOutcome)}</span></p>`);
     if (st.leadQuote) lines.push(`<p class="lead quote">${esc(st.leadQuote)}</p>`);
     if (st.leadExtra) lines.push(`<p class="lead">${esc(st.leadExtra)}</p>`);
-    for (const l of step.lead || []) lines.push(`<p class="lead">${esc(l)}</p>`);
+    for (const l of val(step.lead) || []) lines.push(`<p class="lead">${esc(l)}</p>`);
     return lines.length ? `<div class="leads">${lines.join('')}</div><div class="divider"></div>` : '';
   }
 
@@ -341,12 +350,23 @@ CHECKIN.ui = (function () {
     </div></div>`;
   }
 
+  function stepNavHTML() {
+    const st = E.state;
+    if (E.cur().final || st.ui.intro) return '';
+    const f = E.canForward();
+    return `<nav class="stepnav" aria-label="Question history">
+      <button class="navbtn" data-act="back" data-k="nav-back" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button>
+      ${f ? `<button class="navbtn" data-act="forward" data-k="nav-fwd">${esc(C.forward)}${I('chev')}</button>` : ''}
+    </nav>`;
+  }
+
   function assistantHTML() {
     const st = E.state;
     return `<aside class="assistant" aria-label="Check-in assistant">
       <div class="helpbar"><button class="linkbtn" data-act="askStaff" data-k="help">Ask staff for help</button><span class="em">Emergency? Call 911</span></div>
       <div class="ahead"><h2>${esc(C.panelTitle)} <span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span></h2>
         ${st.mode === 'assistant' && !E.cur().final ? `<button class="linkbtn" data-act="manualOn" data-k="manual">${esc(C.switchManual)}</button>` : ''}</div>
+      ${stepNavHTML()}
       <div class="scroll" data-scroll="assistant"><div class="aview" aria-live="off">${assistantMain()}<div class="spacer"></div></div></div>
       ${footerHTML()}
     </aside>`;
@@ -425,6 +445,17 @@ CHECKIN.ui = (function () {
       else if (scrolls[el.dataset.scroll] != null) el.scrollTop = scrolls[el.dataset.scroll];
     });
 
+    // Keep the current section in view after moving between steps
+    if (stepChanged) {
+      const fs = root.querySelector('[data-scroll="form"]');
+      const cur = fs && (fs.querySelector('.focusbox') || fs.querySelector('section.current .head'));
+      if (cur) {
+        const top = cur.getBoundingClientRect().top - fs.getBoundingClientRect().top;
+        const bottom = top + Math.min(cur.offsetHeight, fs.clientHeight - 40);
+        if (top < 0 || bottom > fs.clientHeight) fs.scrollTop += top - 16;
+      }
+    }
+
     // Highlight fields that just changed
     for (const fid of st.flash) {
       const el = root.querySelector(`[data-fid="${fid}"]`);
@@ -441,6 +472,7 @@ CHECKIN.ui = (function () {
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer' && st.ui.composer) target = root.querySelector('#composer-input');
+    else if (reason === 'tree') target = root.querySelector(`[data-act="toggleTree"][data-id="${window.__lastToggle}"]`);
     else if (stepChanged) target = q();
     else if (st.ui.error && reason !== 'voice' && reason !== 'tick') target = root.querySelector('.notice.error [data-k]') || q();
     if (!target && active) target = root.querySelector(`[data-k="${active}"]`);
@@ -486,7 +518,10 @@ CHECKIN.ui = (function () {
       case 'cancelEdit': E.cancelEdit(); break;
       case 'moreDone': E.moreDone(); break;
       case 'moreAnother': E.moreAnother(); break;
-      case 'editSection': E.editSection(id); break;
+      case 'editSection': case 'jump': E.jumpTo(id); break;
+      case 'toggleTree': window.__lastToggle = id; E.toggleTree(id); break;
+      case 'back': V.stop(); E.back(); break;
+      case 'forward': E.forward(); break;
       case 'manualOn': E.setManual(true); break;
       case 'assistantOn': E.setManual(false); break;
       case 'manualNext': E.manualNext(); break;
