@@ -1,0 +1,66 @@
+/* Check-in+ · design tokens (Intake Assistant design system, light theme)
+ * Dark theme and high contrast override these variables only.
+ */
+:root {
+  /* Surfaces */
+  --page: #FFFFFF;
+  --panel: #F1F6FA;
+  --raised: #FFFFFF;
+  --scrim: rgba(11, 37, 64, 0.45);
+
+  /* Lines */
+  --line: #D6E1EA;
+  --line-strong: #7A8FA3;
+
+  /* Text */
+  --ink: #0B2540;
+  --muted: #4A5E73;
+
+  /* Action */
+  --action: #0368A6;
+  --action-hover: #02568A;
+  --action-tint: #E2F0FA;
+  --on-action: #FFFFFF;
+  --focus-ring: #0368A6;
+
+  /* Status */
+  --done: #1B7A43;
+  --done-tint: #E6F4EC;
+  --check: #A15C07;
+  --check-tint: #FFF5E0;
+  --conflict: #B42318;
+  --conflict-tint: #FDECEB;
+  --staff: #0A6F6A;
+  --staff-tint: #E2F3F2;
+
+  /* Type */
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-display: 2rem;       /* 32/38 page title */
+  --fs-question: 1.75rem;   /* 28/34 */
+  --fs-section: 1.5rem;     /* 24/30 */
+  --fs-value: 1.1875rem;    /* 19/26 */
+  --fs-body: 1.0625rem;     /* 17/26 */
+  --fs-label: 0.9375rem;    /* 15/20 */
+  --fs-status: 0.875rem;    /* 14/18 */
+
+  /* Size and space (changed by Motor & touch settings) */
+  --btn-h: 3.5rem;          /* 56px */
+  --icon-btn: 1.75rem;      /* 28px pencil */
+  --space: 1;               /* spacing multiplier */
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+/* High contrast: stronger text and lines, same layout */
+:root[data-contrast="high"] {
+  --muted: #0B2540;
+  --line: #4A5E73;
+  --line-strong: #0B2540;
+  --action: #024F80;
+  --action-hover: #013A5E;
+  --done: #145C32;
+  --check: #7A4505;
+  --conflict: #8F1B12;
+  --staff: #075450;
+}

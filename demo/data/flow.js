@@ -96,8 +96,39 @@ window.CHECKIN = window.CHECKIN || {};
     /* "Ask staff a question"  NEW */
     staff: 'I’ve let the front desk know. Someone will come over shortly. You can keep going while you wait.',
 
-    /* Typed answer the demo can't match  NEW */
-    notUnderstood: 'I didn’t catch that. You can choose an answer, or say it another way.',
+    /* Error and recovery states  NEW
+     * Each says what happened, that nothing is lost, and what to do next. */
+    errors: {
+      notUnderstood:    { title: 'I didn’t catch that.', text: 'You can choose an answer, or say it another way.' },
+      empty:            { title: 'Your response is empty.', text: 'Enter a response, or choose an answer.' },
+      voiceUnsupported: { title: 'Voice isn’t available in this browser.', text: 'You can type your response or choose an answer.' },
+      micDenied:        { title: 'The microphone is turned off.', text: 'To speak your answers, allow the microphone in your browser settings. You can also type or choose an answer.' },
+      noMic:            { title: 'No microphone found.', text: 'You can type your response or choose an answer.' },
+      noSpeech:         { title: 'I didn’t hear anything.', text: 'Try again when you’re ready, or type or choose an answer.', action: 'Try again' },
+      voiceNetwork:     { title: 'Voice needs an internet connection.', text: 'You can type your response or choose an answer.' },
+      voiceFailed:      { title: 'Voice stopped working.', text: 'Try again, or type or choose an answer.', action: 'Try again' },
+      camera:           { title: 'The camera isn’t available.', text: 'You can use the insurance on file instead, or show your card at the front desk.' },
+      submit:           { title: 'Your check-in couldn’t be sent.', text: 'Your answers are saved on this device. Try again, or ask staff for help.', action: 'Try again' },
+      assistantDown:    { title: 'The assistant isn’t available right now.', text: 'Your answers are saved. You can keep going on the form, or ask staff for help.' },
+    },
+    offline: 'You’re offline. Your answers are saved on this device, and nothing is lost. Check-in can be sent when you’re back online.',
+    timeout: {
+      title: 'Are you still there?',
+      text: (n) => `For your privacy, this check-in will clear in ${n} seconds.`,
+      stay: 'I’m still here',
+      restart: 'Start over',
+    },
+    voicePrivacy: 'Voice input uses your browser’s speech service. This is a demo: please don’t say real health details.',
+    listening: 'Listening…',
+    processing: 'Reading your answer…',
+    stopListening: 'Stop listening',
+    camera: {
+      eyebrow: 'Insurance card',
+      question: 'Hold the front of your card inside the frame.',
+      take: 'Take photo',
+      cancel: 'Cancel',
+      sim: 'Simulated camera',
+    },
 
     /* Manual check-in (F-15) */
     manual: {
@@ -754,5 +785,36 @@ window.CHECKIN = window.CHECKIN || {};
     ],
   };
 
-  CHECKIN.flow = { STATUS, COPY, WELCOME_POINTS, SECTIONS, DOCS, STEPS, HANDOFF };
+  /* ── Accessibility settings (4 categories, from spec board P4B-AS) ── */
+  const A11Y = {
+    title: 'Accessibility settings',
+    button: 'Accessibility',
+    done: 'Done',
+    reset: 'Reset to default',
+    footer: 'Changes apply right away. Your answers are kept. Settings reset when check-in ends.',
+    tabs: [
+      { id: 'display', label: 'Display and readability', settings: [
+        { key: 'text', label: 'Text size', options: [['100', 'Default'], ['125', 'Large'], ['150', 'Larger'], ['200', 'Largest']] },
+        { key: 'contrast', label: 'Contrast', desc: 'Darker text and stronger lines.', options: [['standard', 'Standard'], ['high', 'High']] },
+        { key: 'theme', pending: true /* next step: dark theme tokens */, label: 'Color theme', desc: 'Dark is easier on the eyes in bright rooms for some people.', options: [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match device']] },
+      ] },
+      { id: 'motor', label: 'Motor and touch', settings: [
+        { key: 'buttons', label: 'Button size', desc: 'Bigger targets need less precision.', options: [['standard', 'Standard'], ['large', 'Large']] },
+        { key: 'spacing', label: 'Spacing', desc: 'More room between answers and lines of text.', options: [['standard', 'Standard'], ['wide', 'Wide']] },
+        { key: 'extraTime', label: 'Extra time', desc: 'Doubles the time before check-in asks if you’re still there.', options: [['off', 'Off'], ['on', 'On']] },
+      ] },
+      { id: 'voice', label: 'Voice and audio', settings: [
+        { key: 'readAloud', label: 'Read questions aloud', desc: 'The assistant reads each question out loud.', options: [['off', 'Off'], ['on', 'On']] },
+        { key: 'rate', label: 'Speaking speed', options: [['slow', 'Slower'], ['normal', 'Normal']] },
+        { key: 'voiceInput', label: 'Speak your answers', desc: 'Show or hide the Speak your response button.', options: [['on', 'On'], ['off', 'Off']] },
+      ] },
+      { id: 'layout', label: 'Layout and navigation', settings: [
+        { key: 'side', label: 'Assistant side', desc: 'Put the assistant on the side that’s easier to reach.', options: [['right', 'Right'], ['left', 'Left']] },
+        { key: 'simplified', label: 'Simplified form', desc: 'Show only the section you’re on.', options: [['off', 'Off'], ['on', 'On']] },
+        { key: 'motion', label: 'Reduce motion', desc: 'Turns off animations.', options: [['standard', 'Off'], ['reduce', 'On']] },
+      ] },
+    ],
+  };
+
+  CHECKIN.flow = { STATUS, COPY, WELCOME_POINTS, SECTIONS, DOCS, STEPS, HANDOFF, A11Y };
 })();

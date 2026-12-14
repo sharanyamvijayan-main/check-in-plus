@@ -1,0 +1,568 @@
+/* Check-in+ · interface
+ * Renders the whole screen from engine state. Every control is a real button or input,
+ * focus moves to the question when it changes, and changes are announced to screen readers.
+ */
+window.CHECKIN = window.CHECKIN || {};
+
+CHECKIN.ui = (function () {
+  const E = CHECKIN.engine;
+  const F = CHECKIN.flow;
+  const S = CHECKIN.scenario;
+  const V = CHECKIN.voice;
+  const I = CHECKIN.icon;
+  const C = F.COPY;
+  let root, live, liveAlert;
+  let lastAnnounced = '';
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const val = E.val;
+
+  /* ── Small pieces ──────────────────────────────────────── */
+  function pill(status) {
+    if (!status || status === 'record') return '';
+    const label = F.STATUS[status];
+    const icon = status === 'confirmed' || status === 'card' ? I('check') : '';
+    return `<span class="pill ${status}">${icon}${esc(label)}</span>`;
+  }
+
+  function fieldHTML(fid, opts) {
+    const st = E.state;
+    const f = st.fields[fid];
+    const sub = st.ui.sub;
+    const editing = sub && sub.type === 'edit' && sub.fid === fid;
+    const label = f.group || f.label;
+    let body;
+    if (editing) {
+      const err = sub.error;
+      body = `
+        <div class="editwrap">
+          <label class="sr-only" for="edit-input">${esc(f.label)}</label>
+          <div class="inrow">${sub.prefix ? `<span class="prefix">${esc(sub.prefix.trim())}</span>` : ''}
+            <input id="edit-input" data-k="edit-input" autocomplete="off" value="${esc(sub.draft || '')}"
+              placeholder="${esc(sub.placeholder || '')}" ${err ? 'aria-invalid="true" aria-describedby="edit-err"' : ''}></div>
+          ${err ? `<div class="err" id="edit-err">${I('alert')}<span>${esc(err)}</span></div>` : ''}
+          ${f.record != null && !sub.prefix ? `<div class="note">${esc(C.onRecord(f.record))}</div>` : ''}
+          <div class="btns">
+            <button class="btn primary small" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button>
+            <button class="btn small quiet" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button>
+          </div>
+        </div>`;
+    } else {
+      const empty = f.value == null;
+      body = `
+        <div class="valrow">
+          <div class="val ${empty ? 'empty' : ''}">${empty ? 'Not answered' : esc(f.value)}</div>
+          ${opts && opts.noPencil ? '' : `<button class="pencil ${f.status === 'confirmed' ? 'done' : ''}" data-act="editField" data-id="${fid}" data-k="pen-${fid}" aria-label="Edit ${esc(f.label)}">${I('pencil')}</button>`}
+        </div>
+        ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}`;
+    }
+    return `<div class="field ${f.half && !editing ? 'half' : ''}" data-fid="${fid}"><div class="lab"><span>${esc(label)}</span>${editing ? '' : pill(f.status)}</div>${body}</div>`;
+  }
+
+  function sectionFieldIds(sec) {
+    return Object.keys(E.state.fields).filter((fid) => {
+      const f = E.state.fields[fid];
+      return f.sec === sec && (!f.hidden || f.value != null);
+    });
+  }
+
+  /* ── Left: the form ────────────────────────────────────── */
+  function progressHTML() {
+    const st = E.state;
+    const step = E.cur();
+    const sec = E.SEC[step.section];
+    const segs = F.SECTIONS.map((s) => {
+      const cls = st.done[s.id] ? 'done' : s.id === step.section ? 'now' : '';
+      return `<i class="${cls}"></i>`;
+    }).join('');
+    const doneCount = Object.keys(st.done).length;
+    const right = st.submitted ? `Sent at ${S.visit.submitTime}` : sec.minutes ? C.minutesLeft(sec.minutes) : 'Ready to submit';
+    return `<div class="progress" aria-label="Progress">
+      <div class="row"><b>${esc(C.progressLabel)}</b><span>${esc(right)}</span></div>
+      <div class="segs" role="progressbar" aria-valuemin="0" aria-valuemax="12" aria-valuenow="${doneCount}" aria-valuetext="${doneCount} of 12 sections done">${segs}</div>
+    </div>`;
+  }
+
+  function doneRowsHTML(curSec) {
+    const st = E.state;
+    const idx = E.SEC_ORDER.indexOf(curSec);
+    const done = E.SEC_ORDER.slice(0, idx).filter((id) => st.done[id]);
+    if (st.settings.simplified === 'on' || !done.length) return '';
+    const rows = [];
+    const flagsIn = (ids) => E.flagged().filter((x) => ids.includes(x.sec));
+    const statusText = (flags) => {
+      if (!flags.length) return `<span class="st ok">${I('check')}${esc(F.STATUS.confirmed)}</span>`;
+      const nurse = flags.filter((x) => x.to === 'nurse').length;
+      const desk = flags.length - nurse;
+      return `<span class="st staff">${esc(nurse ? C.forNurse(nurse) : C.forDesk(desk))}</span>`;
+    };
+    let single = done;
+    if (done.length >= 3) {
+      const grouped = done.slice(0, -1);
+      single = done.slice(-1);
+      const flags = flagsIn(grouped);
+      rows.push(`<div class="srow done"><span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
+        <div class="txt"><div class="t">${esc(C.sectionsDone(E.SEC[grouped[grouped.length - 1]].n))}</div>
+        <div class="sub">${esc(flags.length ? C.allChecked : C.allConfirmed)}</div></div>${statusText(flags)}</div>`);
+    }
+    for (const id of single) {
+      const s = E.SEC[id];
+      const flags = flagsIn([id]);
+      const sub = id === 'welcome' ? (st.mode === 'manual' ? C.manual.status : 'Assistant on') : (s.summary ? s.summary(E.H) : '');
+      rows.push(`<div class="srow done"><span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
+        <div class="txt"><div class="t">${esc(s.title)}</div><div class="sub">${esc(sub)}</div></div>
+        ${statusText(flags)}
+        ${id === 'welcome' ? '' : `<button class="pencil done" data-act="editSection" data-id="${id}" data-k="sec-${id}" aria-label="Change ${esc(s.title)}">${I('pencil')}</button>`}
+      </div>`);
+    }
+    return rows.join('');
+  }
+
+  function upcomingHTML(curSec) {
+    if (E.state.settings.simplified === 'on') return '';
+    const idx = E.SEC_ORDER.indexOf(curSec);
+    return E.SEC_ORDER.slice(idx + 1, idx + 3).map((id) => {
+      const s = E.SEC[id];
+      const hasRecord = Object.values(S.record[id] || {}).some((f) => f.value != null);
+      return `<div class="srow upcoming"><span class="dot">${s.n}</span><div class="txt"><div class="t">${esc(s.title)}</div>
+        ${hasRecord ? `<div class="sub">${esc(C.fromLastVisit)}</div>` : ''}</div></div>`;
+    }).join('');
+  }
+
+  function currentHTML(step) {
+    const st = E.state;
+    const sec = E.SEC[step.section];
+    const manual = st.mode === 'manual';
+    let inner = '';
+    if (sec.id === 'welcome') {
+      inner = `<div class="fields"><div class="focusbox">${F.WELCOME_POINTS.map(([a, b]) =>
+        `<div class="field"><div class="val">${esc(a)}</div><div class="note">${esc(b)}</div></div>`).join('')}</div></div>`;
+    } else if (sec.id === 'review') {
+      inner = `<div class="fields"><div class="field reviewlist">${E.SEC_ORDER.slice(1, -1).map((id) => {
+        const s = E.SEC[id];
+        const flags = E.sectionFlags(id);
+        return `<div class="srow"><span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
+          <div class="txt"><div class="t">${esc(s.title)}</div><div class="sub">${esc(s.summary ? s.summary(E.H) : '')}</div></div>
+          ${flags.length ? pill(flags[0].to) : `<span class="st ok">${I('check')}${esc(F.STATUS.confirmed)}</span>`}
+          <button class="pencil done" data-act="editSection" data-id="${id}" data-k="sec-${id}" aria-label="Change ${esc(s.title)}">${I('pencil')}</button></div>`;
+      }).join('')}</div></div>`;
+    } else {
+      const ids = sectionFieldIds(sec.id);
+      const sub = st.ui.sub;
+      let focus = step.focus || [];
+      if (sub && sub.type === 'edit') focus = [sub.fid];
+      if (manual) focus = [];
+      const inFocus = ids.filter((id) => focus.includes(id));
+      const firstFocus = ids.findIndex((id) => focus.includes(id));
+      const before = firstFocus < 0 ? ids : ids.slice(0, firstFocus).filter((id) => !focus.includes(id));
+      const after = firstFocus < 0 ? [] : ids.slice(firstFocus).filter((id) => !focus.includes(id));
+      inner = `<div class="fields ${manual ? 'manual' : ''}">
+        ${before.map((id) => fieldHTML(id)).join('')}
+        ${inFocus.length ? `<div class="focusbox" aria-label="The assistant is asking about these">${inFocus.map((id) => fieldHTML(id)).join('')}</div>` : ''}
+        ${after.map((id) => fieldHTML(id)).join('')}
+      </div>`;
+      if (step.consent && !manual) inner += `<div class="consent"><div class="card"><div class="ct">${esc(step.eyebrow)} · ${esc(step.consent.count)}</div><p>${esc(step.consent.text)}</p></div></div>`;
+      if (step.note && !manual) inner += `<p class="formnote">${esc(step.note)}</p>`;
+      if (manual) inner += `<div style="margin:20px 0 0 46px"><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div>`;
+    }
+    const caption = (!manual && step.caption) || sec.caption || '';
+    return `<section class="current" aria-labelledby="sec-title">
+      <div class="head"><span class="dot now">${sec.n}</span><h1 id="sec-title">${esc(sec.title)}</h1></div>
+      ${caption ? `<p class="cap">${esc(caption)}</p>` : ''}
+      ${inner}
+    </section>`;
+  }
+
+  function doneScreenHTML() {
+    const flags = E.flagged();
+    const items = flags.map((x) => `<div class="nitem"><div class="k">${x.to === 'nurse' ? 'Your nurse will go over' : 'The front desk will check'}</div>
+      <div class="t"><span>${esc(x.title)}</span>${pill(x.to)}</div>${x.note ? `<div class="n">${esc(x.note)}</div>` : ''}</div>`).join('');
+    return `<div class="donebig">
+      <h1>You’re checked in.</h1>
+      <p class="meta">Sent to ${esc(S.clinic.name)} at ${esc(S.visit.submitTime)}.</p>
+      ${items}
+      <div class="handoff">
+        <h2>${esc(F.HANDOFF.title)} <span class="badge">${esc(C.proposedBadge)}</span></h2>
+        <table><tbody>${F.HANDOFF.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table>
+        <p>${esc(F.HANDOFF.note)}</p>
+      </div>
+    </div>`;
+  }
+
+  function formHTML() {
+    const st = E.state;
+    const step = E.cur();
+    const final = step.final;
+    return `<main class="form" aria-label="Check-in form">
+      <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} · ${S.visit.day}, ${S.visit.time} · ${S.visit.clinician}`)}</span></div>
+      ${progressHTML()}
+      <div class="scroll" data-scroll="form">
+        ${final ? doneScreenHTML() : `<div class="sections">${doneRowsHTML(step.section)}${currentHTML(step)}${upcomingHTML(step.section)}</div>`}
+      </div>
+      <div class="ffoot">${fabHTML()}</div>
+    </main>`;
+  }
+
+  /* ── Right: the assistant ──────────────────────────────── */
+  function noticeHTML() {
+    const st = E.state;
+    let out = '';
+    if (st.ui.notice) {
+      out += `<div class="notice staff" role="status">${I('staff')}<div>${esc(st.ui.notice.text)}
+        <div class="act"><button class="linkbtn" data-act="dismiss" data-k="dismiss">OK</button></div></div></div>`;
+    }
+    const e = st.ui.error;
+    if (e) {
+      const c = C.errors[e.kind] || C.errors.voiceFailed;
+      let action = '';
+      if (e.kind === 'submit') action = `<button class="linkbtn" data-act="retrySubmit" data-k="retry">${esc(c.action)}</button><button class="linkbtn" data-act="askStaff">Ask staff for help</button>`;
+      else if (e.kind === 'noSpeech' || e.kind === 'voiceFailed') action = `<button class="linkbtn" data-act="speak" data-k="retry">${esc(c.action)}</button><button class="linkbtn" data-act="openComposer">${esc(C.type)}</button>`;
+      else if (['voiceUnsupported', 'micDenied', 'noMic', 'voiceNetwork', 'notUnderstood', 'empty'].includes(e.kind)) action = `<button class="linkbtn" data-act="openComposer" data-k="err-type">${esc(C.type)}</button>`;
+      else if (e.kind === 'camera') action = `<button class="linkbtn" data-act="answerById" data-id="1" data-k="err-file">Use the insurance on file</button>`;
+      out += `<div class="notice error" role="alert">${I('alert')}<div><b>${esc(c.title)}</b>${e.quote ? `<span class="lead quote">${esc(C.youSaid(e.quote))}</span><br>` : ''}${esc(c.text)}
+        ${action ? `<div class="act">${action}</div>` : ''}</div></div>`;
+    }
+    return out;
+  }
+
+  function leadHTML(step) {
+    const st = E.state;
+    const lines = [];
+    if (st.leadOutcome) lines.push(`<p class="lead ok">${I('check')}<span>${esc(st.leadOutcome)}</span></p>`);
+    if (st.leadQuote) lines.push(`<p class="lead quote">${esc(st.leadQuote)}</p>`);
+    if (st.leadExtra) lines.push(`<p class="lead">${esc(st.leadExtra)}</p>`);
+    for (const l of step.lead || []) lines.push(`<p class="lead">${esc(l)}</p>`);
+    return lines.length ? `<div class="leads">${lines.join('')}</div><div class="divider"></div>` : '';
+  }
+
+  function answersHTML(list, actName) {
+    const main = list.filter((a) => a.style !== 'link');
+    const links = list.filter((a) => a.style === 'link');
+    const idx = (a) => list.indexOf(a);
+    return `<div class="answers">
+      ${main.map((a, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}
+      ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}
+    </div>`;
+  }
+
+  function questionBlock(eyebrow, question, hint, extra) {
+    const st = E.state;
+    const reading = st.settings.readAloud === 'on'
+      ? `<button class="linkbtn" data-act="readAgain" data-k="read" style="margin-left:auto">${I('speaker')} Read again</button>` : '';
+    return `<div class="eyebrow">${esc(eyebrow)}${reading}</div>
+      <h2 class="question" id="q" tabindex="-1">${esc(question)}</h2>
+      ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}${extra || ''}`;
+  }
+
+  function voiceHTML(step) {
+    const st = E.state;
+    const v = st.ui.voice;
+    if (v === 'processing') return `<div class="processing" role="status"><span class="spin"></span>${esc(C.processing)}</div>`;
+    if (v === 'listening' || step.listening) {
+      const t = st.ui.transcript;
+      return `<div class="listen" aria-live="polite">
+        <div class="top"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${esc(v === 'heard' ? 'Heard you' : C.listening)}</div>
+        <p class="tx ${t ? '' : 'placeholder'}">${t ? `“${esc(t)}”` : 'Your words will appear here.'}</p>
+      </div>`;
+    }
+    return '';
+  }
+
+  function assistantMain() {
+    const st = E.state;
+    const step = E.cur();
+    const sub = st.ui.sub;
+
+    if (st.mode === 'manual') {
+      return `${noticeHTML()}${questionBlock(C.manual.eyebrow, C.manual.question, C.manual.hint)}
+        <div class="answers"><button class="btn primary" data-act="assistantOn" data-k="on">${esc(C.manual.turnOn)}</button></div>`;
+    }
+    if (st.ui.review && !step.final) {
+      return `${noticeHTML()}${questionBlock('Review', 'Choose a section to change.', 'Use the edit button next to any section. When you’re ready, submit your check-in.')}
+        <div class="answers"><button class="btn primary" data-act="answer" data-i="0" data-k="ans-0">${esc(val(step.answers[0].label))}</button></div>`;
+    }
+    if (st.ui.camera) {
+      return `${questionBlock(C.camera.eyebrow, C.camera.question, null, `
+        <div class="camera" aria-label="${esc(C.camera.sim)}"><div class="frame"><div class="icard" aria-hidden="true">
+          <b>Northwind Health</b><span>Choice PPO</span><span>Member ID NWH 4482 1937 06</span><span class="blur">Group NW-20418</span></div></div>
+          <div class="cap">${esc(C.camera.sim)}</div></div>`)}
+        <div class="answers"><button class="btn primary" data-act="capture" data-k="cap">${I('camera')}${esc(C.camera.take)}</button>
+          <div class="links"><button class="linkbtn" data-act="cancelCamera">${esc(C.camera.cancel)}</button></div></div>`;
+    }
+    if (sub && sub.type === 'chooser') {
+      const ids = (step.focus || []).filter((fid) => !st.fields[fid].hidden || st.fields[fid].value != null);
+      return `${noticeHTML()}${questionBlock(C.update.eyebrow, C.update.question, C.update.hint)}
+        <div class="choices">${ids.map((fid) => {
+          const f = st.fields[fid];
+          return `<button class="btn choice" data-act="chooseField" data-id="${fid}" data-k="ch-${fid}"><span>${esc(f.label)}</span><small>${esc(f.value == null ? 'Not answered' : f.value)}</small></button>`;
+        }).join('')}
+        <div class="links"><button class="linkbtn" data-act="cancelChooser" data-k="ch-cancel">${esc(C.update.cancel)}</button></div></div>`;
+    }
+    if (sub && sub.type === 'edit') {
+      const f = st.fields[sub.fid];
+      const q = sub.prefix ? val(step.question) : C.update.editQuestion(f.label);
+      return `${noticeHTML()}${questionBlock(f.label, q, C.update.editHint)}
+        <div class="links" style="margin-top:20px"><button class="linkbtn" data-act="cancelEdit">${esc(C.update.cancelEdit)}</button></div>`;
+    }
+    if (sub && sub.type === 'more') {
+      return `${leadHTML({})}${noticeHTML()}${questionBlock(E.SEC[step.section].title, C.update.anythingElse(E.SEC[step.section].title), null)}
+        <div class="answers"><button class="btn primary" data-act="moreDone" data-k="more-done">${esc(C.update.noMore)}</button>
+        <button class="btn" data-act="moreAnother" data-k="more-another">${esc(C.update.another)}</button></div>`;
+    }
+    const crop = step.cardCrop ? `<div class="crop"><div class="k">${esc(step.cardCrop)}</div><div class="v" aria-label="Unreadable on the photo">NW-20418</div>
+      <div class="k" style="margin-top:6px">From your ${esc(S.visit.lastVisit)} visit</div><div class="v2">${esc(S.record.insurance.group.value)}</div></div>` : '';
+    return `${leadHTML(step)}${noticeHTML()}${questionBlock(step.eyebrow, val(step.question), val(step.hint), crop)}
+      ${voiceHTML(step)}
+      ${st.ui.voice === 'processing' ? '' : answersHTML(step.answers || [], 'answer')}`;
+  }
+
+  function footerHTML() {
+    const st = E.state;
+    const step = E.cur();
+    if (st.mode === 'manual' || step.final || st.ui.camera) return '';
+    const sub = st.ui.sub;
+    let samples = '';
+    if (step.samples && !sub && !st.ui.review && !['processing', 'listening', 'heard'].includes(st.ui.voice)) {
+      samples = `<div class="samples">${step.samples.map((sm, i) =>
+        `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`).join('')}</div>`;
+    }
+    if (st.ui.composer) {
+      return `<div class="afoot">${samples}<form class="composer" data-form="composer">
+        <label for="composer-input">${esc(C.type)}</label>
+        <textarea id="composer-input" data-k="composer" rows="2">${esc(st.ui.draft || '')}</textarea>
+        <div class="row"><button type="button" class="btn small quiet" data-act="closeComposer">Cancel</button>
+        <button type="submit" class="btn small primary">${I('send')}Send</button></div></form></div>`;
+    }
+    const voiceOn = st.settings.voiceInput === 'on';
+    const listening = st.ui.voice === 'listening' && !step.listening;
+    return `<div class="afoot">${samples}<div class="inputs ${voiceOn ? '' : 'one'}">
+      ${voiceOn ? `<button class="btn" data-act="${listening ? 'stopListening' : 'speak'}" data-k="speak">${I(listening ? 'micOff' : 'mic')}${esc(listening ? C.stopListening : C.speak)}</button>` : ''}
+      <button class="btn" data-act="openComposer" data-k="type">${I('keyboard')}${esc(C.type)}</button>
+    </div></div>`;
+  }
+
+  function assistantHTML() {
+    const st = E.state;
+    return `<aside class="assistant" aria-label="Check-in assistant">
+      <div class="helpbar"><button class="linkbtn" data-act="askStaff" data-k="help">Ask staff for help</button><span class="em">Emergency? Call 911</span></div>
+      <div class="ahead"><h2>${esc(C.panelTitle)} <span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span></h2>
+        ${st.mode === 'assistant' && !E.cur().final ? `<button class="linkbtn" data-act="manualOn" data-k="manual">${esc(C.switchManual)}</button>` : ''}</div>
+      <div class="scroll" data-scroll="assistant"><div class="aview" aria-live="off">${assistantMain()}<div class="spacer"></div></div></div>
+      ${footerHTML()}
+    </aside>`;
+  }
+
+  /* ── Overlays ──────────────────────────────────────────── */
+  function settingsHTML() {
+    const st = E.state;
+    if (!st.ui.settings) return '';
+    const A = F.A11Y;
+    const tab = A.tabs.find((t) => t.id === st.ui.settingsTab) || A.tabs[0];
+    return `<div class="settings" role="dialog" aria-modal="false" aria-labelledby="set-title">
+      <header><h2 id="set-title" tabindex="-1">${esc(A.title)}</h2><button class="btn small primary" data-act="closeSettings" data-k="set-done">${esc(A.done)}</button></header>
+      <div class="body">
+        <nav role="tablist" aria-label="Categories">${A.tabs.map((t) =>
+          `<button role="tab" aria-selected="${t.id === tab.id}" data-act="settingsTab" data-id="${t.id}" data-k="tab-${t.id}">${esc(t.label)}</button>`).join('')}</nav>
+        <div class="pane" role="tabpanel">${tab.settings.filter((s) => !s.pending).map((s) => `
+          <div class="setting" role="group" aria-labelledby="sl-${s.key}">
+            <div class="sl" id="sl-${s.key}">${esc(s.label)}</div>${s.desc ? `<div class="sd">${esc(s.desc)}</div>` : '<div class="sd"></div>'}
+            <div class="seg">${s.options.map(([v, l]) =>
+              `<button aria-pressed="${st.settings[s.key] === v}" data-act="setSetting" data-id="${s.key}" data-v="${v}" data-k="set-${s.key}-${v}">${esc(l)}</button>`).join('')}</div>
+          </div>`).join('')}</div>
+      </div>
+      <footer><button class="linkbtn" data-act="resetSettings" data-k="set-reset">${esc(A.reset)}</button><span>${esc(A.footer)}</span></footer>
+    </div>`;
+  }
+
+  function dialogsHTML() {
+    const st = E.state;
+    if (st.ui.intro) {
+      return `<div class="scrim"><div class="dialog intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+        <p class="kicker">${esc(C.product)} · Prototype</p>
+        <h2 id="intro-title" tabindex="-1">${esc(S.role.title)}</h2>
+        <ul>${S.role.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+        <div class="btns"><button class="btn primary" data-act="start" data-k="start">Start check-in</button></div>
+        <p class="fine">${esc(C.simulatedNote)} The patient, clinic and record are fictional. ${esc(C.voicePrivacy)}</p>
+      </div></div>`;
+    }
+    if (st.ui.timeout) {
+      const T = C.timeout;
+      return `<div class="scrim"><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="to-title" aria-describedby="to-text">
+        <h2 id="to-title" tabindex="-1">${I('clock')} ${esc(T.title)}</h2>
+        <p id="to-text">${esc(T.text(st.ui.timeout.left))}</p>
+        <div class="btns"><button class="btn primary" data-act="stillHere" data-k="still">${esc(T.stay)}</button>
+        <button class="btn" data-act="restart" data-k="over">${esc(T.restart)}</button></div></div></div>`;
+    }
+    if (st.ui.modal) {
+      const d = F.DOCS[st.ui.modal.doc];
+      return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+        <h2 id="doc-title" tabindex="-1">${esc(d.title)}</h2><p>${esc(d.body)}</p>
+        <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
+    }
+    return '';
+  }
+
+  function fabHTML() {
+    const open = E.state.ui.settings;
+    return `<button class="a11yfab" data-act="${open ? 'closeSettings' : 'openSettings'}" aria-expanded="${open}" data-k="fab">
+      <span class="c">${I('person')}</span><span>${esc(F.A11Y.button)}</span></button>`;
+  }
+
+  /* ── Render ────────────────────────────────────────────── */
+  function render(st, reason) {
+    const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    const scrolls = {};
+    root.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
+
+    root.innerHTML = `
+      ${st.ui.offline ? `<div class="banner" role="status">${I('wifiOff')}<span>${esc(C.offline)}</span></div>` : ''}
+      <div class="app">${formHTML()}${assistantHTML()}</div>
+      ${settingsHTML()}${dialogsHTML()}`;
+
+    const stepChanged = ['answer', 'start', 'restart', 'mode', 'saved'].includes(reason);
+    root.querySelectorAll('[data-scroll]').forEach((el) => {
+      if (stepChanged && el.dataset.scroll === 'assistant') el.scrollTop = 0;
+      else if (scrolls[el.dataset.scroll] != null) el.scrollTop = scrolls[el.dataset.scroll];
+    });
+
+    // Highlight fields that just changed
+    for (const fid of st.flash) {
+      const el = root.querySelector(`[data-fid="${fid}"]`);
+      if (el) el.classList.add('glow');
+    }
+    st.flash.length = 0;
+
+    // Focus
+    const q = () => root.querySelector('#q');
+    let target = null;
+    if (st.ui.intro) target = root.querySelector('#intro-title');
+    else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
+    else if (st.ui.modal) target = root.querySelector('#doc-title');
+    else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
+    else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
+    else if (reason === 'composer' && st.ui.composer) target = root.querySelector('#composer-input');
+    else if (stepChanged) target = q();
+    else if (st.ui.error && reason !== 'voice' && reason !== 'tick') target = root.querySelector('.notice.error [data-k]') || q();
+    if (!target && active) target = root.querySelector(`[data-k="${active}"]`);
+    if (target && !window.__noFocus) target.focus({ preventScroll: false });
+
+    // Announce the question (screen readers) and read aloud (setting)
+    if (stepChanged || reason === 'edit') {
+      const step = E.cur();
+      const qEl = q();
+      const text = qEl ? qEl.textContent : '';
+      if (text && text !== lastAnnounced) {
+        lastAnnounced = text;
+        live.textContent = text;
+        if (st.settings.readAloud === 'on' && !st.ui.intro) V.read(`${text}. ${val(step.hint) || ''}`);
+      }
+    }
+    if (st.ui.error && reason !== 'tick') {
+      const c = C.errors[st.ui.error.kind];
+      if (c) liveAlert.textContent = `${c.title} ${c.text}`;
+    }
+  }
+
+  /* ── Events ────────────────────────────────────────────── */
+  function onClick(ev) {
+    const b = ev.target.closest('[data-act]');
+    if (!b || !root.contains(b)) return;
+    const act = b.dataset.act;
+    const i = Number(b.dataset.i);
+    const id = b.dataset.id;
+    switch (act) {
+      case 'start': E.start(); break;
+      case 'answer': E.answer(i); break;
+      case 'answerById': E.answer(Number(id)); break;
+      case 'sample': E.sample(i); break;
+      case 'editField': E.editField(id); break;
+      case 'chooseField': E.chooseField(id); break;
+      case 'cancelChooser': E.cancelChooser(); break;
+      case 'saveEdit': {
+        const inp = root.querySelector('#edit-input');
+        E.saveEdit(inp ? inp.value : '');
+        break;
+      }
+      case 'cancelEdit': E.cancelEdit(); break;
+      case 'moreDone': E.moreDone(); break;
+      case 'moreAnother': E.moreAnother(); break;
+      case 'editSection': E.editSection(id); break;
+      case 'manualOn': E.setManual(true); break;
+      case 'assistantOn': E.setManual(false); break;
+      case 'manualNext': E.manualNext(); break;
+      case 'askStaff': E.askStaff(); break;
+      case 'dismiss': E.dismiss(); break;
+      case 'retrySubmit': E.retrySubmit(); break;
+      case 'restart': V.stopReading(); E.restart(); break;
+      case 'stillHere': E.stillHere(); break;
+      case 'closeModal': E.closeModal(); break;
+      case 'capture': E.capture(); break;
+      case 'cancelCamera': E.cancelCamera(); break;
+      case 'openComposer': E.openComposer(); break;
+      case 'closeComposer': E.closeComposer(); break;
+      case 'speak': E.dismiss(); V.listen(); break;
+      case 'stopListening': V.stop(); break;
+      case 'openSettings': E.openSettings(true); break;
+      case 'closeSettings': E.openSettings(false); break;
+      case 'settingsTab': E.openSettings(true, id); break;
+      case 'setSetting': E.setSetting(id, b.dataset.v); break;
+      case 'resetSettings': E.resetSettings(); break;
+      case 'readAgain': { const qEl = root.querySelector('#q'); V.read(qEl ? qEl.textContent : ''); break; }
+      default: break;
+    }
+  }
+
+  function onSubmit(ev) {
+    const form = ev.target.closest('[data-form="composer"]');
+    if (!form) return;
+    ev.preventDefault();
+    const ta = root.querySelector('#composer-input');
+    E.submitText(ta ? ta.value : '', 'type');
+  }
+
+  function onInput(ev) {
+    if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
+    if (ev.target.id === 'composer-input') E.state.ui.draft = ev.target.value;
+  }
+
+  function onKey(ev) {
+    if (ev.key === 'Enter' && ev.target.id === 'edit-input') { ev.preventDefault(); E.saveEdit(ev.target.value); }
+    if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'composer-input') { ev.preventDefault(); E.submitText(ev.target.value, 'type'); }
+    if (ev.key === 'Escape') {
+      const st = E.state;
+      if (st.ui.modal) E.closeModal();
+      else if (st.ui.settings) E.openSettings(false);
+      else if (st.ui.composer) E.closeComposer();
+      else if (st.ui.sub && st.ui.sub.type === 'edit') E.cancelEdit();
+    }
+    if (ev.key === 'Tab') trapFocus(ev);
+  }
+
+  function trapFocus(ev) {
+    const dlg = root.querySelector('.scrim .dialog');
+    if (!dlg) return;
+    const items = [...dlg.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')];
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    else if (!dlg.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+  }
+
+  function mount(el) {
+    root = el;
+    live = document.createElement('div');
+    live.className = 'sr-only'; live.setAttribute('aria-live', 'polite');
+    liveAlert = document.createElement('div');
+    liveAlert.className = 'sr-only'; liveAlert.setAttribute('aria-live', 'assertive');
+    document.body.append(live, liveAlert);
+    root.addEventListener('click', onClick);
+    root.addEventListener('submit', onSubmit);
+    root.addEventListener('input', onInput);
+    document.addEventListener('keydown', onKey);
+    E.subscribe(render);
+    render(E.state, 'start');
+  }
+
+  return { mount, render: () => render(E.state, 'change') };
+})();

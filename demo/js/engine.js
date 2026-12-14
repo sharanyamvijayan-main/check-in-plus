@@ -1,0 +1,564 @@
+/* Check-in+ · engine
+ * Holds the check-in state and every action. The UI only reads state and calls actions.
+ * Simulated: understanding speech/typing (keyword matching), card reading, the record.
+ * Real: form state, branching, validation, browser speech (if available), settings.
+ */
+window.CHECKIN = window.CHECKIN || {};
+
+CHECKIN.engine = (function () {
+  const S = CHECKIN.scenario;
+  const F = CHECKIN.flow;
+  const STEP = Object.fromEntries(F.STEPS.map((s) => [s.id, s]));
+  const SEC = Object.fromEntries(F.SECTIONS.map((s) => [s.id, s]));
+  const SEC_ORDER = F.SECTIONS.map((s) => s.id);
+
+  const DEFAULT_SETTINGS = {
+    text: '100', contrast: 'standard', theme: 'light',
+    buttons: 'standard', spacing: 'standard', extraTime: 'off',
+    readAloud: 'off', rate: 'normal', voiceInput: 'on',
+    side: 'right', simplified: 'off', motion: 'standard',
+  };
+
+  const FLAG_TITLES = {
+    'allergies.penicillin': 'Penicillin allergy',
+    'meds.ibuprofen': 'Ibuprofen dose',
+    'meds.propranolol': 'Propranolol dose',
+    'contact.ecName': 'Emergency contact’s last name',
+    'consents.directive': 'Advance directive information',
+  };
+
+  const IDLE_MS = 180000;     // 3 minutes without activity → "Are you still there?"
+  const WARN_SECONDS = 60;
+
+  let st;
+  let listeners = [];
+  let idleTimer = null;
+  let warnTimer = null;
+  let streamTimer = null;
+  let instant = false;        // presets: apply without animation or delays
+
+  /* ── State ─────────────────────────────────────────────── */
+  function freshFields() {
+    const out = {};
+    for (const [sec, fields] of Object.entries(S.record)) {
+      for (const [key, f] of Object.entries(fields)) {
+        out[`${sec}.${key}`] = {
+          sec, key, label: f.label, half: !!f.half, optional: !!f.optional, hidden: !!f.hidden,
+          value: f.value, record: f.value, status: f.value != null ? 'record' : (f.optional ? 'optional' : null),
+          note: null, group: null, flagGroup: null, flagTitle: null,
+        };
+      }
+    }
+    return out;
+  }
+
+  function fresh(keepSettings) {
+    return {
+      stepId: 'welcome.start',
+      fields: freshFields(),
+      done: {},               // section id → true
+      mode: 'assistant',      // or 'manual'
+      leadOutcome: null, leadQuote: null, leadExtra: null, sectionOutcome: null,
+      returnTo: null,
+      submitted: false,
+      flash: [],
+      settings: keepSettings ? { ...st.settings } : { ...DEFAULT_SETTINGS },
+      sim: {},                // simulated failures: submitError, cameraError, assistantDown
+      ui: {
+        intro: true, sub: null, voice: null, transcript: '', composer: false, draft: '',
+        notice: null, error: null, modal: null, review: false, camera: null,
+        settings: false, settingsTab: 'display', timeout: null, offline: typeof navigator !== 'undefined' && navigator.onLine === false,
+        reading: false,
+      },
+    };
+  }
+
+  /* ── Read helpers (also passed to flow functions) ──────── */
+  const H = {
+    v: (fid) => st.fields[fid] && st.fields[fid].value,
+    status: (fid) => st.fields[fid] && st.fields[fid].status,
+    count: (sec) => Object.values(st.fields).filter((f) => f.sec === sec && f.value != null && !(f.hidden && f.value == null)).length,
+    answered: (sec, keys) => keys.filter((k) => st.fields[`${sec}.${k}`].value != null).length,
+    flagged: () => flagged(),
+  };
+  const val = (x) => (typeof x === 'function' ? x(H) : x);
+
+  function flagged() {
+    const seen = new Map();
+    for (const [fid, f] of Object.entries(st.fields)) {
+      if (f.status !== 'nurse' && f.status !== 'desk') continue;
+      const key = f.flagGroup || fid;
+      if (seen.has(key)) continue;
+      seen.set(key, { id: fid, sec: f.sec, to: f.status, title: f.flagTitle || FLAG_TITLES[fid] || f.label, note: f.note });
+    }
+    return [...seen.values()];
+  }
+  const sectionFlags = (sec) => flagged().filter((x) => x.sec === sec);
+
+  /* ── Subscriptions ─────────────────────────────────────── */
+  function emit(reason) { for (const fn of listeners) fn(st, reason || 'change'); }
+  function subscribe(fn) { listeners.push(fn); }
+
+  /* ── Effects ───────────────────────────────────────────── */
+  function setField(fid, patch) {
+    const f = st.fields[fid];
+    if (!f) return;
+    for (const [k, v] of Object.entries(patch)) f[k] = v;
+    if (patch.value !== undefined && patch.value != null) f.hidden = false;
+    st.flash.push(fid);
+  }
+
+  function confirmFields(fids) {
+    for (const fid of fids) {
+      const f = st.fields[fid];
+      if (!f || f.value == null) continue;
+      if (['record', 'said', 'card', 'check', 'unreadable', null].includes(f.status)) f.status = 'confirmed';
+    }
+  }
+
+  function run(effects, step, ans) {
+    let result = 'go';
+    for (const e of effects || []) {
+      if (e === 'confirm') confirmFields(step.focus || []);
+      else if (e === 'unsure') {
+        const to = SEC[step.section].staff;
+        const fids = (step.focus || []).filter((fid) => st.fields[fid].value != null);
+        for (const fid of (fids.length ? fids : step.focus || [])) {
+          setField(fid, { status: to, flagGroup: step.id, flagTitle: step.eyebrow, note: fids.length > 1 ? null : 'You weren’t sure this is still correct.' });
+        }
+        // one note for the group
+        if (fids.length > 1) st.fields[fids[0]].note = 'You weren’t sure this is still correct.';
+        st.sectionOutcome = F.COPY.unsure[to];
+      } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
+      else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
+      else if (e === 'manual') { st.mode = 'manual'; result = 'stay'; }
+      else if (e === 'retake') {
+        if (st.sim.cameraError) { st.ui.error = { kind: 'camera' }; result = 'stay'; }
+        else if (instant) applyCard();
+        else { st.ui.camera = { next: (ans && ans.next) || step.next }; result = 'stay'; }
+      } else if (e === 'submit') {
+        if (st.sim.submitError || st.ui.offline) { st.ui.error = { kind: 'submit' }; result = 'stay'; }
+        else st.submitted = true;
+      } else if (e === 'reviewMode') { st.ui.review = true; result = 'stay'; }
+      else if (e === 'restart') { restart(); return 'stop'; }
+      else if (e.set) for (const [fid, patch] of Object.entries(e.set)) setField(fid, patch);
+      else if (e.flag) {
+        for (const fid of e.flag) setField(fid, { status: e.to, note: e.note || null, flagTitle: FLAG_TITLES[fid] || null });
+        st.sectionOutcome = F.COPY.unsure[e.to];
+      } else if (e.edit) {
+        st.ui.sub = { type: 'edit', fid: e.edit, prefix: e.prefix || '', placeholder: e.placeholder || '', direct: true,
+          next: (ans && ans.next) || step.next, draft: '' };
+        result = 'stay';
+      } else if (e.modal) { st.ui.modal = { doc: e.modal }; result = 'stay'; }
+    }
+    return result;
+  }
+
+  function applyCard() {
+    setField('insurance.company', { status: 'card' });
+    setField('insurance.plan', { status: 'card' });
+    setField('insurance.memberId', { status: 'card' });
+    setField('insurance.policyholder', { status: 'card' });
+    setField('insurance.group', { status: 'unreadable', note: `From your ${S.visit.lastVisit} visit.` });
+  }
+
+  /* ── Navigation ────────────────────────────────────────── */
+  function resolve(id) {
+    let guard = 0;
+    while (id && STEP[id] && STEP[id].when && !STEP[id].when(H) && guard++ < 50) id = STEP[id].next;
+    return id;
+  }
+
+  function firstStepOf(sec) {
+    const s = F.STEPS.find((x) => x.section === sec && (!x.when || x.when(H)));
+    return s && s.id;
+  }
+
+  function advance(nextId) {
+    const cur = STEP[st.stepId];
+    let id = resolve(nextId);
+    if (!id) return;
+    if (st.returnTo && STEP[id].section !== cur.section) { id = st.returnTo; st.returnTo = null; }
+    if (STEP[id].section !== cur.section) {
+      st.done[cur.section] = true;
+      st.leadOutcome = st.sectionOutcome || (sectionFlags(cur.section).length ? null : SEC[cur.section].done) || null;
+      st.sectionOutcome = null;
+      st.leadAge = 0;
+    } else {
+      // The previous section's outcome stays for one more step, then clears (fewer words).
+      st.leadAge = (st.leadAge || 0) + 1;
+      st.leadOutcome = st.sectionOutcome || (st.leadAge < 2 ? st.leadOutcome : null);
+      st.sectionOutcome = null;
+    }
+    st.stepId = id;
+    clearTransient();
+    if (STEP[id].final) { st.done.review = true; st.leadOutcome = null; st.leadQuote = null; }
+  }
+
+  function clearTransient() {
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false });
+  }
+
+  const cur = () => STEP[st.stepId];
+
+  /* ── Actions: answering ────────────────────────────────── */
+  function answer(i) {
+    touch();
+    const step = cur();
+    const ans = step.answers[i];
+    if (!ans) return;
+    st.ui.error = null; st.ui.notice = null;
+    st.leadQuote = null; st.leadExtra = null;
+    const r = run(ans.do, step, ans);
+    if (r === 'go') advance(ans.next || step.next);
+    emit('answer');
+  }
+
+  function sample(i, opts) {
+    touch();
+    const step = cur();
+    const sm = step.samples && step.samples[i];
+    if (!sm) return;
+    hear(sm.text, () => applySample(sm, sm.text), opts);
+  }
+
+  function applySample(sm, quote) {
+    const step = cur();
+    st.leadQuote = F.COPY.youSaid(quote);
+    st.leadExtra = sm.leadAfter || null;
+    run(sm.do, step, sm);
+    if (sm.next) advance(sm.next);
+    else if (!step.listening) advance(step.next);
+    else { st.ui.voice = 'heard'; }
+    emit('answer');
+  }
+
+  /* "Hearing" a reply: words stream in, then a short processing state, then apply. */
+  function hear(text, then, opts) {
+    clearInterval(streamTimer);
+    if (instant || (opts && opts.instant)) { st.ui.transcript = text; then(); return; }
+    const reduce = st.settings.motion === 'reduce';
+    const words = text.split(' ');
+    st.ui.voice = 'listening'; st.ui.transcript = ''; st.ui.composer = false;
+    emit('voice');
+    let n = 0;
+    const finish = () => {
+      st.ui.voice = 'processing'; emit('voice');
+      setTimeout(() => { st.ui.voice = null; then(); }, reduce ? 300 : 900);
+    };
+    if (reduce) { st.ui.transcript = text; emit('voice'); setTimeout(finish, 400); return; }
+    streamTimer = setInterval(() => {
+      n++; st.ui.transcript = words.slice(0, n).join(' ');
+      emit('voice');
+      if (n >= words.length) { clearInterval(streamTimer); setTimeout(finish, 500); }
+    }, 140);
+  }
+
+  /* ── Understanding typed or spoken text (simulated) ────── */
+  const INTENTS = [
+    ['unsure', /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|maybe)\b/i],
+    ['staff', /\b(staff|help me|person|human|someone)\b/i],
+    ['change', /\b(change|update|different|wrong|edit|fix|new)\b/i],
+    ['no', /\b(no|nope|not anymore|none|neither|nothing)\b/i],
+    ['yes', /\b(yes|yeah|yep|correct|right|sure|ok|okay|agree|still|all good|that'?s it|done)\b/i],
+  ];
+  const words = (t) => (t.toLowerCase().match(/[a-z0-9']+/g) || []).filter((w) => w.length > 3);
+
+  function understand(text) {
+    const step = cur();
+    const t = text.trim();
+    if (!t) return null;
+    const sub = st.ui.sub;
+    if (sub && sub.type === 'edit') return () => saveEdit(t);
+    if (sub && sub.type === 'chooser') {
+      const fid = (step.focus || []).find((id) => t.toLowerCase().includes(st.fields[id].label.toLowerCase()));
+      return fid ? () => chooseField(fid) : null;
+    }
+    if (step.understandsLastName && /^[A-Za-zÀ-ÿ'’-]{2,}$/.test(t)) {
+      return () => { run(step.answers[0].do, step, step.answers[0]); saveEdit(t); };
+    }
+    // Matches a sample reply? (keyword overlap)
+    if (step.samples) {
+      const tw = new Set(words(t));
+      for (const sm of step.samples) {
+        const sw = [...new Set(words(sm.text))];
+        const hit = sw.filter((w) => tw.has(w)).length;
+        if (hit >= 3 || (sw.length && hit / sw.length >= 0.4)) return () => applySample(sm, t);
+      }
+    }
+    // Matches an answer label?
+    const answers = step.answers || [];
+    const byLabel = answers.findIndex((a) => {
+      const l = val(a.label).toLowerCase().replace(/[’]/g, "'");
+      const tt = t.toLowerCase().replace(/[’]/g, "'");
+      return tt === l || (tt.length > 6 && l.includes(tt)) || tt.includes(l);
+    });
+    if (byLabel >= 0) return () => answer(byLabel);
+    for (const [intent, re] of INTENTS) {
+      if (!re.test(t)) continue;
+      const idx = answers.findIndex((a) => a.intent === intent);
+      if (idx >= 0) return () => answer(idx);
+    }
+    return null;
+  }
+
+  function submitText(text, source) {
+    touch();
+    const t = (text || '').trim();
+    if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
+    const act = understand(t);
+    st.ui.composer = false; st.ui.draft = '';
+    if (!act) {
+      st.ui.voice = null;
+      st.ui.error = { kind: 'notUnderstood', quote: t };
+      emit();
+      return;
+    }
+    if (instant || (st.ui.sub && st.ui.sub.type === 'edit')) { act(); return; }
+    st.ui.voice = 'processing'; st.ui.transcript = t; st.ui.error = null;
+    emit('voice');
+    setTimeout(() => {
+      st.ui.voice = null;
+      st.leadQuote = F.COPY.youSaid(t);
+      act();
+      if (!st.leadQuote && !st.ui.error) { st.leadQuote = F.COPY.youSaid(t); emit(); }
+    }, st.settings.motion === 'reduce' ? 200 : 700);
+  }
+
+  /* ── Actions: update path ──────────────────────────────── */
+  function chooseField(fid) {
+    touch();
+    const step = cur();
+    if (step.updateRoutes && step.updateRoutes[fid]) {
+      st.stepId = step.updateRoutes[fid];
+      clearTransient(); st.leadQuote = null;
+      emit('answer');
+      return;
+    }
+    st.ui.sub = { type: 'edit', fid, from: st.ui.sub && st.ui.sub.type === 'chooser' ? 'chooser' : 'pencil', draft: '' };
+    st.ui.error = null;
+    emit('edit');
+  }
+
+  function editField(fid) { // pencil on a field
+    if (st.mode === 'manual') { st.ui.sub = { type: 'edit', fid, from: 'manual', draft: '' }; emit('edit'); return; }
+    chooseField(fid);
+  }
+
+  const PHONE = new Set(['contact.phone', 'contact.ecPhone']);
+  const NAME = new Set(['personal.legalFirst', 'personal.legalLast', 'personal.preferred', 'contact.ecName']);
+
+  function validate(fid, raw) {
+    const t = raw.trim();
+    if (!t) return { error: 'Enter an answer, or choose Cancel.' };
+    if (PHONE.has(fid)) {
+      const d = t.replace(/\D/g, '');
+      if (d.length !== 10) return { error: 'Enter a 10-digit phone number, like (541) 555-0110.' };
+      return { value: `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` };
+    }
+    if (NAME.has(fid) && !/^[A-Za-zÀ-ÿ'’ .-]+$/.test(t)) return { error: 'Use letters only. Spaces, hyphens and apostrophes are fine.' };
+    if (fid === 'contact.email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return { error: 'Enter an email address, like name@example.com.' };
+    return { value: t };
+  }
+
+  function saveEdit(raw) {
+    touch();
+    const sub = st.ui.sub;
+    if (!sub || sub.type !== 'edit') return;
+    const input = raw != null ? raw : sub.draft || '';
+    const res = validate(sub.fid, input);
+    if (res.error) { sub.error = res.error; sub.draft = input; emit('editError'); return; }
+    const f = st.fields[sub.fid];
+    const old = f.record;
+    const value = (sub.prefix || '') + res.value;
+    const note = sub.prefix ? f.note
+      : (old != null && old !== value ? `${F.COPY.onRecord(old)} ${F.COPY.staffUpdates}` : null);
+    setField(sub.fid, { value, status: 'said', note });
+    if (st.mode === 'manual') { st.ui.sub = null; emit('saved'); return; }
+    const step = cur();
+    if (sub.direct) {
+      st.leadQuote = null;
+      if (!sub.prefix) st.sectionOutcome = F.COPY.update.saved(f.label);
+      advance(sub.next || step.next);
+    } else {
+      st.leadOutcome = F.COPY.update.saved(f.label);
+      st.leadQuote = null;
+      st.ui.sub = { type: 'more' };
+    }
+    emit('saved');
+  }
+
+  function cancelEdit() {
+    const sub = st.ui.sub;
+    st.ui.sub = sub && sub.from === 'chooser' ? { type: 'chooser' } : null;
+    emit('edit');
+  }
+  function setDraft(text) { if (st.ui.sub) st.ui.sub.draft = text; }
+  function cancelChooser() { // "Never mind, it's correct"
+    const step = cur();
+    st.ui.sub = null;
+    confirmFields(step.focus || []);
+    advance(step.next);
+    emit('answer');
+  }
+  function moreDone() {
+    const step = cur();
+    confirmFields((step.focus || []).filter((fid) => st.fields[fid].status !== 'said'));
+    st.ui.sub = null;
+    advance(step.next);
+    emit('answer');
+  }
+  function moreAnother() { st.ui.sub = { type: 'chooser' }; emit('edit'); }
+
+  /* ── Camera (simulated) ────────────────────────────────── */
+  function capture() {
+    const next = st.ui.camera && st.ui.camera.next;
+    st.ui.camera = null;
+    applyCard();
+    if (STEP[st.stepId].id === 'insurance.group') st.leadOutcome = 'The group number still isn’t readable.';
+    advance(next || 'insurance.group');
+    emit('answer');
+  }
+  function cancelCamera() { st.ui.camera = null; emit(); }
+
+  /* ── Review, edit a finished section ───────────────────── */
+  function editSection(sec) {
+    touch();
+    if (st.mode === 'manual') { st.stepId = firstStepOf(sec); delete st.done[sec]; clearTransient(); emit('answer'); return; }
+    if (!st.returnTo) st.returnTo = st.stepId;
+    delete st.done[sec];
+    st.stepId = firstStepOf(sec);
+    st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null;
+    clearTransient();
+    emit('answer');
+  }
+
+  /* ── Manual mode ───────────────────────────────────────── */
+  function setManual(on) {
+    touch();
+    st.mode = on ? 'manual' : 'assistant';
+    clearTransient();
+    if (!on && st.stepId === 'welcome.start') { st.done.welcome = true; st.stepId = 'personal.confirm'; }
+    emit('mode');
+  }
+  function manualNext() {
+    touch();
+    const sec = cur().section;
+    const fids = Object.keys(st.fields).filter((fid) => st.fields[fid].sec === sec);
+    confirmFields(fids);
+    st.done[sec] = true;
+    const i = SEC_ORDER.indexOf(sec);
+    const nextSec = SEC_ORDER[i + 1];
+    st.stepId = nextSec ? (nextSec === 'review' ? 'review.submit' : firstStepOf(nextSec)) : st.stepId;
+    clearTransient();
+    emit('answer');
+  }
+
+  /* ── Staff, submit, restart ────────────────────────────── */
+  function askStaff() { touch(); st.ui.notice = { kind: 'staff', text: F.COPY.staff }; emit(); }
+  function retrySubmit() { st.sim.submitError = false; st.ui.error = null; answer(0); }
+  function restart() {
+    stopTimers();
+    st = fresh(false);
+    st.ui.intro = true;
+    applySettings();
+    emit('restart');
+  }
+
+  /* ── Errors and notices ────────────────────────────────── */
+  function setError(kind, extra) { st.ui.error = kind ? { kind, ...(extra || {}) } : null; st.ui.voice = null; emit(); }
+  function dismiss() { st.ui.error = null; st.ui.notice = null; emit(); }
+  function closeModal() { st.ui.modal = null; emit('modal'); }
+
+  /* ── Composer and voice state (UI calls these) ─────────── */
+  function openComposer() { touch(); st.ui.composer = true; st.ui.error = null; emit('composer'); }
+  function closeComposer() { st.ui.composer = false; emit('composer'); }
+  function setVoice(state, transcript) { st.ui.voice = state; if (transcript != null) st.ui.transcript = transcript; emit('voice'); }
+
+  /* ── Settings ──────────────────────────────────────────── */
+  function applySettings() {
+    const r = document.documentElement;
+    const s = st.settings;
+    r.dataset.text = s.text;
+    r.dataset.contrast = s.contrast;
+    r.dataset.theme = s.theme;
+    r.dataset.buttons = s.buttons;
+    r.dataset.spacing = s.spacing;
+    r.dataset.side = s.side;
+    r.dataset.motion = s.motion;
+    r.dataset.simplified = s.simplified;
+  }
+  function setSetting(k, v) { st.settings[k] = v; applySettings(); touch(); emit('settings'); }
+  function resetSettings() { st.settings = { ...DEFAULT_SETTINGS }; applySettings(); emit('settings'); }
+  function openSettings(open, tab) { st.ui.settings = open; if (tab) st.ui.settingsTab = tab; emit('settingsPanel'); }
+
+  /* ── Inactivity timeout (WCAG 2.2.1: warn, allow more time) ── */
+  function stopTimers() { clearTimeout(idleTimer); clearInterval(warnTimer); clearInterval(streamTimer); }
+  let noTimers = false;
+  function setStatic(v) { noTimers = v; if (v) stopTimers(); }
+  function touch() {
+    if (instant || noTimers || !st) return;
+    clearTimeout(idleTimer);
+    if (st.ui.intro || st.ui.timeout) return;
+    const ms = IDLE_MS * (st.settings.extraTime === 'on' ? 2 : 1);
+    idleTimer = setTimeout(warn, ms);
+  }
+  function warn() {
+    st.ui.timeout = { left: WARN_SECONDS };
+    emit('timeout');
+    clearInterval(warnTimer);
+    warnTimer = setInterval(() => {
+      if (!st.ui.timeout) { clearInterval(warnTimer); return; }
+      st.ui.timeout.left -= 1;
+      if (st.ui.timeout.left <= 0) { clearInterval(warnTimer); restart(); return; }
+      emit('tick');
+    }, 1000);
+  }
+  function stillHere() { clearInterval(warnTimer); st.ui.timeout = null; touch(); emit('timeout'); }
+
+  /* ── Start ─────────────────────────────────────────────── */
+  function start() { st.ui.intro = false; touch(); emit('start'); }
+  function init() {
+    st = fresh(false);
+    applySettings();
+    window.addEventListener('online', () => { st.ui.offline = false; emit(); });
+    window.addEventListener('offline', () => { st.ui.offline = true; emit(); });
+  }
+
+  /* Presets: fast-forward along the main path for screenshots and the state gallery. */
+  const GOLDEN = {
+    'welcome.start': 0, 'personal.confirm': 0, 'contact.confirm': 's', 'contact.ecLast': ['edit', 'Lee'],
+    'insurance.photo': 0, 'insurance.group': 0, 'reason.ask': 's', 'reason.onset': 's', 'symptoms.daily': 1,
+    'symptoms.falls': 0, 'symptoms.mood': 0, 'history.confirm': 's', 'history.hospital': 0, 'allergies.ask': 's',
+    'allergies.conflict': 2, 'meds.ask': 1, 'meds.listen': ['s', 0], 'meds.unit': 0, 'meds.doses': 's', 'meds.confirm': 0,
+    'family.ask': 's', 'family.siblings': 0, 'consents.privacy': 0, 'consents.treatment': 0, 'consents.financial': 0,
+    'consents.release': 0, 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,
+  };
+  function goTo(target) {
+    instant = true;
+    st.ui.intro = false;
+    let guard = 0;
+    while (st.stepId !== target && guard++ < 80) {
+      const how = GOLDEN[st.stepId];
+      const before = st.stepId;
+      if (how === undefined) break;
+      const steps = Array.isArray(how) && how[0] === 's' ? ['s', how[1]] : [how];
+      for (const h of steps) {
+        if (h === 's') sample(0);
+        else if (Array.isArray(h) && h[0] === 'edit') { answer(0); saveEdit(h[1]); }
+        else answer(h);
+      }
+      if (st.stepId === before) break;
+    }
+    instant = false;
+  }
+  function setInstant(v) { instant = v; }
+
+  return {
+    init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
+    cur, flagged, sectionFlags, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
+    retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
+    resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
+  };
+})();

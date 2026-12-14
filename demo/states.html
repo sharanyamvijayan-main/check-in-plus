@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check-in+ · All screen states</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <style>
+    body { margin: 0; background: var(--panel); color: var(--ink); font-family: var(--font-sans); }
+    header { padding: 40px 48px 8px; max-width: 1400px; margin: 0 auto; }
+    header p.k { margin: 0 0 6px; font-size: 14px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--action); }
+    h1 { font-family: var(--font-serif); font-weight: 600; font-size: 40px; margin: 0 0 8px; }
+    header p { margin: 0; color: var(--muted); font-size: 17px; max-width: 760px; line-height: 1.5; }
+    header a { color: var(--action); font-weight: 600; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; }
+    section { max-width: 1400px; margin: 0 auto; padding: 24px 48px; }
+    h2 { font-family: var(--font-serif); font-weight: 600; font-size: 26px; margin: 8px 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 24px; }
+    figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .shot { position: relative; width: 100%; aspect-ratio: 1240 / 880; overflow: hidden; border-bottom: 1px solid var(--line); }
+    .shot iframe { position: absolute; top: 0; left: 0; width: 1240px; height: 880px; border: 0; transform-origin: 0 0; pointer-events: none; }
+    figcaption { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; font-size: 15px; }
+    figcaption b { font-weight: 600; }
+    figcaption span { color: var(--muted); font-size: 13px; margin-right: 8px; font-family: ui-monospace, Consolas, monospace; }
+    figcaption a { color: var(--action); font-weight: 600; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="k">Check-in+ · Prototype</p>
+    <h1>All screen states</h1>
+    <p>Every state of the working prototype, live. Each one opens in the real demo at that exact point, so these are the same screens a patient would see.
+      Start the full check-in at <a href="index.html">the demo</a>.</p>
+    <nav id="toc"></nav>
+  </header>
+  <main id="groups"></main>
+
+  <script src="data/scenario.js"></script>
+  <script src="data/flow.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/presets.js"></script>
+  <script>
+    const groups = {};
+    for (const p of CHECKIN.presets.list) (groups[p.group] = groups[p.group] || []).push(p);
+    const slug = (s) => s.toLowerCase().replace(/[^a-z]+/g, '-');
+    document.getElementById('toc').innerHTML = Object.keys(groups)
+      .map((g) => `<a href="#${slug(g)}">${g} (${groups[g].length})</a>`).join('');
+    document.getElementById('groups').innerHTML = Object.entries(groups).map(([g, list]) => `
+      <section id="${slug(g)}"><h2>${g}</h2><div class="grid">${list.map((p) => `
+        <figure>
+          <div class="shot"><iframe loading="lazy" tabindex="-1" aria-hidden="true" title="${p.title}" src="index.html?state=${p.id}"></iframe></div>
+          <figcaption><div><span>${p.id}</span><b>${p.title}</b></div><a href="index.html?state=${p.id}">Open</a></figcaption>
+        </figure>`).join('')}</div></section>`).join('');
+    const fit = () => document.querySelectorAll('.shot').forEach((el) => {
+      el.querySelector('iframe').style.transform = `scale(${el.clientWidth / 1240})`;
+    });
+    addEventListener('resize', fit); fit();
+  </script>
+</body>
+</html>
