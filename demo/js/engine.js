@@ -68,7 +68,7 @@ CHECKIN.engine = (function () {
         intro: true, sub: null, voice: null, transcript: '', composer: false, draft: '',
         notice: null, error: null, modal: null, review: false, camera: null,
         settings: false, settingsTab: 'display', timeout: null, offline: typeof navigator !== 'undefined' && navigator.onLine === false,
-        reading: false, showDone: false, showAll: false,
+        reading: false, showDone: false, showAll: false, privacyOpen: false,
       },
     };
   }
@@ -123,7 +123,18 @@ CHECKIN.engine = (function () {
     const u = st.ui;
     return !st.submitted && !!(u.sub || u.camera || st.history.length);
   }
-  const canForward = () => !st.submitted && st.future.length > 0;
+  /* Forward = redo if you went Back; otherwise, in a section you already
+     finished, it moves on without changing your answer. */
+  function skipTarget() {
+    if (st.submitted || st.mode === 'manual') return null;
+    const step = STEP[st.stepId];
+    if (step.final || !st.done[step.section] || step.section === 'review') return null;
+    const n = resolve(step.next || (step.answers && step.answers[0] && step.answers[0].next));
+    if (n && STEP[n] && STEP[n].section === step.section) return n;
+    const open = SEC_ORDER.find((s) => !st.done[s]);
+    return !open || open === 'review' ? 'review.submit' : firstStepOf(open);
+  }
+  const canForward = () => !st.submitted && (st.future.length > 0 || !!skipTarget());
   function back() {
     touch();
     const u = st.ui;
@@ -135,7 +146,19 @@ CHECKIN.engine = (function () {
   }
   function forward() {
     touch();
-    if (!st.future.length) return;
+    if (!st.future.length) {
+      const t = skipTarget();
+      if (!t) return;
+      tx(() => {
+        const same = STEP[t].section === STEP[st.stepId].section;
+        st.stepId = t;
+        st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.leadAge = 0;
+        st.leadExtra = same ? null : (st.done[STEP[t].section] ? F.COPY.revisit : null);
+        clearTransient();
+      });
+      emit("answer");
+      return;
+    }
     st.history.push(snap());
     restore(st.future.pop());
     emit("answer");
@@ -174,6 +197,7 @@ CHECKIN.engine = (function () {
       } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
       else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
       else if (e === 'manual') { st.mode = 'manual'; result = 'stay'; }
+      else if (e === 'about') { st.ui.privacyOpen = true; st.ui.aboutFocus = true; result = 'stay'; }
       else if (e === 'retake') {
         if (st.sim.cameraError) { st.ui.error = { kind: 'camera' }; result = 'stay'; }
         else if (instant) applyCard();
@@ -305,6 +329,8 @@ CHECKIN.engine = (function () {
 
   /* ── Understanding typed or spoken text (simulated) ────── */
   const INTENTS = [
+    ['about', /\b(what can|what is|what does|how does|explain|privacy|tell me more)\b/i],
+    ['no', /\b(on my own|myself|manual|without)\b/i],
     ['unsure', /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|maybe)\b/i],
     ['staff', /\b(staff|help me|person|human|someone)\b/i],
     ['change', /\b(change|update|different|wrong|edit|fix|new)\b/i],
@@ -529,6 +555,7 @@ CHECKIN.engine = (function () {
   function setError(kind, extra) { st.ui.error = kind ? { kind, ...(extra || {}) } : null; st.ui.voice = null; emit(); }
   function dismiss() { st.ui.error = null; st.ui.notice = null; emit(); }
   function closeModal() { st.ui.modal = null; emit('modal'); }
+  function openDoc(doc) { touch(); st.ui.modal = { doc }; emit('modal'); }
 
   /* ── Composer and voice state (UI calls these) ─────────── */
   function openComposer() { touch(); st.ui.composer = true; st.ui.error = null; emit('composer'); }
@@ -616,7 +643,7 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    cur, flagged, sectionFlags, openDoc, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

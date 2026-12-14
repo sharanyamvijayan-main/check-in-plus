@@ -144,14 +144,33 @@ CHECKIN.ui = (function () {
     return shown.map(sectionRow).join('') + toggle;
   }
 
+  /* Welcome: layered AI disclosure. Layer 1 always shown; layer 2 opened by the patient. */
+  function welcomeHTML() {
+    const W = F.WELCOME;
+    const open = E.state.ui.privacyOpen;
+    const ex = W.example;
+    return `<div class="welcome">
+      <p class="proto"><span class="tag">${esc(W.prototype.tag)}</span>${esc(W.prototype.text)}</p>
+      <h2 class="wh" id="about-ai" tabindex="-1">${esc(W.title)}</h2>
+      <dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <figure class="example" aria-labelledby="ex-title">
+        <figcaption id="ex-title">${esc(ex.title)}</figcaption>
+        <p class="exq"><span class="who">You say</span>“${esc(ex.quote)}”</p>
+        <div class="exf">${ex.fields.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
+        <p class="exc">${esc(ex.caption)}</p>
+      </figure>
+      <button class="treetoggle details" data-act="toggleTree" data-id="privacyOpen" aria-expanded="${open}" aria-controls="privacy-details" data-k="tg-privacyOpen">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(W.detailsLabel)}</span></button>
+      ${open ? `<div class="pdetails" id="privacy-details">${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="badge">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}</div>` : ''}
+    </div>`;
+  }
+
   function currentHTML(step) {
     const st = E.state;
     const sec = E.SEC[step.section];
     const manual = st.mode === 'manual';
     let inner = '';
     if (sec.id === 'welcome') {
-      inner = `<div class="fields"><div class="focusbox">${F.WELCOME_POINTS.map(([a, b]) =>
-        `<div class="field"><div class="val">${esc(a)}</div><div class="note">${esc(b)}</div></div>`).join('')}</div></div>`;
+      inner = welcomeHTML();
     } else if (sec.id === 'review') {
       inner = `<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`;
     } else {
@@ -244,10 +263,12 @@ CHECKIN.ui = (function () {
     return lines.length ? `<div class="leads">${lines.join('')}</div><div class="divider"></div>` : '';
   }
 
-  function answersHTML(list, actName) {
+  function answersHTML(list, actName, choices) {
     const main = list.filter((a) => a.style !== 'link');
     const links = list.filter((a) => a.style === 'link');
     const idx = (a) => list.indexOf(a);
+    if (choices) return `<div class="answers"><div class="choices">${main.map((a) => `<button class="choice" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}"><span class="ct">${esc(val(a.label))}</span><span class="cd">${esc(a.desc || '')}</span></button>`).join('')}</div>
+      ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}</div>`;
     return `<div class="answers">
       ${main.map((a, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}
       ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}
@@ -322,7 +343,7 @@ CHECKIN.ui = (function () {
       <div class="k" style="margin-top:6px">From your ${esc(S.visit.lastVisit)} visit</div><div class="v2">${esc(S.record.insurance.group.value)}</div></div>` : '';
     return `${leadHTML(step)}${noticeHTML()}${questionBlock(step.eyebrow, val(step.question), val(step.hint), crop)}
       ${voiceHTML(step)}
-      ${st.ui.voice === 'processing' ? '' : answersHTML(step.answers || [], 'answer')}`;
+      ${st.ui.voice === 'processing' ? '' : answersHTML(step.answers || [], 'answer', step.choices)}`;
   }
 
   function footerHTML() {
@@ -356,7 +377,7 @@ CHECKIN.ui = (function () {
     const f = E.canForward();
     return `<nav class="stepnav" aria-label="Question history">
       <button class="navbtn" data-act="back" data-k="nav-back" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button>
-      ${f ? `<button class="navbtn" data-act="forward" data-k="nav-fwd">${esc(C.forward)}${I('chev')}</button>` : ''}
+      <button class="navbtn" data-act="forward" data-k="nav-fwd" ${f ? '' : 'disabled'} ${f ? '' : `title="${esc(C.forwardOff)}"`}>${esc(C.forward)}${I('chev')}</button>
     </nav>`;
   }
 
@@ -456,6 +477,13 @@ CHECKIN.ui = (function () {
       }
     }
 
+    // Opening the privacy details brings them into view
+    if (reason === 'tree' && window.__lastToggle === 'privacyOpen' && st.ui.privacyOpen) {
+      const fs = root.querySelector('[data-scroll="form"]');
+      const tg = fs && fs.querySelector('[data-id="privacyOpen"]');
+      if (tg) fs.scrollTop += tg.getBoundingClientRect().top - fs.getBoundingClientRect().top - 24;
+    }
+
     // Highlight fields that just changed
     for (const fid of st.flash) {
       const el = root.querySelector(`[data-fid="${fid}"]`);
@@ -466,7 +494,8 @@ CHECKIN.ui = (function () {
     // Focus
     const q = () => root.querySelector('#q');
     let target = null;
-    if (st.ui.intro) target = root.querySelector('#intro-title');
+    if (st.ui.aboutFocus) { st.ui.aboutFocus = false; target = root.querySelector('#about-ai'); }
+    else if (st.ui.intro) target = root.querySelector('#intro-title');
     else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
     else if (st.ui.modal) target = root.querySelector('#doc-title');
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
@@ -531,6 +560,7 @@ CHECKIN.ui = (function () {
       case 'restart': V.stopReading(); E.restart(); break;
       case 'stillHere': E.stillHere(); break;
       case 'closeModal': E.closeModal(); break;
+      case 'openDoc': E.openDoc(id); break;
       case 'capture': E.capture(); break;
       case 'cancelCamera': E.cancelCamera(); break;
       case 'openComposer': E.openComposer(); break;

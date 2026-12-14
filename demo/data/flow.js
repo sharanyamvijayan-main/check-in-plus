@@ -90,6 +90,7 @@ window.CHECKIN = window.CHECKIN || {};
     /* Moving around  NEW */
     back: 'Back',
     forward: 'Forward',
+    forwardOff: 'Answer this question to go forward, or choose a section on the left.',
     revisit: 'You checked this section already. Change anything that isn’t right.',
     showSections: (n) => `Show sections 1–${n}`,
     hideSections: 'Hide',
@@ -156,14 +157,48 @@ window.CHECKIN = window.CHECKIN || {};
     proposedBadge: 'Proposed integration · not connected',
   };
 
-  /* ── Welcome commitments (F-01, left side) ───────────────────── */
-  const WELCOME_POINTS = [
-    ['The assistant only helps with this form.', 'It uses what you say and your clinic record to suggest answers.'],
-    ['Your information is never sold.', 'It is not used for advertising.'],
-    ['Only your submitted answers go to the clinic.', 'This conversation is not added to your medical record.'],
-    ['Nothing is sent until you review it.', 'You can change or remove any answer.'],
-    ['The assistant is optional.', 'You can switch to manual check-in at any time.'],
-  ];
+  /* ── Welcome: AI disclosure, layered (F-01, left side)  NEW ──────
+   * Every line traces to a source in docs/disclosure-traceability.md (D1–D14).
+   * Layer 1 = short plain-language summary. Layer 2 = "Privacy details", opened by the patient.
+   * Only says what this prototype actually does. Anything that depends on a real clinic
+   * (retention, security, record integration) is labeled "Proposed · not in effect". */
+  const WELCOME = {
+    prototype: {
+      tag: 'Prototype',
+      text: 'The assistant is simulated, and Jordan Lee is a made-up patient. Please don’t enter real health information.',
+    },
+    title: 'About the check-in assistant',
+    layer1: [
+      ['What it is',       'An AI assistant that helps you fill in this check-in form. It is not a doctor, nurse, or staff member.'],            // D1 D2
+      ['What it does',     'It understands answers in your own words, fills in several fields at once, and remembers what you’ve already said.'], // D3
+      ['What it can’t do', 'It can get things wrong, so you check every answer. It doesn’t give medical advice or make decisions about your care.'], // D4 D5
+      ['What it uses',     'Your Riverbend record from your last visit, and what you say or type here.'],                                      // D6
+      ['Your control',     'Change or remove any answer, go back a step, or ask staff. Nothing is sent until you submit.'],                      // D8
+      ['Your choice',      'The assistant is optional. You can check in on your own, or switch at any time. Your visit is the same either way.'], // D9 D10
+    ],
+    example: {
+      title: 'How it helps',
+      quote: 'My daughter Maya is my emergency contact now. Her number is 541-555-0110.',
+      fields: [['Emergency contact', 'Maya'], ['Relationship', 'Daughter'], ['Their phone', '(541) 555-0110']],
+      caption: 'One answer fills three fields. Later questions build on it, so you don’t repeat yourself or tap into each box.',
+    },
+    detailsLabel: 'Privacy details',
+    details: [
+      { h: 'What the assistant sees',
+        p: 'Your clinic record from your last visit and what you share during check-in. In this prototype, the record is made up.' },          // D6
+      { h: 'Where your answers go',
+        p: 'In this prototype, nothing leaves your browser. Submitting is simulated, and no clinic or health record system is connected.' },  // D7 D14
+      { h: 'If you use voice',
+        p: 'Your browser turns speech into text using its own online speech service (in Chrome, Google’s). This prototype only receives the text. You can type or tap instead.' }, // D7
+      { h: 'What this choice is not',
+        p: 'Choosing the assistant is not consent to treatment, and it doesn’t replace Riverbend’s Notice of Privacy Practices. You’ll see both in section 11.',
+        link: { label: 'Read the Notice of Privacy Practices', doc: 'privacy' } },                                                           // D12
+      { h: 'In a real clinic', tag: 'Proposed · not in effect',
+        p: 'The clinic’s Notice of Privacy Practices would explain how your information is used and shared. How long data is kept, how it is secured, and any connection to your health record would need to be set by the clinic and checked before launch.' }, // D7 D14
+      { h: 'Questions',
+        p: 'Ask staff at any time. For an emergency, call 911.' },                                                                          // D13
+    ],
+  };
 
   /* ── Sections ────────────────────────────────────────────────── */
   // staff: who checks an "I'm not sure" answer. minutes: shown as "About N minutes left".
@@ -219,14 +254,18 @@ window.CHECKIN = window.CHECKIN || {};
   /* ── Steps, in order ─────────────────────────────────────────── */
   const STEPS = [
 
-    /* 1 · Welcome and privacy (F-01) */
+    /* 1 · Welcome and privacy (F-01)  NEW wording: AI disclosure redesign.
+     * Two equal choices, nothing preselected, no "recommended" styling (D9, D11). */
     { id: 'welcome.start', section: 'welcome',
-      eyebrow: 'Welcome and privacy',
-      question: 'Would you like help with check-in today?',
-      hint: 'I can go through your information with you, one section at a time. You review everything before it’s sent.',
+      lead: ['Hi, I’m Riverbend’s check-in assistant. I’m an AI tool, not a person.'],
+      eyebrow: 'Welcome',
+      question: 'How would you like to check in today?',
+      hint: 'Both ways ask the same questions. You review everything before it’s sent, and you can switch at any time.',
+      choices: true,
       answers: [
-        { label: 'Yes, start check-in', intent: 'yes', next: 'personal.confirm' },
-        { label: 'Check in without the assistant', intent: 'no', do: ['manual'] },
+        { label: 'With the assistant', desc: 'Answer in your own words by speaking, typing, or tapping. It fills in the form for you to check.', intent: 'yes', next: 'personal.confirm' },
+        { label: 'On my own', desc: 'Fill in the form yourself, one field at a time.', intent: 'no', do: ['manual'] },
+        { label: 'What can the assistant do?', style: 'link', intent: 'about', do: ['about'] },
         askStaff,
       ],
     },
@@ -763,7 +802,7 @@ window.CHECKIN = window.CHECKIN || {};
       hint: (s) => {
         const n = s.flagged().length;
         const marked = n === 0 ? '' : n === 1 ? 'One item is marked for staff. ' : `${n} items are marked for staff. `;
-        return `${marked}Your answers go to the clinic. This conversation stays private and is not added to your record.`;
+        return `${marked}You can still change any answer before you submit.`;
       },
       answers: [
         { label: `Submit to ${S.clinic.short}`, intent: 'yes', do: ['submit'], next: 'done' },
@@ -827,5 +866,5 @@ window.CHECKIN = window.CHECKIN || {};
     ],
   };
 
-  CHECKIN.flow = { STATUS, COPY, WELCOME_POINTS, SECTIONS, DOCS, STEPS, HANDOFF, A11Y };
+  CHECKIN.flow = { STATUS, COPY, WELCOME, SECTIONS, DOCS, STEPS, HANDOFF, A11Y };
 })();

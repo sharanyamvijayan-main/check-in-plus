@@ -366,3 +366,40 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
   .fields, .focusbox { grid-template-columns: 1fr; }
   .field.half { grid-column: 1 / -1; }
 }
+
+/* ── Welcome: layered AI disclosure ────────────────────── */
+.welcome { margin-left: 46px; }
+.welcome .proto { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-status); color: var(--ink); background: var(--check-tint); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 18px; }
+.welcome .proto .tag { flex: none; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.02em; text-transform: uppercase; color: var(--check); }
+.welcome .wh { font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); margin: 0 0 4px; }
+.welcome .wh:focus { outline: none; }
+.welcome .wh:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.disclose { margin: 0; }
+.drow { display: grid; grid-template-columns: 7.2em 1fr; gap: 4px 16px; padding: calc(10px * var(--space)) 0; border-top: 1px solid var(--line); }
+.drow:first-child { border-top: 0; }
+.drow dt { font-size: var(--fs-status); font-weight: 600; color: var(--muted); padding-top: 2px; }
+.drow dd { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--ink); }
+.example { margin: 18px 0 8px; padding: 14px 16px; border-left: 4px solid var(--action); background: var(--action-tint); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.example figcaption { font-size: var(--fs-status); font-weight: 700; color: var(--action); margin-bottom: 6px; }
+.example .exq { margin: 0 0 10px; font-size: var(--fs-body); font-style: italic; color: var(--ink); }
+.example .exq .who { display: block; font-style: normal; font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+.example .exf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
+.example .exf .k { display: block; font-size: var(--fs-status); color: var(--muted); }
+.example .exf .v { display: block; font-size: var(--fs-body); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.example .exc { margin: 10px 0 0; font-size: var(--fs-status); color: var(--ink); }
+.treetoggle.details { margin-top: 10px; }
+.pdetails { padding: 4px 0 8px; }
+.pd { padding: calc(10px * var(--space)) 0; border-top: 1px solid var(--line); }
+.pd h3 { font-size: var(--fs-status); font-weight: 700; margin: 0 0 4px; color: var(--ink); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pd p { margin: 0; font-size: var(--fs-body); line-height: 1.45; }
+.pd .linkbtn { margin-top: 4px; min-height: 44px; }
+
+/* Two equal choices: same size, same style, nothing preselected */
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; min-height: 120px; padding: 16px 18px; border: 2px solid var(--action); border-radius: var(--radius); background: var(--page); color: var(--ink); cursor: pointer; font: inherit; }
+.choice:hover { background: var(--action-tint); }
+.choice .ct { font-size: var(--fs-body); font-weight: 700; color: var(--action); }
+.choice .cd { font-size: var(--fs-status); line-height: 1.4; color: var(--ink); }
+:root[data-text="200"] .choices, :root[data-text="150"] .choices { grid-template-columns: 1fr; }
+:root[data-text="200"] .drow, :root[data-text="200"] .example .exf { grid-template-columns: 1fr; }
+@media (max-width: 900px) { .choices, .example .exf { grid-template-columns: 1fr; } .drow { grid-template-columns: 1fr; } }

@@ -11,6 +11,7 @@ CHECKIN.presets = (function () {
 
   /* Main path (matches Figma F-01..F-15) */
   add('Main path', 'f01', 'Welcome and privacy', 'welcome.start');
+  add('Main path', 'f01b', 'Welcome: privacy details open', 'welcome.start', (e) => { window.__lastToggle = 'privacyOpen'; e.toggleTree('privacyOpen'); });
   add('Main path', 'f02', 'Personal information', 'personal.confirm');
   add('Main path', 'f03', 'Emergency contact: missing last name', 'contact.ecLast');
   add('Main path', 'f04', 'Insurance: group number unreadable', 'insurance.group');
@@ -33,6 +34,7 @@ CHECKIN.presets = (function () {
   add('Moving around', 'm4', 'Revisiting a finished section', 'meds.ask', (e) => e.jumpTo('contact'));
   add('Moving around', 'm5', 'Jumped ahead: earlier sections not checked', 'personal.confirm', (e) => e.jumpTo('meds'));
   add('Moving around', 'm6', 'Submit stopped: sections not checked yet', 'insurance.photo', (e) => { e.jumpTo('review'); e.answer(0); });
+  add('Moving around', 'm7', 'Forward: move on in a finished section', 'insurance.photo', (e) => e.jumpTo('contact'));
 
   /* Updating something */
   add('Updating something', 'u1', 'What would you like to update?', 'personal.confirm', (e) => e.answer(1));
