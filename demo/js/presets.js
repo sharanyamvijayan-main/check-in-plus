@@ -42,8 +42,10 @@ CHECKIN.presets = (function () {
 
   /* Medicines: answered row by row */
   add('Medicines', 'md1', 'Medicines: one row each, nothing answered yet', 'meds.ask');
-  add('Medicines', 'md2', 'Medicines: dose changed, details open', 'meds.ask', (e) => { e.setMed('meds.lisinopril', 'listed'); e.setMed('meds.metformin', 'listed'); e.setMed('meds.propranolol', 'changed'); e.setMedChange('meds.propranolol', 'dose', '30 mg'); e.setMedChange('meds.propranolol', 'often', 'Twice a day'); e.setMedChange('meds.propranolol', 'since', 'About 2 weeks ago'); e.emit('med'); });
+  add('Medicines', 'md2', 'Medicines: dose changed, details open', 'meds.ask', (e) => { e.setMed('meds.lisinopril', 'listed'); e.setMed('meds.metformin', 'listed'); e.setMed('meds.propranolol', 'changed'); e.setMedChange('meds.propranolol', 'dose', '40 mg'); e.setMedChange('meds.propranolol', 'often', 'Twice a day'); e.setMedChange('meds.propranolol', 'since', 'About 2 weeks ago'); e.emit('med'); });
   add('Medicines', 'md3', 'Medicines: filled by the assistant from one spoken answer', 'meds.confirm');
+  add('Medicines', 'md4', 'Add a medicine: search by first letters', 'meds.ask', (e) => { e.addMed(); e.setMedQuery('ator'); e.emit('addMed'); });
+  add('Medicines', 'md5', 'Add a medicine: tap form, strength, how often', 'meds.ask', (e) => { e.addMed(); e.pickMed('drug', 'atorvastatin'); e.pickMed('strength', '20 mg'); e.pickMed('often', 'At bedtime'); });
 
   /* Updating something */
   add('Updating something', 'u1', 'What would you like to update?', 'personal.confirm', (e) => e.answer(1));
@@ -114,6 +116,8 @@ CHECKIN.presets = (function () {
       e.setInstant(false);
       e.emit('preset');
     }
+    // Only the first paint skips focus (clean screenshots); after that, focus works normally
+    window.__noFocus = false;
     return true;
   }
 

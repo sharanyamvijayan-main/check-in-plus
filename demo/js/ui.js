@@ -189,6 +189,48 @@ CHECKIN.ui = (function () {
   /* Medicines: one row per medicine with three large answers (from her Round 1
      "LA-1c v2 · Option 3"). The assistant fills these rows when you speak;
      you can also answer each row directly. "What changed?" opens only when needed. */
+  /* Tap-to-choose options: no typing, large targets */
+  function chipGroup(label, opts, selected, data, optional) {
+    return `<div class="chips" role="group" aria-label="${esc(label)}"><div class="chl">${esc(label)}${optional ? ` <span>(${esc(C.meds.optional)})</span>` : ''}</div><div class="chrow">${opts.map(([v, l]) =>
+      `<button class="chip ${selected === v ? 'on' : ''}" aria-pressed="${selected === v}" ${data(v)}>${selected === v ? I('check') : ''}<span>${esc(l)}</span></button>`).join('')}</div></div>`;
+  }
+  function medResultsHTML(q) {
+    const M = C.meds;
+    const res = E.searchMeds(q);
+    if ((q || '').trim().length < 2) return '';
+    if (!res.length) return `<p class="nomatch" role="status">${esc(M.noMatch)}</p>`;
+    return `<p class="sr-only" role="status">${res.length} matches</p><ul class="medresults">${res.map((r) => `<li><button class="medresult" data-act="pickMed" data-id="drug" data-v="${r.drug.id}" data-k="mr-${r.drug.id}">
+      <span class="rn">${esc(r.drug.name)}</span><span class="ra">${esc([r.alias || r.drug.aka[0] ? M.alsoCalled(r.alias || r.drug.aka[0]) : '', Object.keys(r.drug.forms).join(', ')].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`;
+  }
+  function addPanelHTML() {
+    const M = C.meds;
+    const a = E.state.ui.adding;
+    const L = CHECKIN.medications;
+    const d = a.drug && L.drugs.find((x) => x.id === a.drug);
+    let body;
+    if (!d) {
+      body = `<label class="ql" for="med-q">${esc(M.search)}</label>
+        <input id="med-q" class="medq" data-k="med-q" autocomplete="off" spellcheck="false" value="${esc(a.q)}" aria-describedby="med-q-hint">
+        <p class="qhint" id="med-q-hint">${esc(M.searchHint)} <span class="badge">${esc(L.note)}</span></p>
+        <div id="med-results">${medResultsHTML(a.q)}</div>
+        <button class="linkbtn" data-act="medNotFound" data-k="notfound">${esc(M.notFound)}</button>`;
+    } else {
+      const forms = Object.keys(d.forms);
+      const strengths = a.form ? d.forms[a.form] : [];
+      const ready = a.form && a.strength && a.often;
+      body = `<div class="picked"><div><span class="rn" id="add-picked" tabindex="-1">${esc(d.name)}</span>${d.aka[0] ? `<span class="ra">${esc(M.alsoCalled(d.aka.join(', ')))}</span>` : ''}</div>
+          <button class="linkbtn" data-act="pickMed" data-id="drug" data-v="" data-k="pk-change">${esc(M.change)}</button></div>
+        ${chipGroup(M.form, forms.map((f) => [f, f]), a.form, (v) => `data-act="pickMed" data-id="form" data-v="${esc(v)}" data-k="pk-form-${esc(v)}"`)}
+        ${a.form ? chipGroup(M.strength, [...strengths.map((s) => [s, s]), ['unsure', M.unsureChip]], a.strength, (v) => `data-act="pickMed" data-id="strength" data-v="${esc(v)}" data-k="pk-strength-${esc(v)}"`) : ''}
+        ${a.strength ? chipGroup(M.often, L.often.map((o) => [o, o]), a.often, (v) => `data-act="pickMed" data-id="often" data-v="${esc(v)}" data-k="pk-often-${esc(v)}"`) : ''}
+        ${a.often ? chipGroup(M.since, L.since.map((o) => [o, o]), a.since, (v) => `data-act="pickMed" data-id="since" data-v="${esc(v)}" data-k="pk-since-${esc(v)}"`, true) : ''}
+        <div class="addbtns"><button class="btn primary small" data-act="saveNewMed" data-k="addsave" ${ready ? '' : 'disabled'}>${esc(M.save)}</button></div>`;
+    }
+    return `<div class="addpanel" role="group" aria-labelledby="add-title">
+      <div class="addhead"><h3 id="add-title">${esc(M.addTitle)}</h3><button class="linkbtn" data-act="cancelAdd" data-k="addcancel">${esc(M.cancel)}</button></div>
+      ${body}</div>`;
+  }
+
   function medsHTML(step) {
     const st = E.state;
     const M = C.meds;
@@ -205,10 +247,16 @@ CHECKIN.ui = (function () {
       const seg = isNew ? '' : `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${[['listed', M.listed], ['changed', M.changed], ['stopped', M.stopped]].map(([v, l]) =>
         `<button role="radio" aria-checked="${ms === v}" class="${ms === v ? 'on' : ''}" data-act="medState" data-id="${fid}" data-v="${v}" data-k="ms-${fid}-${v}">${ms === v ? I('check') : ''}<span>${esc(l)}</span></button>`).join('')}</div>`;
       const c = f.change || {};
+      const drug = CHECKIN.medications.drugs.find((x) => (f.record || '').toLowerCase().startsWith(x.name.toLowerCase()));
+      const current = ((f.record || '').match(/\d[\d,.]*\s*(mg|mcg|units)/i) || [''])[0];
+      const doses = drug ? Object.values(drug.forms)[0].filter((s) => s !== current) : [];
+      const L = CHECKIN.medications;
+      const pick = (k) => (v) => `data-act="medChange" data-id="${fid}" data-key="${k}" data-v="${esc(v)}" data-k="mc-${fid}-${k}-${esc(v)}"`;
       const panel = ms === 'changed' ? `<div class="medchange" role="group" aria-labelledby="wc-${fid.replace('.', '-')}">
           <div class="wch"><b id="wc-${fid.replace('.', '-')}">${esc(M.whatChanged)}</b><span>${esc(M.notSure)}</span></div>
-          <div class="wcf">${[['dose', M.dose], ['often', M.often], ['since', M.since]].map(([k, l]) =>
-            `<label><span>${esc(l)}</span><input class="medin" data-fid="${fid}" data-key="${k}" data-k="mc-${fid}-${k}" value="${esc(c[k] || '')}" autocomplete="off"></label>`).join('')}</div>
+          ${chipGroup(M.dose, doses.map((s) => [s, s]), c.dose, pick('dose'))}
+          ${chipGroup(M.often, L.often.map((o) => [o, o]), c.often, pick('often'))}
+          ${chipGroup(M.since, L.since.map((o) => [o, o]), c.since, pick('since'), true)}
         </div>` : '';
       const note = f.note && !(ms === 'changed' && /^on (your )?record/i.test(f.note)) ? `<div class="note">${esc(f.note)}</div>` : '';
       const status = f.status && f.status !== 'record' && !(f.status === 'confirmed' && ms) ? pill(f.status) : '';
@@ -219,7 +267,7 @@ CHECKIN.ui = (function () {
       </div>`;
     }).join('');
     return `<div class="medlist">${rows}</div>
-      <button class="linkbtn addmed" data-act="addMed" data-k="addmed">${I('plus')}<span>${esc(M.add)}</span></button>`;
+      ${st.ui.adding ? addPanelHTML() : `<button class="linkbtn addmed" data-act="addMed" data-k="addmed">${I('plus')}<span>${esc(M.add)}</span></button>`}`;
   }
 
   function currentHTML(step) {
@@ -577,7 +625,10 @@ CHECKIN.ui = (function () {
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer' && st.ui.composer) target = root.querySelector('#composer-input');
-    else if (reason === 'med' && window.__medFocus) { target = root.querySelector(`[data-k="${window.__medFocus}"]`); window.__medFocus = null; }
+    else if (reason === 'addMed') target = st.ui.adding ? (root.querySelector('#med-q') || root.querySelector('#add-picked')) : root.querySelector('[data-k="addmed"]');
+    else if (reason === 'pickMed' && st.ui.adding && st.ui.adding.drug && active && active.startsWith('mr-')) target = root.querySelector('#add-picked');
+    else if (reason === 'pickMed' && st.ui.adding && !st.ui.adding.drug) target = root.querySelector('#med-q');
+    else if (reason === 'med' && window.__medFocus) { target = root.querySelector(`[data-k^="${window.__medFocus}"]`); window.__medFocus = null; }
     else if (reason === 'tree') target = root.querySelector(`[data-act="toggleTree"][data-id="${window.__lastToggle}"]`);
     else if (stepChanged) target = q();
     else if (st.ui.error && reason !== 'voice' && reason !== 'tick') target = root.querySelector('.notice.error [data-k]') || q();
@@ -637,9 +688,14 @@ CHECKIN.ui = (function () {
       case 'restart': V.stopReading(); E.restart(); break;
       case 'stillHere': E.stillHere(); break;
       case 'closeModal': E.closeModal(); break;
-      case 'medState': window.__medFocus = b.dataset.v === 'changed' ? `mc-${id}-dose` : null; E.setMed(id, b.dataset.v); break;
+      case 'medState': window.__medFocus = b.dataset.v === 'changed' ? `mc-${id}-dose-` : null; E.setMed(id, b.dataset.v); break;
       case 'removeMed': E.removeMed(id); break;
       case 'addMed': E.addMed(); break;
+      case 'pickMed': E.pickMed(id, b.dataset.v); break;
+      case 'cancelAdd': E.cancelAdd(); break;
+      case 'saveNewMed': E.saveNewMed(); break;
+      case 'medNotFound': E.medNotFound(); break;
+      case 'medChange': { const f = E.state.fields[id]; const k = b.dataset.key; E.chooseMedChange(id, k, f && f.change && f.change[k] === b.dataset.v ? '' : b.dataset.v); break; }
       case 'openDoc': E.openDoc(id); break;
       case 'capture': E.capture(); break;
       case 'cancelCamera': E.cancelCamera(); break;
@@ -667,7 +723,7 @@ CHECKIN.ui = (function () {
 
   function onInput(ev) {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
-    if (ev.target.classList.contains('medin')) E.setMedChange(ev.target.dataset.fid, ev.target.dataset.key, ev.target.value);
+    if (ev.target.id === 'med-q') { E.setMedQuery(ev.target.value); const r = root.querySelector('#med-results'); if (r) r.innerHTML = medResultsHTML(ev.target.value); }
     if (ev.target.id === 'composer-input') E.state.ui.draft = ev.target.value;
   }
 

@@ -68,7 +68,7 @@ CHECKIN.engine = (function () {
         intro: true, sub: null, voice: null, transcript: '', composer: false, draft: '',
         notice: null, error: null, modal: null, review: false, camera: null,
         settings: false, settingsTab: 'display', timeout: null, offline: typeof navigator !== 'undefined' && navigator.onLine === false,
-        reading: false, showDone: false, showAll: false, privacyOpen: false,
+        reading: false, showDone: false, showAll: false, privacyOpen: false, adding: null,
       },
     };
   }
@@ -278,7 +278,7 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null });
   }
 
   const cur = () => STEP[st.stepId];
@@ -416,6 +416,12 @@ CHECKIN.engine = (function () {
   function _chooseField(fid) {
     touch();
     const step = cur();
+    // Medicines are changed with the row's own answers, not a text box
+    if (fid.startsWith('meds.') && st.fields[fid]) {
+      st.ui.sub = null;
+      if (st.fields[fid].record != null) { _setMed(fid, 'changed'); return; }
+      addMed(fid); return;
+    }
     if (step.updateRoutes && step.updateRoutes[fid]) {
       st.stepId = step.updateRoutes[fid];
       clearTransient(); st.leadQuote = null;
@@ -559,14 +565,92 @@ CHECKIN.engine = (function () {
     Object.assign(f, { value: null, hidden: true, status: null, note: null, origin: null, group: null });
     emit('med');
   }
-  function addMed() {
-    touch();
-    const step = cur();
-    const i = (step.answers || []).findIndex((a) => a.intent === 'change');
-    if (st.mode !== 'manual' && step.id === 'meds.ask' && i >= 0) { answer(i); return; }
-    const slot = Object.keys(st.fields).find((id) => st.fields[id].sec === 'meds' && st.fields[id].value == null);
-    if (slot) { st.fields[slot].hidden = false; editField(slot); }
+  /* ── Add a medicine by choosing, not typing ──────────────
+     Search a few letters (brand names and small typos work), then tap
+     form, strength and how often. Only names and doses from the list. */
+  const MEDS = () => CHECKIN.medications;
+  const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  function lev(a, b) {
+    const m = a.length, n = b.length; const d = Array.from({ length: m + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
   }
+  function searchMeds(q) {
+    const t = norm(q);
+    if (t.length < 2) return [];
+    const out = [];
+    for (const d of MEDS().drugs) {
+      let best = null;
+      for (const n of [d.name, ...d.aka]) {
+        const k = norm(n);
+        const score = k.startsWith(t) ? 0 : k.includes(t) ? 1
+          : t.length >= 4 && (lev(t, k.slice(0, t.length)) <= 1 || lev(t, k) <= 2) ? 2 : null;
+        if (score != null && (!best || score < best.score)) best = { score, alias: n === d.name ? null : n };
+      }
+      if (best) out.push({ drug: d, ...best });
+    }
+    return out.sort((a, b) => a.score - b.score || a.drug.name.localeCompare(b.drug.name)).slice(0, 6);
+  }
+  const findDrug = (text) => MEDS().drugs.find((d) => [d.name, ...d.aka].some((n) => norm(text).startsWith(norm(n))));
+
+  function addMed(replace) {
+    touch();
+    const f = replace && st.fields[replace];
+    const drug = f ? findDrug(f.value) : null;
+    st.ui.adding = { q: '', drug: drug ? drug.id : null, form: null, strength: null, often: null, since: null, replace: replace || null };
+    if (drug) { const forms = Object.keys(drug.forms); if (forms.length === 1) st.ui.adding.form = forms[0]; }
+    st.ui.sub = null;
+    emit('addMed');
+  }
+  function setMedQuery(q) { if (st.ui.adding) st.ui.adding.q = q; }
+  function pickMed(key, v) {
+    touch();
+    const a = st.ui.adding; if (!a) return;
+    a[key] = a[key] === v && key !== 'drug' ? null : v;   // tap again to clear
+    if (key === 'drug') {
+      Object.assign(a, { form: null, strength: null });
+      const d = v && MEDS().drugs.find((x) => x.id === v);
+      if (d) { const forms = Object.keys(d.forms); if (forms.length === 1) a.form = forms[0]; }
+    }
+    if (key === 'form') a.strength = null;
+    emit('pickMed');
+  }
+  function cancelAdd() { st.ui.adding = null; emit('addMed'); }
+  function newMedField(patch, replace) {
+    const n = Object.keys(st.fields).filter((k) => k.startsWith('meds.added')).length + 1;
+    const fid = replace || `meds.added${n}`;
+    st.fields[fid] = Object.assign(st.fields[fid] || { sec: 'meds', key: fid.split('.')[1], label: 'New', half: false, optional: false, record: null, group: null, flagGroup: null }, { hidden: false, note: null, flagTitle: null }, patch);
+    st.flash.push(fid);
+  }
+  const saveNewMed = (...a) => tx(() => _saveNewMed(...a));
+  function _saveNewMed() {
+    touch();
+    const a = st.ui.adding; if (!a) return;
+    const d = MEDS().drugs.find((x) => x.id === a.drug);
+    if (!d || !a.form || !a.strength || !a.often) return;
+    const form = a.form.toLowerCase();
+    const unsure = a.strength === 'unsure';
+    newMedField({
+      value: unsure ? `${d.name} ${form}, ${a.often.toLowerCase()}` : `${d.name} ${a.strength} ${form}, ${a.often.toLowerCase()}`,
+      status: unsure ? 'nurse' : 'confirmed', origin: 'you',
+      note: [unsure ? F.COPY.meds.unsureDose : '', a.since && a.since !== 'Not sure' ? F.COPY.meds.startedNote(a.since) : ''].filter(Boolean).join(' ') || null,
+      flagTitle: unsure ? `${d.name} dose` : null,
+      med: { id: d.id, form: a.form, strength: unsure ? null : a.strength, often: a.often, since: a.since },
+    }, a.replace);
+    st.ui.adding = null;
+    emit('med');
+  }
+  const medNotFound = (...a) => tx(() => _medNotFound(...a));
+  function _medNotFound() {
+    touch();
+    newMedField({ value: F.COPY.meds.notFoundValue, status: 'nurse', origin: 'you', note: F.COPY.meds.notFoundNote, flagTitle: F.COPY.meds.notFoundValue });
+    st.ui.adding = null;
+    emit('med');
+  }
+  // Dose-change chips on a medicine you already take
+  const chooseMedChange = (...a) => tx(() => { setMedChange(...a); const f = st.fields[a[0]]; if (f) st.flash.push(a[0]); emit('med'); });
 
   /* ── Go to any section from the list on the left ─────── */
   const jumpTo = (...a) => tx(() => _jumpTo(...a));
@@ -710,7 +794,7 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, openDoc, setMed, setMedChange, removeMed, addMed, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

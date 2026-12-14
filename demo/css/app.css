@@ -480,3 +480,33 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .medhow { margin: 0; }
 .seg { margin-top: 8px; }
 .seg button { min-height: 52px; }
+
+/* ── Choosing instead of typing: chips, medicine search ─ */
+.chips { margin-top: 10px; }
+.chl { font-size: var(--fs-status); font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+.chl span { font-weight: 400; color: var(--muted); }
+.chrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 8px 16px; border: 2px solid var(--line-strong); border-radius: 999px; background: var(--page); color: var(--ink); font: inherit; font-size: var(--fs-status); font-weight: 600; cursor: pointer; }
+.chip:hover { border-color: var(--action); background: var(--action-tint); }
+.chip.on { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.chip svg { width: 16px; height: 16px; stroke-width: 2.5; }
+.medchange .chips:first-of-type { margin-top: 4px; }
+.addpanel { margin: 10px 0 0 46px; padding: 14px 16px 16px; border: 2px solid var(--action); border-radius: var(--radius); background: var(--page); }
+.addhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.addhead h3 { margin: 0; font-size: var(--fs-label); }
+.ql { display: block; font-size: var(--fs-status); font-weight: 600; margin: 8px 0 4px; }
+.medq { width: 100%; min-height: 52px; padding: 10px 14px; border: 2px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--page); }
+.medq:focus { border-color: var(--action); outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+.qhint { font-size: var(--fs-status); color: var(--muted); margin: 6px 0 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.medresults { list-style: none; margin: 0 0 6px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.medresults li + li { border-top: 1px solid var(--line); }
+.medresult { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: var(--page); cursor: pointer; font: inherit; text-align: left; color: var(--ink); }
+.medresult:hover, .medresult:focus-visible { background: var(--action-tint); }
+.rn { font-weight: 700; font-size: var(--fs-body); }
+.ra { font-size: var(--fs-status); color: var(--muted); }
+.nomatch { font-size: var(--fs-status); color: var(--ink); margin: 4px 0 8px; }
+.picked { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0 2px; border-bottom: 1px solid var(--line); }
+.picked > div { display: flex; flex-direction: column; }
+.picked .rn:focus { outline: none; }
+.addbtns { margin-top: 14px; }
+.addbtns .btn[disabled] { opacity: 1; background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
