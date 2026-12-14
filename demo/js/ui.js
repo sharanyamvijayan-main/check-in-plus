@@ -25,6 +25,18 @@ CHECKIN.ui = (function () {
     return `<span class="pill ${status}">${icon}${esc(label)}</span>`;
   }
 
+  /* Where an answer came from, once the label no longer says so (D19).
+     Before confirming, the pill shows the source; after, this line keeps it visible. */
+  function provHTML(f) {
+    if (f.value == null) return '';
+    const changed = f.record != null && f.value !== f.record && !/on (your )?record/i.test(f.note || '');
+    const showSource = !['said', 'card', 'unreadable', 'record', 'check', 'conflict'].includes(f.status);
+    const src = showSource && f.origin && f.origin !== 'record' ? C.prov[f.origin] : '';
+    const parts = [src, changed ? C.prov.was(f.record) : ''].filter(Boolean);
+    if (!parts.length) return '';
+    return `<div class="prov ${f.origin === 'assistant' ? 'ai' : ''}">${f.origin === 'assistant' && src ? I('spark') : ''}<span>${esc(parts.join(' · '))}</span></div>`;
+  }
+
   function fieldHTML(fid, opts) {
     const st = E.state;
     const f = st.fields[fid];
@@ -54,7 +66,7 @@ CHECKIN.ui = (function () {
           <div class="val ${empty ? 'empty' : ''}">${empty ? 'Not answered' : esc(f.value)}</div>
           ${opts && opts.noPencil ? '' : `<button class="pencil ${f.status === 'confirmed' ? 'done' : ''}" data-act="editField" data-id="${fid}" data-k="pen-${fid}" aria-label="Edit ${esc(f.label)}">${I('pencil')}</button>`}
         </div>
-        ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}`;
+        ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${provHTML(f)}`;
     }
     return `<div class="field ${f.half && !editing ? 'half' : ''}" data-fid="${fid}"><div class="lab"><span>${esc(label)}</span>${editing ? '' : pill(f.status)}</div>${body}</div>`;
   }
@@ -151,8 +163,18 @@ CHECKIN.ui = (function () {
     const ex = W.example;
     return `<div class="welcome">
       <p class="proto"><span class="tag">${esc(W.prototype.tag)}</span>${esc(W.prototype.text)}</p>
+      <section class="commit" aria-labelledby="commit-title">
+        <span class="badge">${esc(W.commitment.tag)}</span>
+        <h2 id="commit-title">${esc(W.commitment.title)}</h2>
+        <ul>${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
+        <p>${esc(W.commitment.note)}</p>
+      </section>
       <h2 class="wh" id="about-ai" tabindex="-1">${esc(W.title)}</h2>
       <dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <div class="kinds" role="group" aria-labelledby="kinds-title">
+        <h2 class="wh" id="kinds-title">${esc(W.dataKinds.title)} <span class="badge">${esc(W.dataKinds.tag)}</span></h2>
+        <div class="kgrid">${[W.dataKinds.kept, W.dataKinds.temp].map((k, i) => `<div class="kind ${i ? 'temp' : 'kept'}"><h3>${esc(k.h)}</h3><p>${esc(k.p)}</p></div>`).join('')}</div>
+      </div>
       <figure class="example" aria-labelledby="ex-title">
         <figcaption id="ex-title">${esc(ex.title)}</figcaption>
         <p class="exq"><span class="who">You say</span>“${esc(ex.quote)}”</p>
@@ -172,7 +194,14 @@ CHECKIN.ui = (function () {
     if (sec.id === 'welcome') {
       inner = welcomeHTML();
     } else if (sec.id === 'review') {
-      inner = `<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`;
+      const R = C.review;
+      const secs = E.SEC_ORDER.slice(1, -1);
+      const nflags = E.flagged().length;
+      inner = `<div class="share"><h2 class="wh">${esc(R.sentTitle)}</h2><p>${esc(R.sentText(secs.length, nflags))}</p></div>
+        <div class="reviewlist">${secs.map(sectionRow).join('')}</div>
+        <div class="share temp"><h2 class="wh">${esc(R.tempTitle)} <span class="badge">${esc(R.tempTag)}</span></h2>
+          <ul>${R.tempItems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+          <p>${esc(R.tempText)}</p><p class="protonote">${esc(R.proto)}</p></div>`;
     } else {
       const ids = sectionFieldIds(sec.id);
       const sub = st.ui.sub;
@@ -208,6 +237,7 @@ CHECKIN.ui = (function () {
       <h1>You’re checked in.</h1>
       <p class="meta">Sent to ${esc(S.clinic.name)} at ${esc(S.visit.submitTime)}.</p>
       ${items}
+      <div class="tempdone"><h2>${esc(C.doneTemp.title)}</h2><p>${I('check')}<span>${esc(C.doneTemp.now)}</span></p><p class="muted">${esc(C.doneTemp.proposed)} <span class="badge">Proposed</span></p></div>
       <div class="handoff">
         <h2>${esc(F.HANDOFF.title)} <span class="badge">${esc(C.proposedBadge)}</span></h2>
         <table><tbody>${F.HANDOFF.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table>
@@ -226,7 +256,7 @@ CHECKIN.ui = (function () {
       <div class="scroll" data-scroll="form">
         ${final ? doneScreenHTML() : `<div class="sections">${treeBefore(step.section)}${currentHTML(step)}${treeAfter(step.section)}</div>`}
       </div>
-      <div class="ffoot">${fabHTML()}</div>
+      <div class="ffoot">${fabHTML()}<button class="linkbtn keybtn" data-act="openDoc" data-id="labels" data-k="labelkey">${esc(C.labelKey)}</button></div>
     </main>`;
   }
 
@@ -435,6 +465,13 @@ CHECKIN.ui = (function () {
         <button class="btn" data-act="restart" data-k="over">${esc(T.restart)}</button></div></div></div>`;
     }
     if (st.ui.modal) {
+      if (st.ui.modal.doc === 'labels') {
+        const L = F.LABELS;
+        return `<div class="scrim"><div class="dialog keydlg" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+          <h2 id="doc-title" tabindex="-1">${esc(L.title)}</h2>
+          ${L.groups.map((g) => `<h3>${esc(g.h)}</h3><dl>${g.rows.map(([k, t]) => `<div><dt><span class="pill ${k}">${k === 'confirmed' || k === 'card' ? I('check') : ''}${esc(F.STATUS[k])}</span></dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('')}
+          <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
+      }
       const d = F.DOCS[st.ui.modal.doc];
       return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="doc-title">
         <h2 id="doc-title" tabindex="-1">${esc(d.title)}</h2><p>${esc(d.body)}</p>

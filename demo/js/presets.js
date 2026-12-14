@@ -36,6 +36,10 @@ CHECKIN.presets = (function () {
   add('Moving around', 'm6', 'Submit stopped: sections not checked yet', 'insurance.photo', (e) => { e.jumpTo('review'); e.answer(0); });
   add('Moving around', 'm7', 'Forward: move on in a finished section', 'insurance.photo', (e) => e.jumpTo('contact'));
 
+  /* Where answers came from */
+  add('Labels', 'l1', 'After confirming: what the assistant added or changed', 'meds.confirm', (e) => { e.answer(0); e.jumpTo('meds'); });
+  add('Labels', 'l2', 'What the labels mean (key)', 'contact.confirm', (e) => e.openDoc('labels'));
+
   /* Updating something */
   add('Updating something', 'u1', 'What would you like to update?', 'personal.confirm', (e) => e.answer(1));
   add('Updating something', 'u2', 'Editing a field', 'personal.confirm', (e) => { e.answer(1); e.chooseField('personal.language'); e.setDraft('Spanish'); e.emit('edit'); });

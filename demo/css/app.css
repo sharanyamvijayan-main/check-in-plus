@@ -371,9 +371,9 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .welcome { margin-left: 46px; }
 .welcome .proto { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-status); color: var(--ink); background: var(--check-tint); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 18px; }
 .welcome .proto .tag { flex: none; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.02em; text-transform: uppercase; color: var(--check); }
-.welcome .wh { font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); margin: 0 0 4px; }
-.welcome .wh:focus { outline: none; }
-.welcome .wh:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.wh { font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); margin: 0 0 4px; }
+.wh:focus { outline: none; }
+.wh:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .disclose { margin: 0; }
 .drow { display: grid; grid-template-columns: 7.2em 1fr; gap: 4px 16px; padding: calc(10px * var(--space)) 0; border-top: 1px solid var(--line); }
 .drow:first-child { border-top: 0; }
@@ -403,3 +403,40 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 :root[data-text="200"] .choices, :root[data-text="150"] .choices { grid-template-columns: 1fr; }
 :root[data-text="200"] .drow, :root[data-text="200"] .example .exf { grid-template-columns: 1fr; }
 @media (max-width: 900px) { .choices, .example .exf { grid-template-columns: 1fr; } .drow { grid-template-columns: 1fr; } }
+
+/* ── Privacy commitment, data kinds, provenance, review sharing ── */
+.commit { border: 2px solid var(--done); border-radius: var(--radius); padding: 16px 18px; margin: 0 0 20px; background: var(--done-tint); }
+.commit h2 { font-family: var(--font-serif); font-weight: 600; font-size: 1.375rem; line-height: 1.25; margin: 8px 0 10px; color: var(--ink); }
+.commit ul { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.commit li { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); }
+.commit li svg { width: 18px; height: 18px; stroke: var(--done); stroke-width: 2.5; flex: none; }
+.commit p { margin: 0; font-size: var(--fs-status); color: var(--ink); }
+.commit .badge, .kinds .badge, .share .badge, .tempdone .badge { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.kinds { margin: 18px 0 4px; }
+.kgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.kind { border-top: 3px solid var(--done); padding: 8px 0 0; }
+.kind.temp { border-top-style: dashed; border-top-color: var(--muted); }
+.kind h3 { margin: 0 0 4px; font-size: var(--fs-status); font-weight: 700; }
+.kind p { margin: 0; font-size: var(--fs-status); line-height: 1.45; }
+.wh .badge { margin-left: 6px; vertical-align: 2px; }
+.prov { display: flex; align-items: center; gap: 6px; font-size: var(--fs-status); color: var(--muted); margin-top: 4px; }
+.prov.ai { color: var(--action); }
+.prov svg { width: 14px; height: 14px; flex: none; fill: currentColor; stroke: none; }
+.share { margin: 0 0 8px 46px; }
+.share p { margin: 4px 0 10px; font-size: var(--fs-status); line-height: 1.45; }
+.share.temp { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.share.temp ul { margin: 6px 0; padding-left: 20px; font-size: var(--fs-status); }
+.share .protonote { color: var(--muted); margin-bottom: 0; }
+.tempdone { margin: 0 0 20px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.tempdone h2 { font-size: var(--fs-label); margin: 0 0 6px; }
+.tempdone p { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-status); }
+.tempdone p svg { width: 16px; height: 16px; stroke: var(--done); stroke-width: 2.5; }
+.tempdone .muted { color: var(--muted); }
+.ffoot { align-items: center; justify-content: space-between; }
+.keybtn { min-height: 44px; font-size: var(--fs-status); }
+.keydlg h3 { font-size: var(--fs-label); margin: 16px 0 6px; }
+.keydlg dl { margin: 0; }
+.keydlg dl > div { display: grid; grid-template-columns: 11em 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); align-items: start; }
+.keydlg dd { margin: 0; font-size: var(--fs-status); }
+@media (max-width: 900px) { .kgrid, .keydlg dl > div { grid-template-columns: 1fr; } }
+:root[data-text="200"] .kgrid { grid-template-columns: 1fr; }

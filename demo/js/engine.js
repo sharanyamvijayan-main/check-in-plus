@@ -44,7 +44,7 @@ CHECKIN.engine = (function () {
       for (const [key, f] of Object.entries(fields)) {
         out[`${sec}.${key}`] = {
           sec, key, label: f.label, half: !!f.half, optional: !!f.optional, hidden: !!f.hidden,
-          value: f.value, record: f.value, status: f.value != null ? 'record' : (f.optional ? 'optional' : null),
+          value: f.value, record: f.value, origin: f.value != null ? 'record' : null, status: f.value != null ? 'record' : (f.optional ? 'optional' : null),
           note: null, group: null, flagGroup: null, flagTitle: null,
         };
       }
@@ -169,6 +169,8 @@ CHECKIN.engine = (function () {
     const f = st.fields[fid];
     if (!f) return;
     for (const [k, v] of Object.entries(patch)) f[k] = v;
+    // Where the value came from (D19): record, card, the assistant (from what you said), or you (typed on the form)
+    if (patch.value !== undefined && !patch.origin) f.origin = patch.value == null ? null : ['card', 'unreadable'].includes(patch.status) ? 'card' : patch.status === 'record' ? 'record' : 'assistant';
     if (patch.value !== undefined && patch.value != null) f.hidden = false;
     st.flash.push(fid);
   }
@@ -206,7 +208,7 @@ CHECKIN.engine = (function () {
         const missing = SEC_ORDER.filter((id) => id !== 'review' && !st.done[id]);
         if (missing.length) { st.ui.error = { kind: 'incomplete', missing }; result = 'stay'; }
         else if (st.sim.submitError || st.ui.offline) { st.ui.error = { kind: 'submit' }; result = 'stay'; }
-        else st.submitted = true;
+        else { st.submitted = true; clearTempData(); }
       } else if (e === 'reviewMode') { st.ui.review = true; result = 'stay'; }
       else if (e === 'restart') { restart(); return 'stop'; }
       else if (e.set) for (const [fid, patch] of Object.entries(e.set)) setField(fid, patch);
@@ -264,6 +266,13 @@ CHECKIN.engine = (function () {
     st.stepId = id;
     clearTransient();
     if (STEP[id].final) { st.done.review = true; st.leadOutcome = null; st.leadQuote = null; }
+  }
+
+  /* Temporary assistant data (D17): what was said, drafts, undo history. Confirmed answers stay. */
+  function clearTempData() {
+    st.leadQuote = null; st.leadOutcome = null; st.leadExtra = null; st.history = []; st.future = [];
+    Object.assign(st.ui, { transcript: '', draft: '' });
+    st.tempCleared = true;
   }
 
   function clearTransient() {
@@ -450,7 +459,7 @@ CHECKIN.engine = (function () {
     const value = (sub.prefix || '') + res.value;
     const note = sub.prefix ? f.note
       : (old != null && old !== value ? `${F.COPY.onRecord(old)} ${F.COPY.staffUpdates}` : null);
-    setField(sub.fid, { value, status: 'said', note });
+    setField(sub.fid, { value, status: 'said', note, origin: raw != null && st.mode !== 'manual' ? 'assistant' : 'you' });
     if (st.mode === 'manual') { st.ui.sub = null; emit('saved'); return; }
     const step = cur();
     if (sub.direct) {
