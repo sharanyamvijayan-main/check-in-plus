@@ -661,7 +661,7 @@ CHECKIN.ui = (function () {
     const all = step.answers || [];
     if (step.inline && !note) {
       const main = all.filter((a) => a.style !== 'link');
-      const opts = `<div class="optlist" role="group" aria-labelledby="q">${main.map((a) => { const i = all.indexOf(a); return `<button class="opt" data-act="answer" data-i="${i}" data-k="ans-${i}"><span class="rad" aria-hidden="true"></span><span>${esc(val(a.label))}</span></button>`; }).join('')}</div>`;
+      const opts = `<div class="optlist" role="group" aria-labelledby="q">${main.map((a) => { const i = all.indexOf(a); const on = !!(st.ui.adding && st.ui.adding.kind && (a.do || []).some((d) => d && d.pick === st.ui.adding.kind)); return `<button class="opt${on ? ' on' : ''}" aria-pressed="${on}" data-act="answer" data-i="${i}" data-k="ans-${i}"><span class="rad" aria-hidden="true"></span><span>${esc(val(a.label))}</span></button>`; }).join('')}</div>`;
       return { top: questionBlock(step.eyebrow, val(step.question), val(step.hint), crop + consent + opts),
         bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.style !== 'link') };
     }
@@ -939,6 +939,9 @@ CHECKIN.ui = (function () {
     else if (st.ui.error && reason !== 'voice' && reason !== 'tick') target = root.querySelector('.notice.error [data-k]') || q();
     if (!target && active) target = root.querySelector(`[data-k="${active}"]`);
     if (target && !window.__noFocus) target.focus({ preventScroll: false });
+    const panelNow = root.querySelector('.addpanel');
+    if (panelNow && !window.__hadPanel && !window.__noFocus) panelNow.scrollIntoView({ block: 'nearest' });
+    window.__hadPanel = !!panelNow;
 
     // Announce the question (screen readers) and read aloud (setting)
     if (stepChanged || reason === 'edit') {

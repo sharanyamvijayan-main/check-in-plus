@@ -447,12 +447,28 @@ CHECKIN.engine = (function () {
   const INTENTS = [
     ['about', /\b(what can|what is|what does|how does|explain|privacy|tell me more)\b/i],
     ['no', /\b(on my own|myself|manual|without)\b/i],
-    ['unsure', /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|maybe)\b/i],
-    ['staff', /\b(staff|help me|person|human|someone)\b/i],
-    ['change', /\b(change|update|different|wrong|edit|fix|new)\b/i],
-    ['no', /\b(no|nope|not anymore|none|neither|nothing)\b/i],
-    ['yes', /\b(yes|yeah|yep|correct|right|sure|ok|okay|agree|still|all good|that'?s it|done)\b/i],
+    ['unsure', /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|maybe|idk|not certain)\b/i],
+    ['staff', /\b(staff|help me|person|human|someone|question)\b/i],
+    ['change', /\b(change|changed|update|different|wrong|edit|fix|new)\b/i],
+    ['no', /\b(no|nope|nah|not anymore|not really|none|neither|nothing|never|don'?t|haven'?t)\b/i],
+    ['yes', /\b(yes|yeah|yep|yup|correct|right|sure|ok|okay|agree|still|all good|that'?s it|done|good|fine|same|accurate|perfect|all set|looks good)\b/i],
   ];
+  // Short natural answers for questions whose buttons have no yes/no meaning (index = answer position).
+  const ALIASES = {
+    'chat.who': [[0, /\b(me|myself|i am|i'?m|jordan|self|mine)\b/i], [1, /\b(help|helping|for (my|her|him|them)|daughter|son|spouse|wife|husband|caregiver|someone else|family)\b/i]],
+    'chat.helper': [[0, /\b(son|daughter|child|kid)\b/i], [1, /\b(spouse|wife|husband|partner)\b/i], [2, /\b(caregiver|carer|aide|nurse)\b/i], [3, /\b(friend|sister|brother|niece|nephew|cousin|aunt|uncle|grand\w*|family|other)\b/i]],
+    'chat.open': [[0, /\b(nothing|no|none|same|checkup|check-up|check up|annual|physical|routine|yearly)\b/i]],
+    'reason.onset': [[0, /\b(week|weeks|days?|recently|recent)\b/i], [1, /\b(month|months|year|years|long time|a while)\b/i]],
+    'symptoms.daily': [[2, /\b(a lot|lots|every day|always|constantly|severe|bad|really)\b/i], [1, /\b(some|most days|moderate|often)\b/i], [0, /\b(little|now and then|sometimes|rarely|mild|bit|not much)\b/i]],
+    'symptoms.mood': [[3, /\b(nearly every|every day|always|all the time|daily)\b/i], [2, /\b(more than half|often|most days|a lot)\b/i], [1, /\b(several|some days|sometimes|few days|a few|occasionally)\b/i], [0, /\b(not at all|no|never|none|fine|good|not really|nope)\b/i]],
+    'symptoms.falls': [[0, /\b(no|never|haven'?t|not|none)\b/i], [1, /\b(fell|fallen|fall|falls|tripped|yes)\b/i]],
+    'history.hospital': [[0, /\b(no|never|haven'?t|none)\b/i], [1, /\b(yes|once|twice|stayed|was in)\b/i]],
+    'history.confirm': [[0, /^\s*(no|nope|nah|no,? nothing( new)?|nothing new)\.?\s*$/i]],
+    'family.siblings': [[1, /\b(no siblings|only child|don'?t have)\b/i]],
+    'consents.directive': [[2, /\b(info|information|what is|tell me|learn)\b/i]],
+  };
+  const NOCHANGE = /\b(nothing|no|not|none|haven'?t|hasn'?t|didn'?t|same)\b[\w\s']*\b(change|changed|changes|new|different)\b|\b(all|everything)\b[\w\s']*\b(same|good|right|correct|fine)\b/i;
+  const STOP = new Set(['the', 'and', 'that', 'this', 'with', 'have', 'just', 'what', 'from', 'your', 'they', 'them', 'yes', 'not', 'for', 'are', 'its', "it's", 'all']);
   const words = (t) => (t.toLowerCase().match(/[a-z0-9']+/g) || []).filter((w) => w.length > 3);
 
   function understand(text) {
@@ -486,6 +502,38 @@ CHECKIN.engine = (function () {
       return tt === l || (tt.length > 6 && l.includes(tt)) || tt.includes(l);
     });
     if (byLabel >= 0) return () => answer(byLabel);
+    // Consent needs a clear yes; never read agreement into anything else
+    if (step.id === 'consents.agree') {
+      if (/\b(question|ask|staff)\b/i.test(t)) return () => answer(1);
+      if (/\b(agree|yes|yeah|yep|accept|i do|okay|ok)\b/i.test(t) && !/\b(not|don'?t|no|disagree)\b/i.test(t)) return () => answer(0);
+      if (/\b(no|not|don'?t|disagree)\b/i.test(t)) return () => answer(1);
+      return null;
+    }
+    // Family list: a plain yes means 'let me pick'
+    if (/^family\.(ask|habits|siblings)$/.test(step.id) && /^\s*(yes|yeah|yep|some|a few)\b/i.test(t)) return () => { st.ui.promptNote = 'Tap each one below that applies, then tap Done.'; emit(); };
+    // "the first one", "2", "option two"
+    const ord = t.toLowerCase().match(/^(?:the |option |number )?(1|2|3|4|one|two|three|four|first|second|third|fourth)(?: one| option)?\.?$/);
+    if (ord) {
+      const n = { 1: 0, one: 0, first: 0, 2: 1, two: 1, second: 1, 3: 2, three: 2, third: 2, 4: 3, four: 3, fourth: 3 }[ord[1]];
+      if (answers[n]) return () => answer(n);
+    }
+    const unsureIdx = answers.findIndex((a) => a.intent === 'unsure');
+    if (unsureIdx >= 0 && INTENTS[2][1].test(t)) return () => answer(unsureIdx);
+    // Step-specific short answers
+    for (const [i, re] of (ALIASES[step.id] || [])) if (answers[i] && re.test(t)) return () => answer(i);
+    // "Nothing changed" / "all the same" means confirm, not change
+    if (NOCHANGE.test(t)) {
+      const idx = answers.findIndex((a) => a.intent === 'no');
+      const idy = answers.findIndex((a) => a.intent === 'yes');
+      if (step.id !== 'chat.open' && idy >= 0 && ['record.details', 'history.confirm', 'meds.ask', 'meds.confirm'].includes(step.id)) return () => answer(idy);
+      if (idx >= 0) return () => answer(idx);
+      if (idy >= 0) return () => answer(idy);
+    }
+    // Shares a distinctive word with exactly one answer
+    const tw = new Set((t.toLowerCase().replace(/[’]/g, "'").match(/[a-z']+/g) || []).filter((w) => w.length > 2 && !STOP.has(w)));
+    const scores = answers.map((a) => (val(a.label).toLowerCase().replace(/[’]/g, "'").match(/[a-z']+/g) || []).filter((w) => w.length > 2 && !STOP.has(w) && tw.has(w)).length);
+    const best = Math.max(0, ...scores);
+    if (best > 0 && scores.filter((x) => x === best).length === 1) { const i = scores.indexOf(best); return () => answer(i); }
     for (const [intent, re] of INTENTS) {
       if (!re.test(t)) continue;
       const idx = answers.findIndex((a) => a.intent === intent);
