@@ -46,6 +46,7 @@ CHECKIN.engine = (function () {
           sec, key, label: f.label, half: !!f.half, optional: !!f.optional, hidden: !!f.hidden,
           value: f.value, record: f.value, origin: f.value != null ? 'record' : null, status: f.value != null ? 'record' : (f.optional ? 'optional' : null),
           note: null, group: null, flagGroup: null, flagTitle: null,
+          kind: sec === 'history' ? (key.startsWith('cond') ? 'condition' : key) : null,
         };
       }
     }
@@ -68,7 +69,7 @@ CHECKIN.engine = (function () {
         intro: true, sub: null, voice: null, transcript: '', composer: false, draft: '',
         notice: null, error: null, modal: null, review: false, camera: null,
         settings: false, settingsTab: 'display', timeout: null, offline: typeof navigator !== 'undefined' && navigator.onLine === false,
-        reading: false, showDone: false, showAll: false, privacyOpen: false, adding: null,
+        reading: false, showDone: false, showAll: false, privacyOpen: false, adding: null, open: {}, focusPick: null,
       },
     };
   }
@@ -77,10 +78,14 @@ CHECKIN.engine = (function () {
   const H = {
     v: (fid) => st.fields[fid] && st.fields[fid].value,
     status: (fid) => st.fields[fid] && st.fields[fid].status,
+    list: (sec) => Object.values(st.fields).filter((f) => f.sec === sec),
     count: (sec) => Object.values(st.fields).filter((f) => f.sec === sec && f.value != null && !(f.hidden && f.value == null)).length,
     answered: (sec, keys) => keys.filter((k) => st.fields[`${sec}.${k}`].value != null).length,
     flagged: () => flagged(),
     missing: () => SEC_ORDER.filter((id) => id !== 'review' && !st.done[id]),
+    touched: (fids) => fids.some((fid) => st.fields[fid] && st.fields[fid].touched),
+    secTouched: (sec) => Object.values(st.fields).some((f) => f.sec === sec && f.touched),
+    has: (fid) => { const v = st.fields[fid] && st.fields[fid].value; return v != null && v !== 'None'; },
     medsTouched: () => Object.values(st.fields).some((f) => f.sec === 'meds' && f.medState && f.status !== 'record'),
   };
   const val = (x) => (typeof x === 'function' ? x(H) : x);
@@ -182,12 +187,13 @@ CHECKIN.engine = (function () {
       if (!f || f.value == null) continue;
       if (['record', 'said', 'card', 'check', 'unreadable', null].includes(f.status)) f.status = 'confirmed';
       if (f.sec === 'meds' && f.record != null && !f.medState) f.medState = 'listed';
+      if (f.sec === 'history' && f.record != null && !f.condState) f.condState = 'have';
     }
   }
 
   function run(effects, step, ans) {
     let result = 'go';
-    for (const e of effects || []) {
+    for (const e of (typeof effects === 'function' ? effects(H) : effects) || []) {
       if (e === 'confirm') confirmFields(step.focus || []);
       else if (e === 'unsure') {
         const to = SEC[step.section].staff;
@@ -201,6 +207,8 @@ CHECKIN.engine = (function () {
       } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
       else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
       else if (e === 'manual') { st.mode = 'manual'; result = 'stay'; }
+      else if (e.pick) { openPicker(e.pick, e.target || null); result = 'stay'; }
+      else if (e.focusPick) { for (const fid of [].concat(e.open || e.focusPick)) st.ui.open[fid] = true; st.ui.focusPick = e.focusPick; result = 'stay'; }
       else if (e === 'about') { st.ui.privacyOpen = true; st.ui.aboutFocus = true; result = 'stay'; }
       else if (e === 'retake') {
         if (st.sim.cameraError) { st.ui.error = { kind: 'camera' }; result = 'stay'; }
@@ -278,7 +286,7 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null });
   }
 
   const cur = () => STEP[st.stepId];
@@ -416,6 +424,13 @@ CHECKIN.engine = (function () {
   function _chooseField(fid) {
     touch();
     const step = cur();
+    if (fid.startsWith('history.') && st.fields[fid]) {
+      st.ui.sub = null;
+      const f = st.fields[fid];
+      if (f.record != null) { st.ui.focusPick = fid; emit('med'); return; }
+      openPicker(f.kind === 'hospital' ? 'hospital' : f.kind === 'surgery' ? 'surgery' : 'condition'); emit('addMed'); return;
+    }
+    if (fid.startsWith('family.') && st.fields[fid]) { st.ui.sub = null; st.ui.open[fid] = true; st.ui.focusPick = fid; emit('med'); return; }
     // Medicines are changed with the row's own answers, not a text box
     if (fid.startsWith('meds.') && st.fields[fid]) {
       st.ui.sub = null;
@@ -593,6 +608,152 @@ CHECKIN.engine = (function () {
     }
     return out.sort((a, b) => a.score - b.score || a.drug.name.localeCompare(b.drug.name)).slice(0, 6);
   }
+  function searchList(items, q) {
+    const t = norm(q);
+    if (t.length < 2) return [];
+    const out = [];
+    for (const d of items) {
+      let best = null;
+      for (const n of [d.name, ...d.aka]) {
+        const k = norm(n);
+        const score = k.startsWith(t) ? 0 : k.includes(t) ? 1
+          : t.length >= 4 && (lev(t, k.slice(0, t.length)) <= 1 || lev(t, k) <= 2) ? 2 : null;
+        if (score != null && (!best || score < best.score)) best = { score, alias: n === d.name ? null : n };
+      }
+      if (best) out.push({ item: d, ...best });
+    }
+    return out.sort((a, b) => a.score - b.score || a.item.name.localeCompare(b.item.name)).slice(0, 6);
+  }
+  const V = () => CHECKIN.vocab;
+  const listFor = (kind) => (kind === 'surgery' ? V().surgeries : V().conditions);
+  const searchVocab = (kind, q) => searchList(listFor(kind), q);
+  const vocabName = (id) => { const c = [...V().conditions, ...V().surgeries].find((x) => x.id === id); return c ? c.name : id; };
+
+  /* Health history and family history: choose, don't type */
+  function openPicker(kind, target, replace) {
+    touch();
+    st.ui.adding = { kind, target: target || null, replace: replace || null, q: '', item: null, side: null, when: null, reason: null };
+    st.ui.sub = null; st.ui.pickFocus = true;
+  }
+  function pickItem(key, v) {
+    touch();
+    const a = st.ui.adding; if (!a) return;
+    a[key] = a[key] === v && key !== 'item' ? null : v;
+    if (key === 'item') { a.side = null; a.when = null; }
+    emit('pickMed');
+  }
+  function addField(sec, prefix, patch) {
+    const n = Object.keys(st.fields).filter((k) => k.startsWith(`${sec}.${prefix}`)).length + 1;
+    const fid = `${sec}.${prefix}${n}`;
+    st.fields[fid] = Object.assign({ sec, key: `${prefix}${n}`, label: patch.label || '', half: false, optional: false, record: null, group: null, flagGroup: null, hidden: false, note: null, flagTitle: null }, patch);
+    st.flash.push(fid);
+    return fid;
+  }
+  function famValue(f) {
+    const names = (f.picks || []).map((id) => (id === 'none' ? 'None known' : id === 'unsure' ? 'Not sure' : id === 'nosib' ? 'No siblings' : vocabName(id)));
+    return names.length ? names.join(', ') + (f.detail ? ` ${f.detail}` : '') : null;
+  }
+  const saveItem = (...a) => tx(() => _saveItem(...a));
+  function _saveItem() {
+    touch();
+    const a = st.ui.adding; if (!a) return;
+    const C = F.COPY.hist;
+    const when = a.when && a.when !== 'Not sure' ? a.when.toLowerCase() : null;
+    if (a.kind === 'famcond') {
+      const f = st.fields[a.target]; if (!f || !a.item) return;
+      f.picks = (f.picks || []).filter((x) => x !== 'none' && x !== 'unsure').concat(a.item);
+      f.detail = null; f.value = famValue(f); f.status = 'confirmed'; f.origin = 'you'; f.touched = true; f.note = null;
+      st.flash.push(a.target);
+    } else if (a.kind === 'hospital') {
+      if (!a.reason) return;
+      const value = `${a.reason}${when ? ` (${when})` : ''}`;
+      const slot = st.fields['history.hospital'];
+      if (slot.value == null || slot.value === 'None' || slot.value === 'Doesn’t remember') Object.assign(slot, { value, status: 'confirmed', origin: 'you', note: null, touched: true }), st.flash.push('history.hospital');
+      else addField('history', 'hospital', { label: 'Hospital stay', kind: 'hospital', value, status: 'confirmed', origin: 'you', touched: true });
+      st.ui.adding = null;
+      if (cur().id === 'history.hospital') { st.sectionOutcome = C.hospitalAdded; advance(cur().next); emit('answer'); return; }
+    } else {
+      const item = listFor(a.kind).find((x) => x.id === a.item); if (!item) return;
+      if (a.kind === 'surgery' && item.side && !a.side) return;
+      const value = a.kind === 'surgery'
+        ? `${item.name}${a.side ? `, ${a.side.toLowerCase()} side` : ''}${when ? ` (${when})` : ''}`
+        : `${item.name}${when ? `, started ${when}` : ''}`;
+      const slot = a.kind === 'surgery' && st.fields['history.surgery'].value == null ? st.fields['history.surgery'] : null;
+      if (slot) { Object.assign(slot, { value, status: 'confirmed', origin: 'you', note: null, touched: true }); st.flash.push('history.surgery'); }
+      else addField('history', a.kind === 'surgery' ? 'surgery' : 'added', { label: a.kind === 'surgery' ? 'Surgery' : 'Condition', kind: a.kind, value, status: 'confirmed', origin: 'you', touched: true });
+    }
+    st.ui.adding = null;
+    emit('med');
+  }
+  const itemNotFound = (...a) => tx(() => _itemNotFound(...a));
+  function _itemNotFound() {
+    touch();
+    const a = st.ui.adding; if (!a) return;
+    const C = F.COPY.hist;
+    if (a.kind === 'famcond') {
+      const f = st.fields[a.target];
+      Object.assign(f, { picks: (f.picks || []).filter((x) => x !== 'none'), status: 'nurse', note: C.notFoundNote, touched: true, flagTitle: `${f.label}: condition not on the list` });
+      f.value = famValue(f) || C.notFoundValue;
+    } else {
+      addField('history', a.kind === 'surgery' ? 'surgery' : 'added', { label: a.kind === 'surgery' ? 'Surgery' : 'Condition', kind: a.kind,
+        value: a.kind === 'surgery' ? C.notFoundSurgery : C.notFoundValue, status: 'nurse', origin: 'you', touched: true, note: C.notFoundNote, flagTitle: a.kind === 'surgery' ? C.notFoundSurgery : C.notFoundValue });
+    }
+    st.ui.adding = null;
+    emit('med');
+  }
+  // Family: tap conditions for each relative (several allowed)
+  const toggleFam = (...a) => tx(() => _toggleFam(...a));
+  function _toggleFam(fid, id) {
+    touch();
+    const f = st.fields[fid]; if (!f) return;
+    let p = (f.picks || []).slice();
+    const solo = ['none', 'unsure', 'nosib'];
+    if (solo.includes(id)) p = p.includes(id) ? [] : [id];
+    else p = p.includes(id) ? p.filter((x) => x !== id) : p.filter((x) => !solo.includes(x)).concat(id);
+    st.ui.open[fid] = true;
+    Object.assign(f, { picks: p, detail: null, touched: true, origin: 'you' });
+    f.value = famValue(f);
+    f.status = !p.length ? null : p.includes('unsure') ? 'nurse' : 'confirmed';
+    f.note = p.includes('unsure') ? F.COPY.hist.famUnsure : null;
+    f.flagTitle = p.includes('unsure') ? `${f.label} health history` : null;
+    emit('med');
+  }
+  // Smoking and alcohol: tap answers
+  const setHabit = (...a) => tx(() => _setHabit(...a));
+  function _setHabit(fid, key, v) {
+    touch();
+    const f = st.fields[fid]; if (!f) return;
+    const h = Object.assign({}, f.habit);
+    h[key] = h[key] === v ? null : v;
+    if (key === 'use' && h.use !== 'Used to') h.quit = null;
+    f.habit = h; f.touched = true; f.origin = 'you'; st.ui.open[fid] = true;
+    if (fid === 'family.tobacco') f.value = !h.use ? null : h.use === 'Never' ? 'Never smoked' : h.use === 'Yes, now' ? 'Smokes now' : `Former smoker${h.quit ? `, quit ${h.quit.toLowerCase()}` : ''}`;
+    else f.value = h.use || null;
+    f.status = f.value ? 'confirmed' : null;
+    f.note = null;
+    emit('med');
+  }
+  // Conditions on your record: still have it / no longer have it
+  const setCond = (...a) => tx(() => _setCond(...a));
+  function _setCond(fid, v) {
+    touch();
+    const f = st.fields[fid]; if (!f) return;
+    f.condState = v; f.status = 'confirmed'; f.touched = true; f.origin = v === 'have' ? 'record' : 'you';
+    f.note = v === 'gone' ? F.COPY.hist.goneNote : null;
+    st.flash.push(fid);
+    emit('med');
+  }
+  const removeItem = (...a) => tx(() => _removeItem(...a));
+  function _removeItem(fid) {
+    touch();
+    const f = st.fields[fid]; if (!f || f.record != null) return;
+    if (fid === 'history.surgery' || fid === 'history.hospital') Object.assign(f, { value: null, status: null, note: null, origin: null, touched: true });
+    else delete st.fields[fid];
+    emit('med');
+  }
+
+  function openRow(fid) { touch(); st.ui.open[fid] = true; st.ui.focusPick = fid; emit('med'); }
+
   const findDrug = (text) => MEDS().drugs.find((d) => [d.name, ...d.aka].some((n) => norm(text).startsWith(norm(n))));
 
   function addMed(replace) {
@@ -794,7 +955,8 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
+    searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

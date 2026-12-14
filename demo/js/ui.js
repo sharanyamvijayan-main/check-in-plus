@@ -267,7 +267,121 @@ CHECKIN.ui = (function () {
       </div>`;
     }).join('');
     return `<div class="medlist">${rows}</div>
-      ${st.ui.adding ? addPanelHTML() : `<button class="linkbtn addmed" data-act="addMed" data-k="addmed">${I('plus')}<span>${esc(M.add)}</span></button>`}`;
+      ${st.ui.adding && !st.ui.adding.kind ? addPanelHTML() : `<button class="linkbtn addmed" data-act="addMed" data-k="addmed">${I('plus')}<span>${esc(M.add)}</span></button>`}`;
+  }
+
+  /* Health history and family history: choose from a list, don't type.
+     Search uses the same typo-tolerant matching as medicines. */
+  function pickResultsHTML(kind, q) {
+    const H = C.hist;
+    if ((q || '').trim().length < 2) return '';
+    const res = E.searchVocab(kind === 'surgery' ? 'surgery' : 'condition', q);
+    if (!res.length) return `<p class="nomatch" role="status">${esc(H.noMatch)}</p>`;
+    return `<p class="sr-only" role="status">${res.length} matches</p><ul class="medresults">${res.map((r) => `<li><button class="medresult" data-act="pickItem" data-id="item" data-v="${r.item.id}" data-k="pr-${r.item.id}">
+      <span class="rn">${esc(r.item.name)}</span>${r.alias || r.item.aka[0] ? `<span class="ra">${esc(H.alsoCalled(r.alias || r.item.aka[0]))}</span>` : ''}</button></li>`).join('')}</ul>`;
+  }
+  function pickPanelHTML() {
+    const H = C.hist;
+    const V = CHECKIN.vocab;
+    const a = E.state.ui.adding;
+    const k = a.kind;
+    const pick = (key) => (v) => `data-act="pickItem" data-id="${key}" data-v="${esc(v)}" data-k="pi-${key}-${esc(v)}"`;
+    const who = k === 'famcond' ? E.state.fields[a.target].label : '';
+    let body;
+    if (k === 'hospital') {
+      body = `${chipGroup(H.reason, V.hospitalReasons.map((r) => [r, r]), a.reason, pick('reason'))}
+        ${a.reason ? chipGroup(H.when, V.when.map((w) => [w, w]), a.when, pick('when'), true) : ''}
+        <div class="addbtns"><button class="btn primary small" data-act="saveItem" data-k="pisave" ${a.reason ? '' : 'disabled'}>${esc(H.save.hospital)}</button></div>`;
+    } else if (!a.item) {
+      body = `<label class="ql" for="pick-q">${esc(H.search[k])}</label>
+        <input id="pick-q" class="medq" data-k="pick-q" autocomplete="off" spellcheck="false" value="${esc(a.q)}" aria-describedby="pick-q-hint">
+        <p class="qhint" id="pick-q-hint">${esc(H.searchHint)} <span class="badge">${esc(V.note)}</span></p>
+        <div id="pick-results">${pickResultsHTML(k, a.q)}</div>
+        <button class="linkbtn" data-act="itemNotFound" data-k="pinotfound">${esc(H.notFound)}</button>`;
+    } else {
+      const item = (k === 'surgery' ? V.surgeries : V.conditions).find((x) => x.id === a.item);
+      const ready = k !== 'surgery' || !item.side || a.side;
+      body = `<div class="picked"><div><span class="rn" id="pick-picked" tabindex="-1">${esc(item.name)}</span>${item.aka[0] ? `<span class="ra">${esc(H.alsoCalled(item.aka.join(', ')))}</span>` : ''}</div>
+          <button class="linkbtn" data-act="pickItem" data-id="item" data-v="" data-k="pi-change">${esc(H.change)}</button></div>
+        ${k === 'surgery' && item.side ? chipGroup(H.side, V.sides.map((x) => [x, x]), a.side, pick('side')) : ''}
+        ${k !== 'famcond' && ready ? chipGroup(k === 'surgery' ? H.when : H.started, V.when.map((w) => [w, w]), a.when, pick('when'), true) : ''}
+        <div class="addbtns"><button class="btn primary small" data-act="saveItem" data-k="pisave" ${ready ? '' : 'disabled'}>${esc(H.save[k])}</button></div>`;
+    }
+    const title = k === 'famcond' ? H.title.famcond(who) : H.title[k];
+    return `<div class="addpanel" role="group" aria-labelledby="add-title">
+      <div class="addhead"><h3 id="add-title">${esc(title)}</h3><button class="linkbtn" data-act="cancelAdd" data-k="addcancel">${esc(H.cancel)}</button></div>
+      ${body}</div>`;
+  }
+  const isPicking = (kind, target) => { const a = E.state.ui.adding; return !!(a && a.kind === kind && (!target || a.target === target)); };
+
+  function historyHTML(step) {
+    const st = E.state;
+    const H = C.hist;
+    const focus = new Set(step.focus || []);
+    const ids = sectionFieldIds('history');
+    const row = (fid, extra) => {
+      const f = st.fields[fid];
+      const status = f.status && f.status !== 'record' && !(f.status === 'confirmed' && f.condState) ? pill(f.status) : '';
+      const plain = ['None', 'Doesn’t remember'].includes(f.value);
+      const rm = f.record == null && f.value != null && !plain ? `<button class="linkbtn rm" data-act="removeItem" data-id="${fid}" data-k="rm-${fid}">${I('close')}<span>${esc(H.remove)}</span></button>` : '';
+      return `<div class="medrow ${focus.has(fid) ? 'infocus' : ''} ${f.condState === 'gone' ? 'stopped' : ''}" data-fid="${fid}">
+        <div class="medhead"><div class="medtxt">${f.record == null && !plain ? `<span class="newtag">${esc(C.meds.newTag)}</span>` : ''}<span class="medname">${esc(f.record || f.value)}</span></div>
+          <div class="medside">${status}${rm}</div></div>
+        ${extra || ''}${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${provHTML(f)}</div>`;
+    };
+    const seg = (fid) => {
+      const f = st.fields[fid];
+      return `<div class="seg two" role="radiogroup" aria-label="${esc(f.record)}">${[['have', H.have], ['gone', H.gone]].map(([v, l]) =>
+        `<button role="radio" aria-checked="${f.condState === v}" class="${f.condState === v ? 'on' : ''}" data-act="setCond" data-id="${fid}" data-v="${v}" data-k="cs-${fid}-${v}">${f.condState === v ? I('check') : ''}<span>${esc(l)}</span></button>`).join('')}</div>`;
+    };
+    const group = (kind, title, fids) => {
+      const shown = fids.filter((fid) => st.fields[fid].value != null);
+      return `<div class="hgroup"><h2 class="wh" data-fp="${kind === 'condition' ? 'history' : 'history-' + kind}" tabindex="-1">${esc(title)}</h2>
+        <div class="medlist">${shown.length ? shown.map((fid) => row(fid, st.fields[fid].record != null ? seg(fid) : '')).join('') : `<p class="hempty">${esc(H.empty)}</p>`}</div>
+        ${isPicking(kind) ? pickPanelHTML() : `<button class="linkbtn addmed" data-act="openPicker" data-id="${kind}" data-k="add-${kind}">${I('plus')}<span>${esc(H.add[kind])}</span></button>`}</div>`;
+    };
+    const kindOf = (fid) => st.fields[fid].kind || 'condition';
+    return group('condition', H.conditions, ids.filter((x) => kindOf(x) === 'condition'))
+      + group('surgery', H.surgeries, ids.filter((x) => kindOf(x) === 'surgery'))
+      + group('hospital', H.hospital, ids.filter((x) => kindOf(x) === 'hospital'));
+  }
+
+  function familyHTML(step) {
+    const st = E.state;
+    const H = C.hist;
+    const V = CHECKIN.vocab;
+    const manual = st.mode === 'manual';
+    const focus = new Set(manual ? [] : step.focus || []);
+    const expanded = (fid) => st.ui.open[fid] || ((focus.has(fid) || manual) && st.fields[fid].value == null);
+    const head = (fid, f) => `<div class="medhead"><div class="medtxt"><span class="medname" data-fp="${fid}" tabindex="-1">${esc(f.label)}</span>
+        ${!expanded(fid) ? `<span class="medhow ${f.value == null ? 'empty' : ''}">${esc(f.value == null ? H.notAnswered : f.value)}</span>` : ''}</div>
+        <div class="medside">${f.status && f.status !== 'confirmed' ? pill(f.status) : ''}${!expanded(fid) ? `<button class="linkbtn" data-act="openRow" data-id="${fid}" data-k="open-${fid}">${esc(f.value == null ? H.choose : H.change)}</button>` : ''}</div></div>`;
+    const multi = (fid) => {
+      const f = st.fields[fid];
+      const picks = f.picks || [];
+      const extra = picks.filter((id) => !V.familyCommon.includes(id) && !['none', 'unsure', 'nosib'].includes(id));
+      const opts = [...V.familyCommon, ...extra].map((id) => [id, E.vocabName(id)]);
+      const solo = [['none', H.noneKnown], ...(fid === 'family.siblings' ? [['nosib', H.noSiblings]] : []), ['unsure', H.unsure]];
+      const btn = ([v, l]) => `<button class="chip ${picks.includes(v) ? 'on' : ''}" aria-pressed="${picks.includes(v)}" data-act="toggleFam" data-id="${fid}" data-v="${v}" data-k="fc-${fid}-${v}">${picks.includes(v) ? I('check') : ''}<span>${esc(l)}</span></button>`;
+      return `<div class="chips" role="group" aria-label="${esc(f.label)}"><div class="chl">${esc(H.famHint)}</div>
+        <div class="chrow">${opts.map(btn).join('')}</div><div class="chrow solo">${solo.map(btn).join('')}</div></div>
+        ${isPicking('famcond', fid) ? pickPanelHTML() : `<button class="linkbtn addmed" data-act="openPicker" data-id="famcond" data-target="${fid}" data-k="famother-${fid}">${I('plus')}<span>${esc(H.other)}</span></button>`}`;
+    };
+    const habit = (fid) => {
+      const f = st.fields[fid];
+      const h = f.habit || {};
+      const pick = (key) => (v) => `data-act="setHabit" data-id="${fid}" data-key="${key}" data-v="${esc(v)}" data-k="hb-${fid}-${key}-${esc(v)}"`;
+      const list = fid === 'family.tobacco' ? V.tobacco : V.alcohol;
+      return chipGroup(fid === 'family.tobacco' ? H.tobacco : H.alcohol, list.map((x) => [x, x]), h.use, pick('use'))
+        + (fid === 'family.tobacco' && h.use === 'Used to' ? chipGroup(H.quit, V.quit.map((x) => [x, x]), h.quit, pick('quit'), true) : '');
+    };
+    const rows = sectionFieldIds('family').concat(Object.keys(st.fields).filter((fid) => fid.startsWith('family.') && st.fields[fid].hidden && st.fields[fid].value == null && expanded(fid)))
+      .filter((v, i, a) => a.indexOf(v) === i).map((fid) => {
+        const f = st.fields[fid];
+        const body = expanded(fid) ? (fid === 'family.tobacco' || fid === 'family.alcohol' ? habit(fid) : multi(fid)) : '';
+        return `<div class="medrow famrow ${focus.has(fid) ? 'infocus' : ''}" data-fid="${fid}">${head(fid, f)}${body}${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${provHTML(f)}</div>`;
+      }).join('');
+    return `<div class="medlist">${rows}</div>`;
   }
 
   function currentHTML(step) {
@@ -275,8 +389,8 @@ CHECKIN.ui = (function () {
     const sec = E.SEC[step.section];
     const manual = st.mode === 'manual';
     let inner = '';
-    if (sec.id === 'meds') {
-      inner = medsHTML(step);
+    if (sec.id === 'meds' || sec.id === 'history' || sec.id === 'family') {
+      inner = sec.id === 'meds' ? medsHTML(step) : sec.id === 'history' ? historyHTML(step) : familyHTML(step);
       if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     } else if (sec.id === 'welcome') {
       inner = welcomeHTML();
@@ -625,6 +739,10 @@ CHECKIN.ui = (function () {
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer' && st.ui.composer) target = root.querySelector('#composer-input');
+    else if (st.ui.pickFocus) { st.ui.pickFocus = false; target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip'); }
+    else if (st.ui.focusPick) { const fp = st.ui.focusPick; st.ui.focusPick = null; const row = root.querySelector(`[data-fp="${fp}"]`) || root.querySelector(`[data-fid="${fp}"]`); target = (row && row.closest('.medrow') && row.closest('.medrow').querySelector('.chip, [role=radio]')) || row; }
+    else if (reason === 'addMed' && st.ui.adding && st.ui.adding.kind) target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip');
+    else if (reason === 'pickMed' && st.ui.adding && st.ui.adding.kind) target = st.ui.adding.item && active && active.startsWith('pr-') ? root.querySelector('#pick-picked') : !st.ui.adding.item && st.ui.adding.kind !== 'hospital' ? root.querySelector('#pick-q') : null;
     else if (reason === 'addMed') target = st.ui.adding ? (root.querySelector('#med-q') || root.querySelector('#add-picked')) : root.querySelector('[data-k="addmed"]');
     else if (reason === 'pickMed' && st.ui.adding && st.ui.adding.drug && active && active.startsWith('mr-')) target = root.querySelector('#add-picked');
     else if (reason === 'pickMed' && st.ui.adding && !st.ui.adding.drug) target = root.querySelector('#med-q');
@@ -697,6 +815,15 @@ CHECKIN.ui = (function () {
       case 'medNotFound': E.medNotFound(); break;
       case 'medChange': { const f = E.state.fields[id]; const k = b.dataset.key; E.chooseMedChange(id, k, f && f.change && f.change[k] === b.dataset.v ? '' : b.dataset.v); break; }
       case 'openDoc': E.openDoc(id); break;
+      case 'openPicker': E.openPicker(id, b.dataset.target || null); break;
+      case 'pickItem': E.pickItem(id, b.dataset.v); break;
+      case 'saveItem': { const a = E.state.ui.adding; window.__medFocus = a && a.kind === 'famcond' ? `famother-${a.target}` : `add-${a && a.kind}`; E.saveItem(); break; }
+      case 'itemNotFound': E.itemNotFound(); break;
+      case 'removeItem': E.removeItem(id); break;
+      case 'setCond': window.__medFocus = `cs-${id}-${b.dataset.v}`; E.setCond(id, b.dataset.v); break;
+      case 'toggleFam': window.__medFocus = `fc-${id}-${b.dataset.v}`; E.toggleFam(id, b.dataset.v); break;
+      case 'setHabit': window.__medFocus = `hb-${id}-${b.dataset.key}-${b.dataset.v}`; E.setHabit(id, b.dataset.key, b.dataset.v); break;
+      case 'openRow': E.openRow(id); break;
       case 'capture': E.capture(); break;
       case 'cancelCamera': E.cancelCamera(); break;
       case 'openComposer': E.openComposer(); break;
@@ -724,6 +851,7 @@ CHECKIN.ui = (function () {
   function onInput(ev) {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
     if (ev.target.id === 'med-q') { E.setMedQuery(ev.target.value); const r = root.querySelector('#med-results'); if (r) r.innerHTML = medResultsHTML(ev.target.value); }
+    if (ev.target.id === 'pick-q') { E.setMedQuery(ev.target.value); const r = root.querySelector('#pick-results'); if (r) r.innerHTML = pickResultsHTML(E.state.ui.adding.kind, ev.target.value); }
     if (ev.target.id === 'composer-input') E.state.ui.draft = ev.target.value;
   }
 

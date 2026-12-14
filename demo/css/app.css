@@ -510,3 +510,17 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .picked .rn:focus { outline: none; }
 .addbtns { margin-top: 14px; }
 .addbtns .btn[disabled] { opacity: 1; background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+
+/* ── Health history and family history ─ */
+.hgroup + .hgroup { margin-top: calc(22px * var(--space)); }
+.hgroup > .wh { margin: 0 0 4px 46px; font-size: var(--fs-label); }
+.hgroup > .wh:focus { outline: none; }
+.hempty { margin: 0; padding: 6px 0; color: var(--muted); font-size: var(--fs-status); }
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chrow.solo { margin-top: 8px; }
+.chrow.solo .chip { border-style: dashed; }
+.chrow.solo .chip.on { border-style: solid; }
+.famrow .medhow.empty { color: var(--muted); font-style: italic; }
+.famrow .medname:focus { outline: none; }
+.famrow .addmed { margin: 8px 0 0; }
+.famrow .addpanel { margin-left: 0; }
