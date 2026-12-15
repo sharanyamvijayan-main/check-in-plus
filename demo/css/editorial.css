@@ -7,15 +7,16 @@
 :root {
   --page: #FFFFFF;
   --panel: #FFFFFF;
-  --wash: #F2F5F7;
-  --ink: #16222E;
-  --muted: #55636F;
-  --line: #D3DAE0;
-  --line-strong: #8A97A3;
-  --action: #0A5C8F;
-  --action-hover: #084A73;
-  --action-tint: #EAF2F8;
-  --focus-ring: #0A5C8F;
+  /* Colours from the Intake Assistant variables in Figma */
+  --wash: #F1F6FA;          /* surface-panel */
+  --ink: #0B2540;
+  --muted: #4A5E73;         /* ink-muted */
+  --line: #D6E1EA;
+  --line-strong: #7A8FA3;
+  --action: #0368A6;
+  --action-hover: #02568A;
+  --action-tint: #E2F0FA;
+  --focus-ring: #0368A6;
   --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fs-display: 1.875rem;   /* 30/36 */
   --fs-question: 1.875rem;  /* 30/36 */
@@ -27,7 +28,6 @@
   --radius: 8px;
   --radius-sm: 6px;
 }
-:root[data-contrast="high"] { --muted: #16222E; --line: #55636F; --line-strong: #16222E; --action: #06456B; }
 
 body { line-height: 1.556; background: var(--page); }
 .question, .ctitle { line-height: 1.2; letter-spacing: -0.005em; text-wrap: balance; }

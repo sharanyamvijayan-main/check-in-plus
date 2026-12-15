@@ -35,7 +35,7 @@
 
   /* Type */
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fs-display: 2rem;       /* 32/38 page title */
   --fs-question: 1.75rem;   /* 28/34 */
   --fs-section: 1.5rem;     /* 24/30 */
