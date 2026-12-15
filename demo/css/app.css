@@ -263,7 +263,7 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .camera { margin-top: 20px; background: #0B1A2B; border-radius: var(--radius); padding: 18px; color: #fff; }
 .camera .frame { border: 2px dashed rgba(255,255,255,.7); border-radius: 12px; aspect-ratio: 1.586; display: grid; place-items: center; position: relative; overflow: hidden; }
 .camera .cap { font-size: var(--fs-label); margin-top: 10px; text-align: center; }
-.icard { width: 86%; aspect-ratio: 1.586; background: linear-gradient(135deg, #E9F1F8, #CFE0EE); border-radius: 10px; color: #0B2540; padding: 6% 7%; font-size: 0.8rem; display: flex; flex-direction: column; justify-content: space-between; transform: rotate(-2deg); }
+.icard { width: 86%; aspect-ratio: 1.586; background: #E2F0FA; border: 1px solid #7A8FA3; border-radius: 10px; color: #0B2540; padding: 6% 7%; font-size: 0.8rem; display: flex; flex-direction: column; justify-content: space-between; }
 .icard b { font-size: 0.95rem; }
 .icard .blur { filter: blur(3px); }
 .crop { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--page); padding: 10px 12px; }
