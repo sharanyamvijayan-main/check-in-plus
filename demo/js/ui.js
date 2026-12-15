@@ -827,7 +827,6 @@ CHECKIN.ui = (function () {
     const st = E.state;
     if (st.ui.intro) {
       return `<div class="scrim"><div class="dialog intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
-        <p class="kicker">${esc(C.product)} · Prototype</p>
         <h2 id="intro-title" tabindex="-1">${esc(S.role.title)}</h2>
         <ul>${S.role.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
         <div class="btns"><button class="btn primary" data-act="start" data-k="start">Start check-in</button></div>

@@ -99,7 +99,7 @@ p, .hint, .lead { text-wrap: pretty; }
 .medrow:first-child { border-top: 0; }
 .medrow.infocus { background: none; border-bottom-color: var(--line); }
 .medname { font-family: var(--font-sans); font-weight: 700; font-size: var(--fs-value); }
-.newtag { border-radius: 0 !important; background: none !important; padding: 0 !important; color: var(--action) !important; font-weight: 700; }
+.newtag { border-radius: 0 !important; background: none !important; padding: 0 !important; color: var(--action) !important; font-weight: 700; text-transform: none; letter-spacing: 0; font-size: var(--fs-status); }
 
 /* Documents */
 .docs li { padding: 14px 0; border-top: 0; border-bottom: 1px solid var(--line); }
