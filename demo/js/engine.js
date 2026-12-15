@@ -120,7 +120,7 @@ CHECKIN.engine = (function () {
     if (ec.length > 1) {
       const F_ = (k) => st.fields['contact.' + k] || {};
       const now = (f) => String(f.value || '').replace(/\s+·\s+last name\?/, ' (last name to come)');
-      const line = (n, r, p) => [n, r ? `(${String(r).toLowerCase()})` : '', p ? `· ${p}` : ''].filter(Boolean).join(' ');
+      const line = (n, r, p) => [n, r ? ` (${String(r).toLowerCase()})` : '', p ? `, ${p}` : ''].filter(Boolean).join('');
       const merged = { fid: 'contact.ecName', text: `Emergency contact: ${line(now(F_('ecName')), F_('ecRel').value, F_('ecPhone').value)}`,
         was: line(F_('ecName').record, F_('ecRel').record, F_('ecPhone').record) };
       const at = updated.indexOf(ec[0]);

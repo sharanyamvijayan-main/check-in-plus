@@ -30,12 +30,11 @@ CHECKIN.ui = (function () {
      Before confirming, the pill shows the source; after, this line keeps it visible. */
   function provHTML(f) {
     if (f.value == null) return '';
-    const changed = f.record != null && f.value !== f.record && !/on (your )?record/i.test(f.note || '');
+    const changed = f.record != null && f.value !== f.record && (f.medState === 'changed' || !/on (your )?record/i.test(f.note || ''));
     const showSource = !['said', 'card', 'unreadable', 'record', 'check', 'conflict'].includes(f.status);
     const src = showSource && f.origin && f.origin !== 'record' ? (f.origin === 'assistant' && f.saidBy != null ? C.prov.helper(f.saidBy) : C.prov[f.origin]) : '';
-    const parts = [src, changed ? C.prov.was(f.record) : ''].filter(Boolean);
-    if (!parts.length) return '';
-    return `<div class="prov ${f.origin === 'assistant' ? 'ai' : ''}">${f.origin === 'assistant' && src ? I('spark') : ''}<span>${esc(parts.join(' · '))}</span></div>`;
+    if (!src && !changed) return '';
+    return `${changed ? `<div class="amend"><span class="sr-only">${esc(C.prov.was(''))}</span><s>${esc(f.record)}</s></div>` : ''}${src ? `<div class="prov">${esc(src)}</div>` : ''}`;
   }
 
   function fieldHTML(fid, opts) {
@@ -207,7 +206,7 @@ CHECKIN.ui = (function () {
     if ((q || '').trim().length < 2) return '';
     if (!res.length) return `<p class="nomatch" role="status">${esc(M.noMatch)}</p>`;
     return `<p class="sr-only" role="status">${res.length} matches</p><ul class="medresults">${res.map((r) => `<li><button class="medresult" data-act="pickMed" data-id="drug" data-v="${r.drug.id}" data-k="mr-${r.drug.id}">
-      <span class="rn">${esc(r.drug.name)}</span><span class="ra">${esc([r.alias || r.drug.aka[0] ? M.alsoCalled(r.alias || r.drug.aka[0]) : '', Object.keys(r.drug.forms).join(', ')].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`;
+      <span class="rn">${esc(r.drug.name)}</span><span class="ra">${esc([r.alias || r.drug.aka[0] ? M.alsoCalled(r.alias || r.drug.aka[0]) : '', Object.keys(r.drug.forms).join(', ')].filter(Boolean).join('; '))}</span></button></li>`).join('')}</ul>`;
   }
   function addPanelHTML() {
     const M = C.meds;
@@ -443,7 +442,7 @@ CHECKIN.ui = (function () {
         ${inFocus.length ? `<div class="focusbox" aria-label="The assistant is asking about these">${inFocus.map((id) => fieldHTML(id)).join('')}</div>` : ''}
         ${after.map((id) => fieldHTML(id)).join('')}
       </div>`;
-      if (step.consent && !manual) inner += `<div class="consent"><div class="card"><div class="ct">${esc(step.eyebrow)}${step.consent.count ? ` · ${esc(step.consent.count)}` : ''}</div><p>${esc(step.consent.text)}</p></div></div>`;
+      if (step.consent && !manual) inner += `<div class="consent"><div class="card"><div class="ct">${esc(step.eyebrow)}${step.consent.count ? `, ${esc(step.consent.count)}` : ''}</div><p>${esc(step.consent.text)}</p></div></div>`;
       if (step.note && !manual) inner += `<p class="formnote">${esc(step.note)}</p>`;
       if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     }
@@ -533,7 +532,7 @@ CHECKIN.ui = (function () {
     const st = E.state;
     const reading = st.settings.readAloud === 'on'
       ? `<button class="linkbtn" data-act="readAgain" data-k="read" style="margin-left:auto">${I('speaker')} Read again</button>` : '';
-    return `<div class="eyebrow">${esc(eyebrow)}${reading}</div>
+    return `${reading ? `<div class="readrow">${reading}</div>` : ''}
       <h2 class="question" id="q" tabindex="-1">${esc(question)}</h2>
       ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}${extra || ''}`;
   }
@@ -560,7 +559,7 @@ CHECKIN.ui = (function () {
     const switcher = view === 'chat' && !step.final ? `<button class="linkbtn" data-act="manualOn" data-k="manual">${esc(C.card.useForm)}</button>`
       : view === 'manual' && !step.final ? `<button class="linkbtn" data-act="assistantOn" data-k="on">${esc(C.card.useAssistant)}</button>` : '';
     return `<header class="topbar">
-      <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} · ${S.visit.day}, ${S.visit.time}`)}</span></div>
+      <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} on ${S.visit.day} at ${S.visit.time}`)}</span></div>
       ${view === 'chat' ? phasesHTML(step) : '<div class="tspace"></div>'}
       <div class="tright">
         ${h && view === 'chat' ? `<span class="helping">${esc(C.chat.helping(h))}</span>` : ''}
@@ -590,7 +589,7 @@ CHECKIN.ui = (function () {
     const ex = W.example;
     const card = (k, i) => `<button class="mode" data-act="answer" data-i="${i}" data-k="ans-${i}">
         <span class="mt">${esc(CH[k].title)}</span>
-        <span class="mpoints">${CH[k].points.map((p) => `<span class="mp">${I('check')}<span>${esc(p)}</span></span>`).join('')}</span>
+        <span class="mpoints">${CH[k].points.map((p) => `<span class="mp"><span>${esc(p)}</span></span>`).join('')}</span>
         <span class="mb">${esc(CH[k].button)}</span></button>`;
     return `<div class="choosev">
       ${topbarHTML('choose')}
@@ -706,7 +705,7 @@ CHECKIN.ui = (function () {
     const X = E.H.changes();
     const CH = C.chat;
     const secOf = (fid) => st.fields[fid] && st.fields[fid].sec;
-    const line = (x, tag) => `<li><span class="ctag ${tag}">${esc(tag === 'up' ? CH.updated : tag === 'new' ? CH.added : CH.visit)}</span><span class="ctx">${esc(x.text)}${x.was ? ` <span class="was">${esc(C.prov.was(x.was))}</span>` : ''}</span>
+    const line = (x, tag) => `<li><span class="ctag ${tag}">${esc(tag === 'up' ? CH.updated : tag === 'new' ? CH.added : CH.visit)}</span><span class="ctx">${esc(x.text)}${x.was ? ` <span class="was"><span class="sr-only">${esc(C.prov.was(''))}</span><s>${esc(x.was)}</s></span>` : ''}</span>
       <button class="linkbtn" data-act="jump" data-id="${secOf(x.fid)}" data-k="chg-${x.fid}">${esc(CH.change)}<span class="sr-only"> ${esc(x.text)}</span></button></li>`;
     const staff = X.staff.map((x) => `<li><span class="ctag staff">${esc(CH.forStaff)}</span><span class="ctx">${esc(x.title)}${x.note ? ` <span class="was">${esc(x.note)}</span>` : ''}</span>${pill(x.to)}</li>`).join('');
     const h = E.H.helper();
@@ -726,7 +725,7 @@ CHECKIN.ui = (function () {
     </div>`;
   }
 
-  function aiWho() { return `<div class="who ai">${I('spark')}<span>${esc(C.chat.assistant)}</span><span class="aitag">${esc(C.chat.ai)}</span></div>`; }
+  function aiWho() { return `<div class="who ai"><span>${esc(C.chat.assistant)}</span><span class="aitag">(${esc(C.chat.ai)})</span></div>`; }
 
   function currentMsgHTML(step, entry) {
     const parts = chatParts(step);

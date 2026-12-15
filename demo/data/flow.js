@@ -89,7 +89,7 @@ window.CHECKIN = window.CHECKIN || {};
       receives: 'What Riverbend receives and what stays behind',
       helpedBy: (h) => `Answered with help from ${h.name ? `${h.name} (${h.rel.toLowerCase()})` : `a ${h.rel.toLowerCase()}`}.`,
       cleared: 'This conversation was cleared from the device when you submitted.',
-      stageNext: (n, of) => `Next stage · ${n} of ${of}`,
+      stageNext: (n, of) => `Step ${n} of ${of}`,
       liveUpdated: (n) => `Live AI filled in ${n} ${n === 1 ? 'answer' : 'answers'} from what you said. Please check ${n === 1 ? 'it' : 'them'} below.`,
       liveNothing: 'Live AI didn’t find anything to fill in. You can say it another way or choose an answer.',
     },
@@ -209,7 +209,7 @@ window.CHECKIN = window.CHECKIN || {};
     simulatedNote: 'Responses are scripted for this prototype. Nothing you enter leaves your browser.',
     liveBadge: 'Live AI demo · sends text to Anthropic’s API · use the fictional patient only',
     liveNote: 'Live AI is on: what you type or say is sent to Anthropic’s API to fill in the form. Use the fictional patient only. Never enter real health information.',
-    proposedBadge: 'Proposed integration · not connected',
+    proposedBadge: 'Proposed integration, not connected',
 
     /* Where an answer came from, shown under confirmed answers (D19)  NEW */
     prov: {
@@ -406,19 +406,19 @@ window.CHECKIN = window.CHECKIN || {};
   // staff: who checks an "I'm not sure" answer. minutes: shown as "About N minutes left".
   const SECTIONS = [
     { id: 'welcome',   n: 1,  title: 'Welcome and privacy',       minutes: 7, staff: 'desk',
-      caption: `${S.visit.type} · ${S.visit.day}, ${S.visit.time} · ${S.visit.clinician}` },
+      caption: `${S.visit.type} on ${S.visit.day} at ${S.visit.time} with ${S.visit.clinician}` },
     { id: 'personal',  n: 2,  title: 'Personal information',      minutes: 6, staff: 'desk',
       caption: COPY.lastVisitCaption, done: 'Personal information confirmed.',
-      summary: (s) => `${s.v('personal.legalFirst')} ${s.v('personal.legalLast')} · ${s.v('personal.dob')} · ${s.v('personal.language')}` },
+      summary: (s) => `${s.v('personal.legalFirst')} ${s.v('personal.legalLast')}, ${s.v('personal.dob')}, ${s.v('personal.language')}` },
     { id: 'contact',   n: 3,  title: 'Contact',                   minutes: 5, staff: 'desk',
       caption: COPY.lastVisitCaption, done: 'Contact information confirmed.',
       summary: (s) => `Emergency contact: ${s.v('contact.ecName')} (${(s.v('contact.ecRel') || '').toLowerCase()})` },
     { id: 'insurance', n: 4,  title: 'Insurance and billing',     minutes: 4, staff: 'desk',
       caption: `From your ${S.visit.lastVisit} visit, checked against your new card.`, done: 'Insurance confirmed.',
-      summary: (s) => `${s.v('insurance.company')} · ${s.v('insurance.plan')}` },
+      summary: (s) => `${s.v('insurance.company')}, ${s.v('insurance.plan')}` },
     { id: 'reason',    n: 5,  title: 'Reason for visit',          minutes: 4, staff: 'nurse',
       caption: 'Visit type from your booking.', done: 'Reason for visit added.',
-      summary: (s) => (s.v('reason.symptom1') ? 'Annual physical · hand tremor' : 'Annual physical') },
+      summary: (s) => (s.v('reason.symptom1') ? 'Annual physical, hand tremor' : 'Annual physical') },
     { id: 'symptoms',  n: 6,  title: 'Symptoms and screening',    minutes: 3, staff: 'nurse',
       caption: 'From your reason for visit.', done: 'Symptoms and screening done.',
       summary: (s) => (s.v('symptoms.symptom1') ? `Hand tremor, ${(s.v('symptoms.onset') || '').toLowerCase()}` : 'Screening answered') },
@@ -551,7 +551,7 @@ window.CHECKIN = window.CHECKIN || {};
             'meds.propranolol': { value: 'Propranolol 40, twice a day', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg. You said “40.”', medState: 'changed', change: { dose: '40', often: 'Twice a day', since: '' } },
             'meds.vitaminD':    { value: 'Vitamin D, every morning', status: 'said', group: 'New' },
             'meds.ibuprofen':   { value: 'Ibuprofen, when needed', status: 'said', group: 'New' },
-            'contact.ecName':  { value: 'Maya  ·  last name?', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
+            'contact.ecName':  { value: 'Maya (last name needed)', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
             'contact.ecRel':   { value: 'Daughter', status: 'said' },
             'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
           } }],
@@ -573,7 +573,7 @@ window.CHECKIN = window.CHECKIN || {};
       samples: [
         { text: 'My daughter Maya. Her number is 541-555-0110.',
           do: [{ set: {
-            'contact.ecName':  { value: 'Maya  ·  last name?', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
+            'contact.ecName':  { value: 'Maya (last name needed)', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
             'contact.ecRel':   { value: 'Daughter', status: 'said' },
             'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
           } }],
@@ -584,7 +584,7 @@ window.CHECKIN = window.CHECKIN || {};
 
     /* 3 · Missing last name (F-03). No guessed surname. */
     { id: 'contact.ecLast', section: 'contact', clarify: true,
-      when: (s) => /last name\?/.test(s.v('contact.ecName') || ''),
+      when: (s) => /last name( needed|\?)/.test(s.v('contact.ecName') || ''),
       focus: ['contact.ecName', 'contact.ecRel', 'contact.ecPhone'],
       eyebrow: 'Emergency contact',
       question: 'What is Maya’s last name?',
@@ -603,7 +603,7 @@ window.CHECKIN = window.CHECKIN || {};
     { id: 'insurance.group', section: 'insurance', clarify: true,
       lead: ['Your insurance plan and member ID match the information on file.'],
       focus: ['insurance.group'],
-      cardCrop: 'Insurance card · Group number',
+      cardCrop: 'Group number on your insurance card',
       eyebrow: 'Group number',
       question: `Is ${S.record.insurance.group.value} still your group number?`,
       hint: 'Your insurance card photo is unclear. Please confirm the group number from your last visit.',
@@ -800,7 +800,7 @@ window.CHECKIN = window.CHECKIN || {};
       samples: [
         { text: 'My daughter Maya is my emergency contact now. Her number is 541-555-0110.',
           do: ['confirm', { set: {
-            'contact.ecName':  { value: 'Maya  ·  last name?', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
+            'contact.ecName':  { value: 'Maya (last name needed)', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
             'contact.ecRel':   { value: 'Daughter', status: 'said' },
             'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
           } }],

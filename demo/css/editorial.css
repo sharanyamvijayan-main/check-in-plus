@@ -1,0 +1,170 @@
+/* Check-in+ · "The amended chart" (docs/design-direction.md)
+ * Restrained and editorial: white paper, one blue accent, one serif line (the question),
+ * the record read like a chart, and changed values shown the way a chart is corrected:
+ * the old entry struck through once, the new one beside it.
+ * Loaded after app.css; overrides only. High contrast and text size settings still apply.
+ */
+:root {
+  --page: #FFFFFF;
+  --panel: #FFFFFF;
+  --wash: #F2F5F7;
+  --ink: #16222E;
+  --muted: #55636F;
+  --line: #D3DAE0;
+  --line-strong: #8A97A3;
+  --action: #0A5C8F;
+  --action-hover: #084A73;
+  --action-tint: #EAF2F8;
+  --focus-ring: #0A5C8F;
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-display: 1.875rem;   /* 30/36 */
+  --fs-question: 1.875rem;  /* 30/36 */
+  --fs-section: 1.5rem;     /* 24/32 */
+  --fs-value: 1.25rem;      /* 20/28 */
+  --fs-body: 1.125rem;      /* 18/28 */
+  --fs-label: 1rem;         /* 16/24 */
+  --fs-status: 0.875rem;    /* 14/20 */
+  --radius: 8px;
+  --radius-sm: 6px;
+}
+:root[data-contrast="high"] { --muted: #16222E; --line: #55636F; --line-strong: #16222E; --action: #06456B; }
+
+body { line-height: 1.556; background: var(--page); }
+.question, .ctitle { line-height: 1.2; letter-spacing: -0.005em; text-wrap: balance; }
+p, .hint, .lead { text-wrap: pretty; }
+
+/* ── Chrome: quiet, no tints ───────────────────────────── */
+.topbar { background: var(--page); }
+.subbar { background: var(--page); border-bottom: 1px solid var(--line); }
+.clinic b { font-size: var(--fs-label); font-weight: 700; }
+.badge { border: 0; border-radius: 0; padding: 0; font-size: var(--fs-status); font-weight: 400; color: var(--muted); }
+.badge.live { background: none; color: var(--check); font-weight: 700; }
+.phases .phd { font-weight: 700; }
+
+/* ── The thread ────────────────────────────────────────── */
+.tcol, .cin { max-width: 760px; }
+.tcol { padding-top: 24px; gap: calc(20px * var(--space)); }
+.msg .who { font-weight: 700; color: var(--muted); gap: 4px; }
+.msg .who.ai { color: var(--muted); }
+.aitag { border: 0; padding: 0; font-size: inherit; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.msg.ai.current { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.msg.ai.current .question { font-size: var(--fs-question); margin-top: 12px; }
+.msg.ai.past { max-width: 100%; padding: 0; }
+.msg.ai.past .ptext { color: var(--muted); }
+.lead { color: var(--ink); }
+.lead.ok svg { color: var(--done); }
+.msg.user .bubble { background: var(--wash); color: var(--ink); border-radius: 8px; padding: 10px 16px; }
+.msg.user .who { color: var(--muted); }
+.readrow { display: flex; justify-content: flex-end; }
+.hint { color: var(--muted); max-width: 62ch; }
+
+/* Step change: a rule with the step written out, no colored bar */
+.stage { color: var(--muted); margin: 16px 0 0; }
+.stage::before { display: none; }
+.stage::after { height: 1px; background: var(--line); opacity: 1; }
+.stage .sn { font-size: var(--fs-status); font-weight: 400; color: var(--muted); }
+.stage b { font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); order: -1; }
+
+/* ── The record, read like a chart ─────────────────────── */
+.rcard { border: 0; border-radius: 0; padding: 0; margin-top: calc(24px * var(--space)); background: none; }
+.rhead { font-size: var(--fs-status); font-weight: 400; color: var(--muted); border-bottom: 1px solid var(--ink); padding-bottom: 8px; margin-bottom: 0; }
+.rgroup h3 { font-size: var(--fs-label); font-weight: 700; margin: 16px 0 0; }
+.rgroup + .rgroup { border-top: 0; margin-top: 8px; padding-top: 0; }
+.rcard .fields { display: block; }
+.rcard .fields > .field { display: grid; grid-template-columns: 12rem 1fr; column-gap: 24px; padding: calc(14px * var(--space)) 0; border-bottom: 1px solid var(--line); position: relative; }
+.rcard .fields > .field > .lab { grid-column: 1; align-self: start; padding-top: 3px; color: var(--muted); }
+.rcard .fields > .field > :not(.lab) { grid-column: 2; }
+.rcard .fields > .field .lab .pill { position: absolute; right: 0; top: calc(16px * var(--space)); margin: 0; }
+.rcard .fields > .field .val { font-weight: 500; padding-right: 6.5rem; }
+.rcard .fields > .field.choose { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; min-height: 0; }
+.rcard .fields > .field.choose:hover { background: var(--action-tint); }
+.rcard .fields > .field.choose .chg { grid-column: 2; }
+
+/* Who said it: plain words, not pills */
+.pill { border: 0 !important; background: none !important; padding: 0; border-radius: 0; font-weight: 400; font-size: var(--fs-status); }
+.pill.said { color: var(--muted); }
+.pill.confirmed, .pill.card { color: var(--done); font-weight: 700; }
+.pill.unreadable, .pill.check { color: var(--check); font-weight: 700; }
+.pill.conflict { color: var(--conflict); font-weight: 700; }
+.pill.nurse, .pill.desk { color: var(--staff); font-weight: 700; }
+.prov { color: var(--muted); font-size: var(--fs-status); margin-top: 2px; }
+.prov.ai { color: var(--muted); }
+
+/* The amendment: old entry struck through once, never erased */
+.amend { margin-top: 2px; font-size: var(--fs-label); color: var(--muted); }
+.amend s, .was s { text-decoration-thickness: 1px; text-decoration-color: var(--ink); color: var(--muted); }
+
+/* Medicines: same chart rows */
+.medrow { margin: 0; padding-left: 0; padding-right: 0; border-radius: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+.medrow:first-child { border-top: 0; }
+.medrow.infocus { background: none; border-bottom-color: var(--line); }
+.medname { font-family: var(--font-sans); font-weight: 700; font-size: var(--fs-value); }
+.newtag { border-radius: 0 !important; background: none !important; padding: 0 !important; color: var(--action) !important; font-weight: 700; }
+
+/* Documents */
+.docs li { padding: 14px 0; border-top: 0; border-bottom: 1px solid var(--line); }
+.docs li:first-child { padding-top: 14px; }
+
+/* ── What changed since June ───────────────────────────── */
+.rcard.changes h3 { font-size: var(--fs-section); margin: 0 0 8px; }
+.clist { border-top: 1px solid var(--ink); }
+.clist li { padding: 14px 0; border-top: 0; border-bottom: 1px solid var(--line); }
+.clist li:first-child { border-top: 0; }
+.ctag { min-width: 8rem; text-align: left; text-transform: none; letter-spacing: 0; background: none !important; border: 0 !important; border-radius: 0; padding: 0; font-size: var(--fs-status); font-weight: 700; margin-top: 4px; }
+.ctag.up, .ctag.new { color: var(--action); }
+.ctag.visit { color: var(--ink); }
+.ctx .was { margin-top: 2px; font-size: var(--fs-label); }
+
+/* ── Choices ───────────────────────────────────────────── */
+.opt { border-width: 1px; border-color: var(--line-strong); font-weight: 500; }
+.opt .rad { border-width: 1.5px; }
+.opt.on, .opt:hover { border-color: var(--action); }
+
+/* ── Composer: the one tinted area, where you act ──────── */
+.composer-wrap { background: var(--wash); border-top: 1px solid var(--line); box-shadow: none; }
+.chatin input { border-radius: var(--radius); border-width: 1px; background: var(--page); }
+.chatin .btn { border-radius: var(--radius); }
+.btn { border-radius: var(--radius); }
+.navbtn { border-radius: var(--radius) !important; }
+.sample { border-radius: var(--radius); }
+
+/* ── Choose screen ─────────────────────────────────────── */
+.choosev .scroll, .choosev { background: var(--page); }
+.cwrap { max-width: 880px; }
+.proto { background: none !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; padding: 0 0 12px !important; color: var(--muted); }
+.proto .tag { background: none !important; color: var(--ink) !important; font-weight: 700; letter-spacing: 0 !important; text-transform: none !important; padding: 0 !important; margin-right: 8px; }
+.ctitle { font-size: var(--fs-display); margin-top: 24px; }
+.clead { color: var(--muted); }
+.modes { gap: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); margin-top: 24px; }
+.mode { border: 0; border-radius: 0; padding: 24px 32px 28px 0; min-height: 0; background: none; gap: 12px; }
+.mode + .mode { border-left: 1px solid var(--line); padding-left: 32px; padding-right: 0; }
+.mode:hover { background: none; }
+.mode .mt { font-size: var(--fs-section); }
+.mode .mpoints { gap: 6px; color: var(--ink); }
+.mode .mp svg { display: none; }
+.mode .mb { margin-top: auto; border-width: 2px; border-radius: var(--radius); }
+.cnote { color: var(--muted); }
+.commit, .commit.slim { background: none; border: 0; border-left: 0; border-radius: 0; padding: 20px 0 0; margin-top: 8px; }
+.commit .badge { color: var(--muted) !important; font-weight: 400; }
+.commit h2 { font-size: var(--fs-value) !important; margin: 4px 0 8px !important; }
+.commit li { font-weight: 400; }
+.commit li svg { stroke: var(--done); }
+
+/* ── Form mode: same paper, same type ──────────────────── */
+.manualv, .manualv .form { background: var(--page); }
+
+/* ── Larger text: stack the chart rows ─────────────────── */
+:root[data-text="150"] .rcard .fields > .field, :root[data-text="200"] .rcard .fields > .field { grid-template-columns: 1fr; }
+:root[data-text="150"] .rcard .fields > .field > :not(.lab), :root[data-text="200"] .rcard .fields > .field > :not(.lab) { grid-column: 1; }
+:root[data-text="150"] .rcard .fields > .field .lab .pill, :root[data-text="200"] .rcard .fields > .field .lab .pill { position: static; margin-left: auto; }
+:root[data-text="150"] .rcard .fields > .field .val, :root[data-text="200"] .rcard .fields > .field .val { padding-right: 0; }
+:root[data-text="200"] .mode + .mode { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+@media (max-width: 900px) {
+  .mode + .mode { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+  .rcard .fields > .field { grid-template-columns: 1fr; }
+  .rcard .fields > .field > :not(.lab) { grid-column: 1; }
+  .rcard .fields > .field .val { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.sample { border-style: solid; border-color: var(--line); background: var(--page); }
+.sample .k { border: 0 !important; background: none !important; padding: 0 !important; border-radius: 0 !important; color: var(--muted); font-weight: 700; }
