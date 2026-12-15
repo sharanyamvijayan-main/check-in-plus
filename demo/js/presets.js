@@ -82,7 +82,7 @@ CHECKIN.presets = (function () {
   /* Voice and typing */
   add('Voice and typing', 'v1', 'Sample answer chips', 'chat.open');
   add('Voice and typing', 'v2', 'Listening', 'record.details', (e) => e.setVoice('listening', 'Yes, that’s all still'));
-  add('Voice and typing', 'v3', 'Reading your answer', 'record.details', (e) => e.setVoice('processing', 'Yes, that’s all still right.'));
+  add('Voice and typing', 'v3', 'Reading your answer', 'record.details', (e) => { e.setVoice('listening', 'Yes, that’s all still right.'); e.setVoice('processing'); });
   add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = 'My daughter Maya is my emergency contact now.'; e.emit('composer'); });
 
   /* Errors and recovery */

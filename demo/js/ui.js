@@ -59,11 +59,11 @@ CHECKIN.ui = (function () {
               placeholder="${esc(sub.placeholder || '')}" ${err ? 'aria-invalid="true" aria-describedby="edit-err"' : ''}></div>
           ${err ? `<div class="err" id="edit-err">${I('alert')}<span>${esc(err)}</span></div>` : ''}
           ${f.record != null && !sub.prefix ? `<div class="note">${esc(C.onRecord(f.record))}</div>` : ''}
-          <div class="btns">
+          ${opts && opts.noPencil ? '' : `<div class="btns">
             <button class="btn primary small" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button>
             <button class="btn small quiet" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button>
           </div>
-          ${f.record != null ? `<button class="linkbtn wrong" data-act="flagWrong" data-id="${fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}
+          ${f.record != null ? `<button class="linkbtn wrong" data-act="flagWrong" data-id="${fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}`}
         </div>`;
     } else {
       const empty = f.value == null;
@@ -537,20 +537,6 @@ CHECKIN.ui = (function () {
       ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}${extra || ''}`;
   }
 
-  function voiceHTML(step) {
-    const st = E.state;
-    const v = st.ui.voice;
-    if (v === 'processing') return `<div class="processing" role="status"><span class="spin"></span>${esc(C.processing)}</div>`;
-    if (v === 'listening' || step.listening) {
-      const t = st.ui.transcript;
-      return `<div class="listen" aria-live="polite">
-        <div class="top"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${esc(v === 'heard' ? 'Heard you' : C.listening)}</div>
-        <p class="tx ${t ? '' : 'placeholder'}">${t ? `“${esc(t)}”` : 'Your words will appear here.'}</p>
-      </div>`;
-    }
-    return '';
-  }
-
   /* ── Full-screen views ─────────────────────────────────
    * choose: assistant or form · chat: the assistant · manual: the form */
   function topbarHTML(view) {
@@ -646,7 +632,8 @@ CHECKIN.ui = (function () {
     if (sub && sub.type === 'edit') {
       const f = st.fields[sub.fid];
       return { top: questionBlock(f.label, sub.prefix ? val(step.question) : C.update.editQuestion(f.label), C.update.editHint),
-        bar: `<div class="answers"><div class="links"><button class="linkbtn" data-act="cancelEdit">${esc(C.update.cancelEdit)}</button></div></div>` };
+        bar: `<div class="answers"><button class="btn primary" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button>
+          <div class="links"><button class="linkbtn" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button>${f.record != null ? `<button class="linkbtn" data-act="flagWrong" data-id="${sub.fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}</div></div>` };
     }
     if (sub && sub.type === 'more') {
       return { top: questionBlock(E.SEC[step.section].title, C.update.anythingElse(E.SEC[step.section].title), null),
@@ -660,9 +647,11 @@ CHECKIN.ui = (function () {
     const all = step.answers || [];
     if (step.inline && !note) {
       const main = all.filter((a) => a.style !== 'link');
-      const opts = `<div class="optlist" role="group" aria-labelledby="q">${main.map((a) => { const i = all.indexOf(a); const on = !!(st.ui.adding && st.ui.adding.kind && (a.do || []).some((d) => d && d.pick === st.ui.adding.kind)); return `<button class="opt${on ? ' on' : ''}" aria-pressed="${on}" data-act="answer" data-i="${i}" data-k="ans-${i}"><span class="rad" aria-hidden="true"></span><span>${esc(val(a.label))}</span></button>`; }).join('')}</div>`;
-      return { top: questionBlock(step.eyebrow, val(step.question), val(step.hint), crop + consent + opts),
-        bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.style !== 'link') };
+      const links = all.filter((a) => a.style === 'link');
+      const btns = main.map((a) => { const i = all.indexOf(a); const on = !!(st.ui.adding && st.ui.adding.kind && (a.do || []).some((d) => d && d.pick === st.ui.adding.kind)); return `<button class="btn eq${on ? ' on' : ''}" aria-pressed="${on}" data-act="answer" data-i="${i}" data-k="ans-${i}">${esc(val(a.label))}</button>`; }).join('');
+      const lk = links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="answer" data-i="${all.indexOf(a)}" data-k="ans-${all.indexOf(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : '';
+      return { top: questionBlock(step.eyebrow, val(step.question), val(step.hint), crop + consent),
+        bar: st.ui.voice === 'processing' ? '' : `<div class="answers equal" role="group" aria-labelledby="q">${btns}${lk}</div>` };
     }
     return { top: questionBlock(step.eyebrow, note || val(step.question), note ? null : val(step.hint), crop + consent),
       // Once editing is open, "Something changed" has done its job
@@ -695,7 +684,7 @@ CHECKIN.ui = (function () {
     const choose = sub && sub.type === 'chooser';
     const groups = [];
     for (const fid of ids) { const sec = st.fields[fid].sec; let g = groups.find((x) => x.sec === sec); if (!g) groups.push(g = { sec, ids: [] }); g.ids.push(fid); }
-    return wrap(groups.map((g) => `<div class="rgroup">${groups.length > 1 ? `<h3>${esc(E.SEC[g.sec].title)}</h3>` : ''}<div class="fields">${g.ids.map((fid) => fieldHTML(fid, { choose })).join('')}</div></div>`).join(''),
+    return wrap(groups.map((g) => `<div class="rgroup">${groups.length > 1 ? `<h3>${esc(E.SEC[g.sec].title)}</h3>` : ''}<div class="fields">${g.ids.map((fid) => fieldHTML(fid, { choose, noPencil: true })).join('')}</div></div>`).join(''),
       ids.some((fid) => st.fields[fid].record != null) ? head : '');
   }
 
@@ -732,7 +721,7 @@ CHECKIN.ui = (function () {
     const outcome = entry && entry.outcome ? `<p class="lead ok">${I('check')}<span>${esc(entry.outcome)}</span></p>` : '';
     const extra = entry && entry.extra ? `<p class="lead">${esc(entry.extra)}</p>` : '';
     const leads = (val(step.lead) || []).map((l) => `<p class="lead">${esc(l)}</p>`).join('');
-    return { html: `<div class="msg ai current" id="cur-msg">${aiWho()}${outcome}${extra}${leads}${noticeHTML()}${parts.top}${voiceHTML(step)}${recordCardHTML(step)}</div>`, bar: parts.bar };
+    return { html: `<div class="msg ai current" id="cur-msg">${aiWho()}${outcome}${extra}${leads}${noticeHTML()}${parts.top}${recordCardHTML(step)}</div>`, bar: parts.bar };
   }
 
   function threadHTML(step) {
@@ -761,6 +750,16 @@ CHECKIN.ui = (function () {
     return { html: out.join(''), bar };
   }
 
+  /* The answer area. One place to answer: the step's buttons.
+   * The text box appears only when the question needs your own words (step.freeText),
+   * when you tap "Type instead", or to try again after a typed answer wasn't understood.
+   * Speaking is always the round button in the corner (micDockHTML). */
+  function showTyping(step) {
+    const st = E.state;
+    const sub = st.ui.sub;
+    if (step.final || st.ui.camera || (sub && sub.type === 'edit')) return false;
+    return !!(step.freeText || st.ui.composer || st.ui.draft);
+  }
   function composerHTML(step, bar) {
     const st = E.state;
     const sub = st.ui.sub;
@@ -769,15 +768,43 @@ CHECKIN.ui = (function () {
       samples = `<div class="samples">${step.samples.map((sm, i) =>
         `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`).join('')}</div>`;
     }
-    const voiceOn = st.settings.voiceInput === 'on';
-    const listening = st.ui.voice === 'listening' && !step.listening;
-    const input = step.final || st.ui.camera ? '' : `<form class="chatin" data-form="composer">
-        ${voiceOn ? `<button type="button" class="btn mic ${listening ? 'on' : ''}" data-act="${listening ? 'stopListening' : 'speak'}" data-k="speak">${I(listening ? 'micOff' : 'mic')}<span>${esc(listening ? C.chat.stop : C.chat.speak)}</span></button>` : ''}
+    const closable = !step.freeText && st.ui.composer;
+    const input = showTyping(step) ? `<form class="chatin" data-form="composer">
         <label class="sr-only" for="composer-input">${esc(C.chat.placeholder)}</label>
         <input id="composer-input" data-k="composer" autocomplete="off" placeholder="${esc(C.chat.placeholder)}" value="${esc(st.ui.draft || '')}">
         <button type="submit" class="btn sendbtn" data-k="send">${I('send')}<span>${esc(C.chat.send)}</span></button>
-      </form>`;
-    return `<div class="composer-wrap"><div class="cin">${samples}<div class="quick">${bar}</div>${input}</div></div>`;
+        ${closable ? `<button type="button" class="linkbtn closetype" data-act="closeComposer" data-k="closetype">${esc(C.chat.closeType)}</button>` : ''}
+      </form>` : '';
+    const typedReading = st.ui.voice === 'processing' && !window.__spoken ? `<p class="processing" role="status"><span class="spin"></span>${esc(C.processing)}</p>` : '';
+    return `<div class="composer-wrap"><div class="cin">${typedReading}${samples}<div class="quick">${bar}</div>${input}</div>${micDockHTML(step)}</div>`;
+  }
+
+  /* Speak: always in the same corner, on every step of the assistant. "Type instead" sits under it. */
+  function micDockHTML(step) {
+    const st = E.state;
+    if (step.final || st.ui.camera || st.settings.voiceInput !== 'on') return '';
+    const canType = !showTyping(step) && !(st.ui.sub && st.ui.sub.type === 'edit');
+    return `<div class="micdock">
+      <button class="micbtn" data-act="speak" data-k="speak"><span class="c" aria-hidden="true">${I('mic')}</span><span class="ml">${esc(C.chat.speak)}</span></button>
+      ${canType ? `<button class="linkbtn typebtn" data-act="openComposer" data-k="typeopen">${esc(C.chat.typeInstead)}</button>` : '<span class="typeslot" aria-hidden="true"></span>'}
+    </div>`;
+  }
+
+  /* While listening: a sheet over the screen with the words as they're heard */
+  function voiceOverlayHTML() {
+    const st = E.state;
+    const v = st.ui.voice;
+    if (v === 'listening') window.__spoken = true;
+    if (!v) window.__spoken = false;
+    if (v !== 'listening' && !(v === 'processing' && window.__spoken)) return '';
+    const t = st.ui.transcript;
+    const reading = v === 'processing';
+    return `<div class="voverlay"><div class="vsheet" role="dialog" aria-modal="true" aria-labelledby="v-title">
+      <div class="vtop" id="v-title">${reading ? '' : '<span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'}${esc(reading ? C.chat.voiceReading : C.chat.voiceTitle)}</div>
+      <p class="vtx ${t ? '' : 'placeholder'}" aria-live="polite">${t ? `“${esc(t)}”` : esc(C.chat.voiceEmpty)}</p>
+      ${reading ? '' : `<div class="vbtns"><button class="btn primary" data-act="voiceDone" data-k="vdone">${esc(C.chat.voiceDone)}</button>
+        <button class="btn" data-act="voiceCancel" data-k="vcancel">${esc(C.chat.voiceCancel)}</button></div>`}
+    </div></div>`;
   }
 
   function chatHTML() {
@@ -788,6 +815,7 @@ CHECKIN.ui = (function () {
       <div class="subbar"><div class="sbin">${stepNavHTML()}${E.liveOn() ? `<span class="badge live" title="${esc(C.liveNote)}">${esc(C.liveBadge)}</span>` : `<span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span>`}</div></div>
       <div class="scroll thread" data-scroll="thread"><div class="tcol" aria-live="off">${t.html}</div></div>
       ${composerHTML(step, t.bar)}
+      ${voiceOverlayHTML()}
     </div>`;
   }
 
@@ -923,7 +951,8 @@ CHECKIN.ui = (function () {
     else if (st.ui.modal) target = root.querySelector('#doc-title');
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
-    else if (reason === 'composer') target = root.querySelector('#composer-input');
+    else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
+    else if (reason === 'voice' && st.ui.voice === 'listening' && !(active && /^v(done|cancel)$/.test(active))) target = root.querySelector('[data-k="vdone"]');
     else if (st.ui.pickFocus) { st.ui.pickFocus = false; target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip'); }
     else if (st.ui.focusPick) { const fp = st.ui.focusPick; st.ui.focusPick = null; const row = root.querySelector(`[data-fp="${fp}"]`) || root.querySelector(`[data-fid="${fp}"]`); target = (row && row.closest('.medrow') && row.closest('.medrow').querySelector('.chip, [role=radio]')) || row; }
     else if (reason === 'addMed' && st.ui.adding && st.ui.adding.kind) target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip');
@@ -1020,6 +1049,10 @@ CHECKIN.ui = (function () {
       case 'closeComposer': E.closeComposer(); break;
       case 'speak': E.dismiss(); V.listen(); break;
       case 'stopListening': V.stop(); break;
+      case 'voiceDone': if (V.active()) V.stop(); else E.skipVoice(); break;
+      case 'voiceCancel': V.cancel(); break;
+      case 'openComposer': E.openComposer(); break;
+      case 'closeComposer': E.state.ui.draft = ''; E.closeComposer(); break;
       case 'openSettings': E.openSettings(true); break;
       case 'closeSettings': E.openSettings(false); break;
       case 'settingsTab': E.openSettings(true, id); break;
@@ -1050,7 +1083,8 @@ CHECKIN.ui = (function () {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'composer-input') { ev.preventDefault(); E.submitText(ev.target.value, 'type'); }
     if (ev.key === 'Escape') {
       const st = E.state;
-      if (st.ui.modal) E.closeModal();
+      if (st.ui.voice === 'listening') V.cancel();
+      else if (st.ui.modal) E.closeModal();
       else if (st.ui.settings) E.openSettings(false);
       else if (st.ui.composer) E.closeComposer();
       else if (st.ui.sub && st.ui.sub.type === 'edit') E.cancelEdit();

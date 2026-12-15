@@ -168,3 +168,42 @@ p, .hint, .lead { text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .sample { border-style: solid; border-color: var(--line); background: var(--page); }
 .sample .k { border: 0 !important; background: none !important; padding: 0 !important; border-radius: 0 !important; color: var(--muted); font-weight: 700; }
+
+/* ── Answer area, Speak button and listening sheet (12/15) ──
+ * One place to answer (the buttons). Speak is always the round button in the
+ * bottom-right corner; "Type instead" sits under it. The text box shows only when needed. */
+.composer-wrap { position: relative; }
+.micdock { position: fixed; right: 24px; bottom: 20px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.micbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.micbtn .c { width: 72px; height: 72px; border-radius: 50%; background: var(--action); color: var(--on-action); display: grid; place-items: center; }
+.micbtn .c svg { width: 30px; height: 30px; }
+.micbtn:hover .c { background: var(--action-hover); }
+.micbtn:focus-visible { outline: none; }
+.micbtn:focus-visible .c { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.micbtn .ml { font-size: var(--fs-label); font-weight: 700; }
+.micdock .typebtn { min-height: 44px; font-size: var(--fs-status); }
+.chatin .closetype { min-height: var(--btn-h); padding: 0 8px; }
+.cin .processing { margin: 0 0 12px; }
+@media (max-width: 1040px) { .chatv .cin { padding-right: 132px; } }
+
+.voverlay { position: fixed; inset: 0; z-index: 50; background: rgba(11, 37, 64, .45); display: flex; align-items: flex-end; justify-content: center; }
+.vsheet { width: 100%; max-width: 760px; background: var(--page); border-radius: var(--radius) var(--radius) 0 0; padding: 28px 32px 32px; }
+.vtop { display: flex; align-items: center; gap: 12px; font-size: var(--fs-label); font-weight: 700; color: var(--action); }
+.vtx { margin: 16px 0 24px; font-size: var(--fs-section); line-height: 1.4; color: var(--ink); min-height: 2.8em; }
+.vtx.placeholder { color: var(--muted); font-size: var(--fs-body); }
+.vbtns { display: flex; gap: 12px; }
+.vbtns .btn { flex: 1; }
+:root[data-contrast="high"] .voverlay { background: rgba(0, 0, 0, .7); }
+
+/* Large text: the corner button joins the page flow so it never covers words */
+:root[data-text="200"] .micdock, :root[data-text="150"] .micdock { position: static; flex-direction: row; justify-content: center; gap: 16px; padding: 0 20px 16px; }
+:root[data-text="200"] .chatv .cin, :root[data-text="150"] .chatv .cin { padding-right: 20px; }
+:root[data-text="200"] .vbtns { flex-direction: column; }
+.micdock .typeslot { display: block; min-height: 44px; }
+:root[data-text="150"] .micdock .typeslot, :root[data-text="200"] .micdock .typeslot { display: none; }
+/* Choices for a question: all the same weight, nothing pre-highlighted */
+.quick .answers.equal > .btn { background: var(--page); color: var(--action); border: 2px solid var(--action); }
+.quick .answers.equal > .btn:hover { background: var(--action-tint); }
+.quick .answers.equal > .btn.on { background: var(--action); color: var(--on-action); }
+.micdock { width: 128px; }
+:root[data-text="150"] .micdock, :root[data-text="200"] .micdock { width: auto; }

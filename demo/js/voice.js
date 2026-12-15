@@ -35,6 +35,7 @@ CHECKIN.voice = (function () {
       e.setVoice('listening', (finalText + ' ' + interim).trim());
     };
     rec.onerror = (ev) => {
+      if (!rec || ev.error === 'aborted') return;   // cancelled on purpose
       const map = { 'not-allowed': 'micDenied', 'service-not-allowed': 'micDenied', 'no-speech': 'noSpeech', 'audio-capture': 'noMic', network: 'voiceNetwork' };
       rec = null;
       e.setError(map[ev.error] || 'voiceFailed');
@@ -50,6 +51,9 @@ CHECKIN.voice = (function () {
   }
 
   function stop() { if (rec) rec.stop(); }
+  // Cancel: throw away what was heard. Works for the real mic and for a sample answer.
+  function cancel() { if (rec) { const r = rec; rec = null; try { r.abort(); } catch (e) { /* already stopped */ } } E().cancelVoice(); }
+  const active = () => !!rec;
 
   /* Read aloud */
   function read(text) {
@@ -62,5 +66,5 @@ CHECKIN.voice = (function () {
   }
   function stopReading() { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
 
-  return { supported, listen, stop, read, stopReading };
+  return { supported, listen, stop, cancel, active, read, stopReading };
 })();

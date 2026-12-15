@@ -423,25 +423,41 @@ CHECKIN.engine = (function () {
   }
 
   /* "Hearing" a reply: words stream in, then a short processing state, then apply. */
+  // hearTok: a newer hear() or a cancel makes older timers do nothing.
+  let hearTok = 0;
+  let hearSkip = null;
   function hear(text, then, opts) {
     clearInterval(streamTimer);
+    const tok = ++hearTok;
+    hearSkip = null;
     if (instant || (opts && opts.instant)) { st.ui.transcript = text; then(); return; }
     const reduce = st.settings.motion === 'reduce';
     const words = text.split(' ');
     st.ui.voice = 'listening'; st.ui.transcript = ''; st.ui.composer = false;
     emit('voice');
     let n = 0;
+    let finished = false;
     const finish = () => {
+      if (tok !== hearTok || finished) return;
+      finished = true; hearSkip = null;
       st.ui.voice = 'processing'; emit('voice');
-      setTimeout(() => { st.ui.voice = null; then(); }, reduce ? 300 : 900);
+      setTimeout(() => { if (tok !== hearTok) return; st.ui.voice = null; then(); }, reduce ? 300 : 900);
     };
+    // "Done" while the words are still coming: show them all and go on.
+    hearSkip = () => { clearInterval(streamTimer); st.ui.transcript = text; finish(); };
     if (reduce) { st.ui.transcript = text; emit('voice'); setTimeout(finish, 400); return; }
     streamTimer = setInterval(() => {
+      if (tok !== hearTok) { clearInterval(streamTimer); return; }
       n++; st.ui.transcript = words.slice(0, n).join(' ');
       emit('voice');
       if (n >= words.length) { clearInterval(streamTimer); setTimeout(finish, 500); }
     }, 140);
   }
+  function cancelVoice() {
+    hearTok++; hearSkip = null; clearInterval(streamTimer);
+    st.ui.voice = null; st.ui.transcript = ''; emit('voice');
+  }
+  function skipVoice() { if (hearSkip) hearSkip(); }
 
   /* ── Understanding typed or spoken text (simulated) ────── */
   const INTENTS = [
@@ -551,6 +567,7 @@ CHECKIN.engine = (function () {
     if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t); return; }
     if (!act) {
       st.ui.voice = null;
+      if (source === 'type') st.ui.composer = true;   // keep the box open so they can try again
       st.ui.error = { kind: 'notUnderstood', quote: t };
       emit();
       return;
@@ -1193,7 +1210,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
-    retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, setSetting,
+    retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };
 })();

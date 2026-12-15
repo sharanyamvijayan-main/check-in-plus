@@ -71,10 +71,17 @@ window.CHECKIN = window.CHECKIN || {};
       you: 'You',
       helperName: (h) => (h.name ? `${h.name} (helping)` : 'Helper'),
       helping: (h) => `Helping: ${h.name ? `${h.name}, ` : ''}${h.rel.toLowerCase()}`,
-      placeholder: 'Type a message',
+      placeholder: 'Type your answer or a question',
       send: 'Send',
       speak: 'Speak',
       stop: 'Stop',
+      typeInstead: 'Type instead',
+      closeType: 'Close',
+      voiceTitle: 'Listening…',
+      voiceReading: 'Reading what you said…',
+      voiceEmpty: 'Start talking. Your words will show here.',
+      voiceDone: 'Done',
+      voiceCancel: 'Cancel',
       focusPick: 'Tap what’s new or different below, or tell me.',
       changesTitle: `What’s changed since ${S.visit.lastVisit}`,
       updated: 'Updated',
@@ -130,7 +137,7 @@ window.CHECKIN = window.CHECKIN || {};
       hint: 'Choose a detail, or tell me what changed.',
       cancel: 'Never mind, it’s correct',
       editQuestion: (label) => `What is your new ${label.toLowerCase()}?`,
-      editHint: 'Enter it on the form or tell me.',
+      editHint: 'Type it in the box, or tap Speak and say it.',
       save: 'Save',
       cancelEdit: 'Cancel',
       saved: (label) => `Updated your ${label.toLowerCase()}.`,
@@ -529,7 +536,7 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* Chat · one open question first. One answer can fill many fields; then only what's unclear is asked.  NEW */
-    { id: 'chat.open', section: 'reason',
+    { id: 'chat.open', section: 'reason', freeText: true,
       eyebrow: 'What’s changed',
       question: (s) => (s.helper() ? `What’s changed for ${S.patient.first} since the last visit on ${S.visit.lastVisit}, and what brings them in today?`
         : `What’s changed since your last visit on ${S.visit.lastVisit}, and what brings you in today?`),
@@ -562,7 +569,7 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 3 · Who is the new emergency contact?  NEW */
-    { id: 'contact.ecWho', section: 'contact', clarify: true,
+    { id: 'contact.ecWho', section: 'contact', clarify: true, freeText: true,
       focus: ['contact.ecName', 'contact.ecRel', 'contact.ecPhone'],
       eyebrow: 'Emergency contact',
       question: 'Who is your new emergency contact?',
@@ -789,7 +796,7 @@ window.CHECKIN = window.CHECKIN || {};
         'insurance.company', 'insurance.plan', 'insurance.memberId', 'insurance.policyholder', 'insurance.group'],
       eyebrow: 'Your record',
       question: (s) => (s.v('contact.ecRel') === 'Daughter' ? 'Here are your details with your new emergency contact. Is everything else still correct?' : `Here are your details from ${S.visit.lastVisit}. Are they still correct?`),
-      hint: 'Tell me what’s changed, or tap it below. If something’s wrong, staff can fix it for you.',
+      hint: 'If anything changed, tap Something changed or tell me. If something’s wrong, staff can fix it for you.',
       answers: [
         { label: 'Yes, all correct', intent: 'yes', do: ['confirm'] },
         { label: 'Something changed', intent: 'change', do: ['update'] },
