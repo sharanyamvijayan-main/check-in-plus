@@ -592,7 +592,7 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .msg.ai.current { background: var(--page); border: 1px solid var(--line); border-radius: 16px; padding: calc(20px * var(--space)) 24px; box-shadow: 0 1px 3px rgba(11,37,64,.06); }
 .msg.ai.current .notice { margin-top: 8px; }
 .msg.ai.current .question { font-size: var(--fs-section); }
-.cleared { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: var(--fs-status); color: var(--muted); margin: 0; }
+.cleared { display: flex; gap: 8px; align-items: center; justify-content: flex-start; font-size: var(--fs-status); color: var(--muted); margin: 0; }
 .cleared svg { color: var(--done); }
 
 /* Record card inside the current message */
