@@ -350,6 +350,8 @@ CHECKIN.engine = (function () {
     if (chat && st.returnTo && !STEP[id].clarify && !STEP[id].final) id = st.returnTo;
     if (id === st.returnTo) st.returnTo = null;
     if (chat) for (const c of [cur.section, ...(cur.covers || [])]) if (c !== 'review') st.done[c] = true;
+    // Step list (form order): a section with nothing to ask is passed over, so it counts as done
+    if (chat) { const a = SEC_ORDER.indexOf(cur.listSec || cur.section), b = SEC_ORDER.indexOf(STEP[id].section); for (let k = a + 1; k < b; k++) if (SEC_ORDER[k] !== 'review') st.done[SEC_ORDER[k]] = true; }
     if (STEP[id].section !== cur.section) {
       st.done[cur.section] = true;
       for (const c of cur.covers || []) if (c !== STEP[id].section) st.done[c] = true;
@@ -1104,7 +1106,8 @@ CHECKIN.engine = (function () {
     if (st.submitted) return;
     const target = sec === 'review' ? 'review.submit' : firstStepOf(sec);
     if (!target || (STEP[st.stepId].section === sec && !st.ui.review)) { st.ui.review = false; emit('answer'); return; }
-    if (st.mode !== 'manual' && sec !== 'review' && STEP[st.stepId].section === 'review') st.returnTo = 'review.submit';
+    // Assistant: after changing an earlier section, come back to where you were
+    if (st.mode !== 'manual' && sec !== 'review') st.returnTo = STEP[st.stepId].section === 'review' ? 'review.submit' : (st.returnTo || st.stepId);
     st.stepId = target;
     st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.leadAge = 0;
     st.leadExtra = st.done[sec] && sec !== 'review' ? F.COPY.revisit : null;
@@ -1270,7 +1273,7 @@ CHECKIN.engine = (function () {
   /* Presets: fast-forward along the main path for screenshots and the state gallery. */
   const GOLDEN = {
     'welcome.start': 0, 'chat.who': 0, 'chat.helper': 0, 'chat.open': 's', 'contact.ecLast': ['edit', 'Lee'], 'contact.ecWho': 0,
-    'reason.onset': 's', 'symptoms.daily': 1, 'meds.unit': 0, 'meds.doses': 's', 'record.details': 2, 'insurance.group': 0,
+    'reason.onset': 's', 'symptoms.daily': 1, 'meds.unit': 0, 'meds.doses': 's', 'record.details': 0, 'contact.check': 0, 'insurance.check': 2, 'insurance.group': 0, 'allergies.check': 0,
     'history.confirm': 's', 'history.hospital': 0, 'allergies.conflict': 2, 'meds.ask': 0, 'meds.listen': ['s', 0], 'meds.unitB': 0, 'meds.dosesB': 's', 'meds.confirm': 0,
     'symptoms.falls': 0, 'symptoms.mood': 0, 'family.ask': 's', 'family.habits': 0, 'family.siblings': 0,
     'consents.agree': 0, 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,

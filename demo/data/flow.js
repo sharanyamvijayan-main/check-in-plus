@@ -118,6 +118,16 @@ window.CHECKIN = window.CHECKIN || {};
       handsFree: 'Hands-free is on',
       handsFreeHint: 'Listening after each question',
     },
+    /* Step list in the assistant (12/16)  NEW */
+    list: {
+      label: 'Check-in steps',
+      titles: { welcome: 'Getting started', personal: 'Personal information', contact: 'Contact', insurance: 'Insurance', reason: 'Reason for visit', symptoms: 'Symptoms and screening', history: 'Health history', allergies: 'Allergies', meds: 'Medications', family: 'Family and social history', consents: 'Consents and documents', review: 'Review and submit' },
+      stepOf: (n, of) => `Step ${n} of ${of}`,
+      change: 'Change',
+      notYet: 'Not started yet',
+      selfAnswering: `Answering: ${S.patient.first}`,
+      forStaff: (n) => `${n} for staff to check`,
+    },
     panelTitle: 'Check-in assistant',
     switchManual: 'Switch to manual check-in',
     speak: 'Speak your response',
@@ -562,7 +572,7 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* Chat · one open question first. One answer can fill many fields; then only what's unclear is asked.  NEW */
-    { id: 'chat.open', section: 'reason', freeText: true,
+    { id: 'chat.open', section: 'reason', listSec: 'welcome', freeText: true,
       eyebrow: 'What’s changed',
       question: (s) => (s.helper() ? `What’s changed for ${S.patient.first} since the last visit on ${S.visit.lastVisit}, and what brings them in today?`
         : `What’s changed since your last visit on ${S.visit.lastVisit}, and what brings you in today?`),
@@ -591,7 +601,7 @@ window.CHECKIN = window.CHECKIN || {};
           outcome: 'I found several possible updates from what you shared: reason for visit, 2 symptoms, 3 medicine changes, new emergency contact.',
           leadAfter: 'Let’s review them to make sure I understood correctly.' },
       ],
-      next: 'contact.ecLast',
+      next: 'record.details',
     },
 
     /* 3 · Who is the new emergency contact?  NEW */
@@ -601,7 +611,7 @@ window.CHECKIN = window.CHECKIN || {};
       question: 'Who is your new emergency contact?',
       hint: 'Tell me their name, how they’re related to you, and their phone number.',
       answers: [
-        { label: 'Keep my current contact', style: 'link', intent: 'no', do: ['confirm'], next: 'record.details' },
+        { label: 'Keep my current contact', style: 'link', intent: 'no', do: ['confirm'], next: 'insurance.check' },
       ],
       samples: [
         { text: 'My daughter Maya. Her number is 541-555-0110.',
@@ -629,7 +639,7 @@ window.CHECKIN = window.CHECKIN || {};
       ],
       // Typing a single word here is treated as the last name.
       understandsLastName: true,
-      next: 'reason.onset',
+      next: 'contact.check',
     },
 
     /* 4 · Group number unreadable (F-04) */
@@ -646,7 +656,7 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Retake photo', style: 'link', intent: 'retry', do: ['retake'], next: 'insurance.group' },
         notSure(),
       ],
-      next: 'history.confirm',
+      next: 'reason.onset',
     },
 
     /* 5 · When it started (F-05) */
@@ -682,7 +692,7 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'A lot, every day', do: [{ set: { 'symptoms.daily': { value: 'A lot, every day', status: 'said' } } }] },
         notSure(),
       ],
-      next: 'meds.unit',
+      next: 'symptoms.falls',
     },
 
     /* 6 · Falls  NEW · TO CONFIRM against the field inventory */
@@ -712,19 +722,19 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Nearly every day', do: [{ set: { 'symptoms.mood': { value: 'Nearly every day', status: 'said' } } }] },
         { label: 'I’d rather talk to my nurse', style: 'link', intent: 'unsure', do: ['unsure'] },
       ],
-      next: 'family.ask',
+      next: 'history.confirm',
     },
 
     /* 7–8 · Your health record: conditions, allergies, surgeries, hospital stays  NEW
      * One answer when nothing is new. Follow-ups only for what's missing or doesn't match. */
-    { id: 'history.confirm', section: 'history', covers: ['allergies'],
-      focus: ['history.cond1', 'history.cond2', 'history.cond3', 'history.surgery', 'history.hospital', 'allergies.penicillin', 'allergies.other'],
+    { id: 'history.confirm', section: 'history',
+      focus: ['history.cond1', 'history.cond2', 'history.cond3', 'history.surgery', 'history.hospital'],
       eyebrow: 'Your record',
       question: 'Next, let’s review your health history. Is anything missing or different from what’s shown here?',
-      hint: 'Tell me about anything new since your last visit: conditions, allergies, surgeries or hospital stays. Or tap “Something’s new or different” to update it.',
+      hint: 'Tell me about anything new since your last visit: conditions, surgeries or hospital stays. Or tap “Something’s new or different” to update it.',
       answers: [
         { label: (s) => (s.unlocked() ? 'Done with my health record' : 'No, nothing new'), intent: 'yes',
-          do: ['confirm', { fill: { 'history.surgery': 'None', 'history.hospital': 'None', 'allergies.other': 'No new allergies' } }] },
+          do: ['confirm', { fill: { 'history.surgery': 'None', 'history.hospital': 'None' } }] },
         { label: 'Something’s new or different', intent: 'change', do: [{ focusPick: 'history' }] },
         notSure(),
       ],
@@ -767,7 +777,22 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'No, not anymore', intent: 'no', do: [{ flag: ['allergies.penicillin'], to: 'nurse', note: 'You said it no longer applies. Your record is unchanged until your nurse reviews it.' }] },
         { label: 'I’m not sure', style: 'link', intent: 'unsure', do: [{ flag: ['allergies.penicillin'], to: 'nurse', note: 'You weren’t sure it still applies.' }] },
       ],
-      next: 'meds.ask',
+      next: 'allergies.check',
+    },
+
+    /* Allergies  NEW 12/16 (was part of history.confirm) */
+    { id: 'allergies.check', section: 'allergies',
+      focus: ['allergies.penicillin', 'allergies.other'],
+      eyebrow: 'Allergies',
+      question: 'Next, your allergies. Is anything missing or different from what’s shown here?',
+      hint: 'Tell me about any new allergies, or tap “Something’s new or different” to update the list.',
+      answers: [
+        { label: (s) => (s.unlocked() ? 'Done with allergies' : 'No, nothing new'), intent: 'yes',
+          do: (s) => (s.v('allergies.other') ? ['confirm'] : ['confirm', { fill: { 'allergies.other': 'No new allergies' } }]) },
+        { label: 'Something’s new or different', intent: 'change', do: [{ focusPick: 'history-allergy' }] },
+        notSure(),
+      ],
+      next: 'meds.unit',
     },
 
     /* 9 · Medications (F-09, before listening) */
@@ -777,11 +802,11 @@ window.CHECKIN = window.CHECKIN || {};
       question: (s) => (s.v('meds.vitaminD') ? 'Here’s your medication list, including the changes you reported. Does it match what you currently take?' : 'Are you taking your medicines as listed?'),
       hint: 'Tell me what changed and anything else you take, including vitamins. Or tap “Some things changed” to update the list.',
       answers: [
-        { label: (s) => (s.unlocked() ? 'Done with medicines' : s.v('meds.vitaminD') ? 'Yes, the list is right' : 'Yes, all as listed'), intent: 'yes', do: ['confirm'], next: 'symptoms.falls' },
+        { label: (s) => (s.unlocked() ? 'Done with medicines' : s.v('meds.vitaminD') ? 'Yes, the list is right' : 'Yes, all as listed'), intent: 'yes', do: ['confirm'], next: 'family.ask' },
         { label: 'Some things changed', intent: 'change', do: [{ focusPick: 'meds' }] },
         notSure(),
       ],
-      next: 'symptoms.falls',
+      next: 'family.ask',
     },
 
     /* 9 · Listening (F-09). The sample plays back a spoken answer. */
@@ -811,27 +836,37 @@ window.CHECKIN = window.CHECKIN || {};
     unitStep('meds.unitB', 'meds.dosesB'),
 
     /* 9 · Doses of the new medicines  NEW */
-    dosesStep('meds.doses', 'record.details'),
+    dosesStep('meds.doses', 'meds.ask'),
     dosesStep('meds.dosesB', 'meds.confirm'),
 
-    /* Record card · your details: personal information, contact and insurance together  NEW
-     * One answer confirms all three when nothing changed. */
-    { id: 'record.details', section: 'personal', covers: ['contact', 'insurance'],
-      focus: ['personal.legalFirst', 'personal.legalLast', 'personal.dob', 'personal.sex', 'personal.language', 'personal.interpreter', 'personal.preferred',
-        'contact.address', 'contact.phone', 'contact.email', 'contact.ecName', 'contact.ecRel', 'contact.ecPhone',
-        'insurance.company', 'insurance.plan', 'insurance.memberId', 'insurance.policyholder', 'insurance.group'],
-      eyebrow: 'Your record',
-      question: (s) => (s.v('contact.ecRel') === 'Daughter' ? 'Let’s review your details with your new emergency contact. Is anything else incorrect or out of date?' : 'Let’s review the information from your last visit. Is anything here incorrect or out of date?'),
+    /* Personal information (step list, form order 12/16). Contact and insurance follow as their own steps. */
+    { id: 'record.details', section: 'personal',
+      focus: ['personal.legalFirst', 'personal.legalLast', 'personal.dob', 'personal.sex', 'personal.language', 'personal.interpreter', 'personal.preferred'],
+      eyebrow: 'Personal information',
+      question: 'Let’s review your personal information from your last visit. Is anything here incorrect or out of date?',
       hint: 'If anything changed, tap Something changed or tell me. If something’s wrong, staff can fix it for you.',
       answers: [
         { label: 'All correct', intent: 'yes', do: ['confirm'] },
         { label: 'Something changed', intent: 'change', do: ['update'] },
-        { label: 'Scan my new insurance card', style: 'link', intent: 'retry', do: ['confirm', 'retake'], next: 'insurance.group' },
+        notSure(),
+      ],
+      next: 'contact.ecLast',
+    },
+
+    /* Contact  NEW 12/16 (was part of record.details) */
+    { id: 'contact.check', section: 'contact',
+      focus: ['contact.address', 'contact.phone', 'contact.email', 'contact.ecName', 'contact.ecRel', 'contact.ecPhone'],
+      eyebrow: 'Contact',
+      question: (s) => (s.v('contact.ecRel') === 'Daughter' ? 'Let’s review your contact information with your new emergency contact. Is anything else incorrect or out of date?' : 'Let’s review your contact information. Is anything here incorrect or out of date?'),
+      hint: 'If anything changed, tap Something changed or tell me.',
+      answers: [
+        { label: 'All correct', intent: 'yes', do: ['confirm'] },
+        { label: 'Something changed', intent: 'change', do: ['update'] },
         notSure(),
       ],
       updateRoutes: { 'contact.ecName': 'contact.ecWho' },
       samples: [
-        { text: 'My daughter Maya is my emergency contact now. Her number is 541-555-0110.',
+        { text: 'My daughter Maya is my emergency contact now. Her number is 541-555-0110.', when: (s) => s.v('contact.ecRel') !== 'Daughter',
           do: ['confirm', { set: {
             'contact.ecName':  { value: 'Maya (last name needed)', status: 'said', note: 'On record: Sam Lee (spouse). Staff will update your record after check-in.' },
             'contact.ecRel':   { value: 'Daughter', status: 'said' },
@@ -839,7 +874,22 @@ window.CHECKIN = window.CHECKIN || {};
           } }],
           next: 'contact.ecLast' },
       ],
-      next: 'history.confirm',
+      next: 'insurance.check',
+    },
+
+    /* Insurance  NEW 12/16 (was part of record.details) */
+    { id: 'insurance.check', section: 'insurance',
+      focus: ['insurance.company', 'insurance.plan', 'insurance.memberId', 'insurance.policyholder', 'insurance.group'],
+      eyebrow: 'Insurance',
+      question: 'Let’s review your insurance information. Is anything here incorrect or out of date?',
+      hint: 'If you have a new insurance card, you can scan it.',
+      answers: [
+        { label: 'All correct', intent: 'yes', do: ['confirm'] },
+        { label: 'Something changed', intent: 'change', do: ['update'] },
+        { label: 'Scan my new insurance card', style: 'link', intent: 'retry', do: ['confirm', 'retake'], next: 'insurance.group' },
+        notSure(),
+      ],
+      next: 'reason.onset',
     },
 
     /* 9 · Confirm the list (F-10) */

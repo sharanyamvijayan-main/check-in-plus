@@ -548,7 +548,7 @@ CHECKIN.ui = (function () {
       : view === 'manual' && !step.final ? `<button class="linkbtn" data-act="assistantOn" data-k="on">${esc(C.card.useAssistant)}</button>` : '';
     return `<header class="topbar">
       <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} on ${S.visit.day} at ${S.visit.time}`)}</span></div>
-      ${view === 'chat' ? phasesHTML(step) : '<div class="tspace"></div>'}
+      <div class="tspace"></div>
       <div class="tright">
         ${h && view === 'chat' ? `<span class="helping">${esc(C.chat.helping(h))}</span>` : ''}
         ${switcher}
@@ -640,14 +640,14 @@ CHECKIN.ui = (function () {
     }
     return { top: questionBlock(step.eyebrow, note || val(step.question), note ? null : val(step.hint), crop + consent),
       // Once editing is open, "Something changed" has done its job
-      bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.intent === 'change' && ['meds.ask', 'history.confirm'].includes(step.id) && E.H.unlocked()) };
+      bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.intent === 'change' && ['meds.ask', 'history.confirm', 'allergies.check'].includes(step.id) && E.H.unlocked()) };
   }
 
   function recordCardHTML(step) {
     const st = E.state;
     const sub = st.ui.sub;
     if (st.ui.camera) return '';
-    const locked = st.mode !== 'manual' && !E.H.unlocked() && ['meds.ask', 'history.confirm'].includes(step.id);
+    const locked = st.mode !== 'manual' && !E.H.unlocked() && ['meds.ask', 'history.confirm', 'allergies.check'].includes(step.id);
     const wrap = (inner, head) => `<div class="rcard ${locked ? 'locked' : ''}">${head ? `<div class="rhead">${head}</div>` : ''}${inner}</div>`;
     if (step.final) return wrap(doneScreenHTML());
     if (st.ui.review) return wrap(`<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`);
@@ -658,7 +658,8 @@ CHECKIN.ui = (function () {
     }
     const head = `<span>${esc(C.card.fromVisit)}</span>`;
     if (['meds.ask', 'meds.listen', 'meds.confirm'].includes(step.id)) return wrap(medsHTML(step), head);
-    if (step.id === 'history.confirm') return wrap(historyHTML(step, { allergies: true }), head);
+    if (step.id === 'history.confirm') return wrap(historyHTML(step), head);
+    if (step.id === 'allergies.check') return wrap(historyHTML(step, { only: 'allergy' }), head);
     if (step.id === 'history.hospital') return wrap(historyHTML(step, { only: 'hospital' }));
     if (step.id === 'allergies.conflict') return wrap(historyHTML(step, { only: 'allergy' }), head);
     if (step.section === 'family') return wrap(familyHTML(step));
@@ -745,13 +746,13 @@ CHECKIN.ui = (function () {
     if (step.final || st.ui.camera || (sub && sub.type === 'edit')) return false;
     return !!(step.freeText || st.ui.composer || st.ui.draft);
   }
-  function composerHTML(step, bar) {
+  function composerHTML(step, bar, inline) {
     const st = E.state;
     const sub = st.ui.sub;
     let samples = '';
     if (step.samples && !sub && !st.ui.review && !st.ui.camera && !['processing', 'listening', 'heard', 'confirm'].includes(st.ui.voice)) {
-      samples = `<div class="samples">${step.samples.map((sm, i) =>
-        `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`).join('')}</div>`;
+      samples = `<div class="samples">${step.samples.map((sm, i) => (sm.when && !sm.when(E.H) ? '' :
+        `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`)).join('')}</div>`;
     }
     const closable = !step.freeText && st.ui.composer;
     const input = showTyping(step) ? `<form class="chatin" data-form="composer">
@@ -761,6 +762,7 @@ CHECKIN.ui = (function () {
         ${closable ? `<button type="button" class="linkbtn closetype" data-act="closeComposer" data-k="closetype">${esc(C.chat.closeType)}</button>` : ''}
       </form>` : '';
     const typedReading = st.ui.voice === 'processing' && !window.__spoken ? `<p class="processing" role="status"><span class="spin"></span>${esc(C.processing)}</p>` : '';
+    if (inline) return `<div class="cin inline">${typedReading}${samples}<div class="quick">${bar}</div>${input}</div>`;
     return `<div class="composer-wrap"><div class="cin">${typedReading}${samples}<div class="quick">${bar}</div>${input}</div>${micDockHTML(step)}</div>`;
   }
 
@@ -813,14 +815,58 @@ CHECKIN.ui = (function () {
     </div></div>`;
   }
 
+  /* Step list (12/16): the intake form's sections in order, centred, each with an icon.
+   * Finished sections are grayed above (tap to change), the current one is open with its
+   * question and answers together, later ones are grayed below. */
+  const SEC_ICON = { welcome: 'chat', personal: 'user', contact: 'phone', insurance: 'card', reason: 'clipboard', symptoms: 'pulse',
+    history: 'heart', allergies: 'allergy', meds: 'pill', family: 'staff', consents: 'sign', review: 'listcheck' };
+  function stepListHTML(step) {
+    const st = E.state;
+    const L = C.list;
+    const order = E.SEC_ORDER;
+    const curSec = step.listSec || step.section;
+    const total = order.length;
+    const title = (id) => (L.titles[id] || E.SEC[id].title);
+    const summary = (id) => {
+      if (id === 'welcome') { const h = E.H.helper(); return h ? C.chat.helping(h) : L.selfAnswering; }
+      const sec = E.SEC[id];
+      const flags = E.flagged().filter((x) => x.sec === id).length;
+      let s = ''; try { s = sec.summary ? sec.summary(E.H) : ''; } catch (e) { s = ''; }
+      return [s, flags ? L.forStaff(flags) : ''].filter(Boolean).join(' · ');
+    };
+    const rows = order.map((id, i) => `<li class="sli">${rowHTML(id, i)}</li>`).join('');
+    function rowHTML(id, i) {
+      const n = i + 1;
+      const ic = `<span class="sic">${I(SEC_ICON[id] || 'check')}</span>`;
+      if (id === curSec) {
+        const entry = [...st.chat].reverse().find((e) => e.role === 'a') || null;
+        const c = currentMsgHTML(step, entry);
+        const said = st.leadQuote ? `<p class="said">${esc(st.leadQuote)}</p>` : '';
+        return `<section class="scur" id="cur-sec" aria-labelledby="sec-h">
+          <div class="shead"><span class="sdot now">${step.final ? I('check') : n}</span>${ic}<h2 id="sec-h">${esc(title(id))}</h2><span class="sn">${esc(L.stepOf(n, total))}</span></div>
+          ${said}${c.html}${composerHTML(step, c.bar, true)}
+        </section>`;
+      }
+      if (st.done[id]) {
+        const sum = summary(id);
+        const body = `<span class="sdot done">${I('check')}</span>${ic}<span class="stx"><span class="st">${esc(title(id))}</span>${sum ? `<span class="ss">${esc(sum)}</span>` : ''}</span>`;
+        // Getting started can't be reopened (it would restart the check-in); the rest can be changed
+        if (id === 'welcome' || step.final) return `<div class="srow2 done">${body}</div>`;
+        return `<button class="srow2 done" data-act="jump" data-id="${id}" data-k="sl-${id}">${body}<span class="chg">${esc(L.change)}<span class="sr-only"> ${esc(title(id))}</span></span></button>`;
+      }
+      return `<div class="srow2 upcoming"><span class="sdot">${n}</span>${ic}<span class="stx"><span class="st">${esc(title(id))}</span></span><span class="sr-only">${esc(L.notYet)}</span></div>`;
+    }
+    const cleared = step.final && st.tempCleared ? `<p class="cleared">${I('check')}<span>${esc(C.chat.cleared)}</span></p>` : '';
+    return `${cleared}<ol class="slist" aria-label="${esc(L.label)}">${rows}</ol>`;
+  }
+
   function chatHTML() {
     const step = E.cur();
-    const t = threadHTML(step);
-    return `<div class="chatv">
+    return `<div class="chatv listv">
       ${topbarHTML('chat')}
       <div class="subbar"><div class="sbin">${stepNavHTML()}${E.liveOn() ? `<span class="badge live" title="${esc(C.liveNote)}">${esc(C.liveBadge)}</span>` : `<span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span>`}</div></div>
-      <div class="scroll thread" data-scroll="thread"><div class="tcol" aria-live="off">${t.html}</div></div>
-      ${composerHTML(step, t.bar)}
+      <div class="scroll thread" data-scroll="thread"><div class="slwrap" aria-live="off">${stepListHTML(step)}</div></div>
+      ${micDockHTML(step)}
       ${voiceOverlayHTML()}
     </div>`;
   }
@@ -952,7 +998,7 @@ CHECKIN.ui = (function () {
     const grew = st.chat.length !== lastChatLen;
     lastChatLen = st.chat.length;
     if (th && (grew || stepChanged || reason === 'preset')) {
-      const cm = th.querySelector('#cur-msg');
+      const cm = th.querySelector('#cur-sec') || th.querySelector('#cur-msg');
       if (cm && getComputedStyle(th).overflowY === 'visible') window.scrollTo(0, Math.max(0, cm.getBoundingClientRect().top + window.scrollY - 12));
       else if (cm) th.scrollTop = Math.max(0, cm.offsetTop - 12);
     }

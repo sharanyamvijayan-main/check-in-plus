@@ -110,15 +110,17 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - **Questions**
     - *Text:* Ask staff at any time. For an emergency, call 911.
 
-## 3. Progress bar (top of the assistant screen)
+## 3. Step list (the assistant screen)
 
-1. Start  ·  2. Changes since last visit  ·  3. Review your information  ·  4. Additional health questions  ·  5. Documents and permissions  ·  6. Review and submit
+*The form sections in order, each with an icon. Finished ones are grayed above, the current one is open, later ones are grayed below.*
+
+1. Getting started  ·  2. Personal information  ·  3. Contact  ·  4. Insurance  ·  5. Reason for visit  ·  6. Symptoms and screening  ·  7. Health history  ·  8. Allergies  ·  9. Medications  ·  10. Family and social history  ·  11. Consents and documents  ·  12. Review and submit
 
 ## 4. The assistant conversation, step by step
 
 *In the order a patient goes through them. Steps marked “Only when needed” are skipped unless an earlier answer calls for them. “Choices” are the buttons in the answer area; “Links” are the smaller text links under them. “Sample answer” is the demo-only chip that stands in for speaking.*
 
-### Start
+### Getting started
 
 #### 4.1 Welcome · `welcome.start`
 *not shown on screen: the choice screen in section 2 replaces this wording*
@@ -153,8 +155,6 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Other family or friend
 - **Sample answer (demo):** “I’m Alex, Jordan’s son.”
 
-### Changes since last visit
-
 #### 4.4 What’s changed · `chat.open`
 *text box shown: needs your own words*
 
@@ -172,7 +172,21 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - *Record note:* On your record: 20 mg, twice a day. You said “40.”
   - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
 
-#### 4.5 Emergency contact · `contact.ecLast`
+### Personal information
+
+#### 4.5 Personal information · `record.details`
+
+- **Question:** Let’s review your personal information from your last visit. Is anything here incorrect or out of date?
+- **Hint:** If anything changed, tap Something changed or tell me. If something’s wrong, staff can fix it for you.
+- **Choices:**
+  - All correct
+  - Something changed
+- **Links:**
+  - I’m not sure
+
+### Contact
+
+#### 4.6 Emergency contact · `contact.ecLast`
 *Only when needed · follow-up question*
 
 - **Question:** You mentioned Maya as your new emergency contact. What’s her last name?
@@ -183,70 +197,42 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Notes that can appear on the record after an answer:**
   - Last name still needed. The front desk will ask.
 
-#### 4.6 When it started · `reason.onset`
-*Only when needed · follow-up question*
+#### 4.7 Contact · `contact.check`
 
-- **Question:** When did you first notice the shaking getting worse?
-- **Hint:** This helps Dr. Ana Ortiz understand how it has changed.
-- **Note:** Also added to Symptoms and screening.
+- **Question:** Let’s review your contact information. Is anything here incorrect or out of date?
+- **Hint:** If anything changed, tap Something changed or tell me.
 - **Choices:**
-  - A few weeks ago
-  - A few months ago
+  - All correct
+  - Something changed
 - **Links:**
   - I’m not sure
-- **Sample answer (demo):** “About two months ago.”
+- **Sample answer (demo):** “My daughter Maya is my emergency contact now. Her number is 541-555-0110.”
+  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
 
-#### 4.7 Daily life · `symptoms.daily`
-*Only when needed · follow-up question*
+#### 4.8 Emergency contact · `contact.ecWho`
+*only if you pick the choice that leads here · follow-up question · text box shown: needs your own words*
 
-- **Question:** How much does the shaking get in the way of everyday things, like dressing or eating?
-- **Choices:**
-  - A little, now and then
-  - Some, most days
-  - A lot, every day
+- **Question:** Who is your new emergency contact?
+- **Hint:** Tell me their name, how they’re related to you, and their phone number.
 - **Links:**
-  - I’m not sure
+  - Keep my current contact
+- **Sample answer (demo):** “My daughter Maya. Her number is 541-555-0110.”
+  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
 
-#### 4.8 Propranolol · `meds.unit`
-*Only when needed · follow-up question*
+### Insurance
 
-- **Question:** You mentioned taking “40” of propranolol. Did you mean 40 mg?
-- **Hint:** Your record lists 20 mg. Please confirm the dose you currently take. Your care team will review any difference.
-- **Choices:**
-  - Yes, 40 mg
-  - No, a different dose
-- **Links:**
-  - I’m not sure
-- **Notes that can appear on the record after an answer:**
-  - On your record: 20 mg, twice a day. How often you take it now wasn’t given.
-  - On your record: 20 mg. You weren’t sure of the new dose.
+#### 4.9 Insurance · `insurance.check`
 
-#### 4.9 New medicines · `meds.doses`
-*Only when needed · follow-up question*
-
-- **Question:** How much vitamin D and ibuprofen do you take?
-- **Hint:** Check the bottles if you have them with you.
-- **Links:**
-  - I’m not sure
-- **Sample answer (demo):** “A thousand units of vitamin D. The ibuprofen is 200, I think.”
-  - *Record note:* You said “I think 200.”
-
-### Review your information
-
-#### 4.10 Your record · `record.details`
-
-- **Question:** Let’s review the information from your last visit. Is anything here incorrect or out of date?
-- **Hint:** If anything changed, tap Something changed or tell me. If something’s wrong, staff can fix it for you.
+- **Question:** Let’s review your insurance information. Is anything here incorrect or out of date?
+- **Hint:** If you have a new insurance card, you can scan it.
 - **Choices:**
   - All correct
   - Something changed
 - **Links:**
   - Scan my new insurance card
   - I’m not sure
-- **Sample answer (demo):** “My daughter Maya is my emergency contact now. Her number is 541-555-0110.”
-  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
 
-#### 4.11 Group number · `insurance.group`
+#### 4.10 Group number · `insurance.group`
 *only if you pick the choice that leads here · follow-up question*
 
 - **Before the question:** Your insurance plan and member ID match the information on file.
@@ -259,20 +245,62 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Retake photo
   - I’m not sure
 
-#### 4.12 Emergency contact · `contact.ecWho`
-*only if you pick the choice that leads here · follow-up question · text box shown: needs your own words*
+### Reason for visit
 
-- **Question:** Who is your new emergency contact?
-- **Hint:** Tell me their name, how they’re related to you, and their phone number.
+#### 4.11 When it started · `reason.onset`
+*Only when needed · follow-up question*
+
+- **Question:** When did you first notice the shaking getting worse?
+- **Hint:** This helps Dr. Ana Ortiz understand how it has changed.
+- **Note:** Also added to Symptoms and screening.
+- **Choices:**
+  - A few weeks ago
+  - A few months ago
 - **Links:**
-  - Keep my current contact
-- **Sample answer (demo):** “My daughter Maya. Her number is 541-555-0110.”
-  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
+  - I’m not sure
+- **Sample answer (demo):** “About two months ago.”
 
-#### 4.13 Your record · `history.confirm`
+### Symptoms and screening
+
+#### 4.12 Daily life · `symptoms.daily`
+*Only when needed · follow-up question*
+
+- **Question:** How much does the shaking get in the way of everyday things, like dressing or eating?
+- **Choices:**
+  - A little, now and then
+  - Some, most days
+  - A lot, every day
+- **Links:**
+  - I’m not sure
+
+#### 4.13 Falls · `symptoms.falls`
+
+- **Question:** Have you fallen in the past year?
+- **Hint:** We ask everyone at yearly visits.
+- **Choices:**
+  - No falls
+  - Yes, I’ve fallen
+- **Links:**
+  - I’m not sure
+
+#### 4.14 Mood · `symptoms.mood`
+
+- **Question:** Over the past 2 weeks, how often have you felt down or lost interest in things?
+- **Hint:** We ask everyone at yearly visits. Your answer goes only to your care team.
+- **Choices:**
+  - Not at all
+  - Several days
+  - More than half the days
+  - Nearly every day
+- **Links:**
+  - I’d rather talk to my nurse
+
+### Health history
+
+#### 4.15 Your record · `history.confirm`
 
 - **Question:** Next, let’s review your health history. Is anything missing or different from what’s shown here?
-- **Hint:** Tell me about anything new since your last visit: conditions, allergies, surgeries or hospital stays. Or tap “Something’s new or different” to update it.
+- **Hint:** Tell me about anything new since your last visit: conditions, surgeries or hospital stays. Or tap “Something’s new or different” to update it.
 - **Choices:**
   - No, nothing new
   - Something’s new or different
@@ -281,7 +309,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Sample answer (demo):** “Nothing new, but I had carpal tunnel surgery on my right wrist in 2019. And I don’t have any allergies.”
   - *Record note:* You said “no allergies,” but your record lists this one.
 
-#### 4.14 Hospital stays · `history.hospital`
+#### 4.16 Hospital stays · `history.hospital`
 *Only when needed · follow-up question*
 
 - **Question:** Apart from that surgery, have you stayed overnight in a hospital?
@@ -291,7 +319,9 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Links:**
   - I don’t remember
 
-#### 4.15 Penicillin · `allergies.conflict`
+### Allergies
+
+#### 4.17 Penicillin · `allergies.conflict`
 *Only when needed · follow-up question*
 
 - **Question:** Your record lists a penicillin allergy that caused hives, but you said you have no allergies. Does this allergy still apply to you?
@@ -305,144 +335,19 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - You said it no longer applies. Your record is unchanged until your nurse reviews it.
   - You weren’t sure it still applies.
 
-#### 4.16 Your medicines · `meds.ask`
+#### 4.18 Allergies · `allergies.check`
 
-- **Question:** Here’s your medication list, including the changes you reported. Does it match what you currently take?
-- **Hint:** Tell me what changed and anything else you take, including vitamins. Or tap “Some things changed” to update the list.
+- **Question:** Next, your allergies. Is anything missing or different from what’s shown here?
+- **Hint:** Tell me about any new allergies, or tap “Something’s new or different” to update the list.
 - **Choices:**
-  - Yes, the list is right
-  - Some things changed
+  - No, nothing new
+  - Something’s new or different
 - **Links:**
   - I’m not sure
 
-### Additional health questions
+### Medications
 
-#### 4.17 Falls · `symptoms.falls`
-
-- **Question:** Have you fallen in the past year?
-- **Hint:** We ask everyone at yearly visits.
-- **Choices:**
-  - No falls
-  - Yes, I’ve fallen
-- **Links:**
-  - I’m not sure
-
-#### 4.18 Mood · `symptoms.mood`
-
-- **Question:** Over the past 2 weeks, how often have you felt down or lost interest in things?
-- **Hint:** We ask everyone at yearly visits. Your answer goes only to your care team.
-- **Choices:**
-  - Not at all
-  - Several days
-  - More than half the days
-  - Nearly every day
-- **Links:**
-  - I’d rather talk to my nurse
-
-#### 4.19 Family and social history · `family.ask`
-
-- **Question:** Do either of your parents or any siblings have health conditions you’d like to report?
-- **Choices:**
-  - None that I know of
-- **Links:**
-  - I’m not sure
-- **Sample answer (demo):** “My mom had type 2 diabetes and my dad had a heart attack at 60. I quit smoking about 15 years ago, and I have a glass of wine on weekends.”
-  - *And:* 4 answers added from one reply.
-
-#### 4.20 Smoking and alcohol · `family.habits`
-*only if you pick the choice that leads here · Only when needed · follow-up question*
-
-- **Question:** Do you smoke or drink alcohol?
-- **Hint:** Include anything you used to do.
-- **Choices:**
-  - Neither
-- **Links:**
-  - I’d rather not say
-
-#### 4.21 Brothers or sisters · `family.siblings`
-*Only when needed · follow-up question*
-
-- **Question:** Do any of your brothers or sisters have health conditions?
-- **Choices:**
-  - None that I know of
-- **Links:**
-  - I don’t have siblings
-
-### Documents and permissions
-
-#### 4.22 Consents and documents · `consents.agree`
-
-- **Question:** Do you agree to these documents?
-- **Hint:** One answer covers all four. Open any of them to read it first. The assistant can explain them, but only you can agree.
-  - *If someone is helping:* Only Jordan can agree to these. Jordan, tap “I agree” or say it. One answer covers all four.
-- **Documents listed:**
-  - {"fid":"consents.privacy","doc":"privacy","text":"How Riverbend uses and protects your health information. You’re confirming you’ve read it."}
-  - {"fid":"consents.treatment","doc":"treatment","text":"You agree to be examined and treated at today’s visit. You can still say no to any test or treatment."}
-  - {"fid":"consents.financial","doc":"financial","text":"You agree to pay costs your insurance doesn’t cover, such as copays. Staff can explain your options."}
-  - {"fid":"consents.release","doc":"release","text":"Riverbend can share the health information needed for your care and billing with your insurance and other providers treating you."}
-- **Choices:**
-  - I agree to all 4
-  - I have a question first
-
-#### 4.23 Advance directive · `consents.directive`
-*consent*
-
-- **Question:** Do you have an advance directive?
-- **Choices:**
-  - Yes, I have one
-  - No, I don’t
-- **Links:**
-  - I’d like information about it
-- **Notes that can appear on the record after an answer:**
-  - Would like information.
-
-#### 4.24 Behavioral health sharing · `consents.behavioral`
-*consent*
-
-- **Question:** Can your behavioral health providers see your records from this clinic?
-- **Hint:** This one is optional. Saying no doesn’t affect your care.
-- **Choices:**
-  - Yes, share them
-  - No, don’t share
-- **Links:**
-  - Ask staff a question
-
-### Review and submit
-
-#### 4.25 Review and submit · `review.submit`
-
-- **Before the question:** All sections checked.
-- **Question:** You’re ready to review your check‑in. Please check your answers and any reported changes before submitting.
-- **Hint:** Here’s what changed since your last visit. Everything else is the same.
-- **Choices:**
-  - Submit to Riverbend
-  - Review a section first
-
-#### 4.26 Next step · `done`
-*last screen*
-
-- **Before the question:** Demo check-in complete.
-- **Question:** No information has been sent to Riverbend.
-- **Hint:** You can review the summary or finish.
-- **Choices:**
-  - Done
-  - View my answers
-
-### Steps in the code that the current flow never reaches
-
-*Older or alternate versions. They never show in the demo right now, so you can skip them, or tell me to delete them.*
-
-#### 4.27 Medications · `meds.listen`
-
-- **Question:** Are you taking your medicines as listed?
-- **Hint:** Tell me what changed and anything else you take, including vitamins.
-- **Caption:** From your clinic record. Updating as you speak.
-- **Choices:**
-  - I’m done
-- **Sample answer (demo):** “I’m taking 40 of propranolol now, not 20. And I take vitamin D every morning, and ibuprofen sometimes for my wrist.”
-  - *Record note:* On your record: 20 mg, twice a day. You said “40.”
-
-#### 4.28 Propranolol · `meds.unitB`
+#### 4.19 Propranolol · `meds.unit`
 *Only when needed · follow-up question*
 
 - **Question:** You mentioned taking “40” of propranolol. Did you mean 40 mg?
@@ -456,7 +361,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - On your record: 20 mg, twice a day. How often you take it now wasn’t given.
   - On your record: 20 mg. You weren’t sure of the new dose.
 
-#### 4.29 New medicines · `meds.dosesB`
+#### 4.20 New medicines · `meds.doses`
 *Only when needed · follow-up question*
 
 - **Question:** How much vitamin D and ibuprofen do you take?
@@ -466,7 +371,146 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Sample answer (demo):** “A thousand units of vitamin D. The ibuprofen is 200, I think.”
   - *Record note:* You said “I think 200.”
 
-#### 4.30 Medications · `meds.confirm`
+#### 4.21 Your medicines · `meds.ask`
+
+- **Question:** Here’s your medication list, including the changes you reported. Does it match what you currently take?
+- **Hint:** Tell me what changed and anything else you take, including vitamins. Or tap “Some things changed” to update the list.
+- **Choices:**
+  - Yes, the list is right
+  - Some things changed
+- **Links:**
+  - I’m not sure
+
+### Family and social history
+
+#### 4.22 Family and social history · `family.ask`
+
+- **Question:** Do either of your parents or any siblings have health conditions you’d like to report?
+- **Choices:**
+  - None that I know of
+- **Links:**
+  - I’m not sure
+- **Sample answer (demo):** “My mom had type 2 diabetes and my dad had a heart attack at 60. I quit smoking about 15 years ago, and I have a glass of wine on weekends.”
+  - *And:* 4 answers added from one reply.
+
+#### 4.23 Smoking and alcohol · `family.habits`
+*only if you pick the choice that leads here · Only when needed · follow-up question*
+
+- **Question:** Do you smoke or drink alcohol?
+- **Hint:** Include anything you used to do.
+- **Choices:**
+  - Neither
+- **Links:**
+  - I’d rather not say
+
+#### 4.24 Brothers or sisters · `family.siblings`
+*Only when needed · follow-up question*
+
+- **Question:** Do any of your brothers or sisters have health conditions?
+- **Choices:**
+  - None that I know of
+- **Links:**
+  - I don’t have siblings
+
+### Consents and documents
+
+#### 4.25 Consents and documents · `consents.agree`
+
+- **Question:** Do you agree to these documents?
+- **Hint:** One answer covers all four. Open any of them to read it first. The assistant can explain them, but only you can agree.
+  - *If someone is helping:* Only Jordan can agree to these. Jordan, tap “I agree” or say it. One answer covers all four.
+- **Documents listed:**
+  - {"fid":"consents.privacy","doc":"privacy","text":"How Riverbend uses and protects your health information. You’re confirming you’ve read it."}
+  - {"fid":"consents.treatment","doc":"treatment","text":"You agree to be examined and treated at today’s visit. You can still say no to any test or treatment."}
+  - {"fid":"consents.financial","doc":"financial","text":"You agree to pay costs your insurance doesn’t cover, such as copays. Staff can explain your options."}
+  - {"fid":"consents.release","doc":"release","text":"Riverbend can share the health information needed for your care and billing with your insurance and other providers treating you."}
+- **Choices:**
+  - I agree to all 4
+  - I have a question first
+
+#### 4.26 Advance directive · `consents.directive`
+*consent*
+
+- **Question:** Do you have an advance directive?
+- **Choices:**
+  - Yes, I have one
+  - No, I don’t
+- **Links:**
+  - I’d like information about it
+- **Notes that can appear on the record after an answer:**
+  - Would like information.
+
+#### 4.27 Behavioral health sharing · `consents.behavioral`
+*consent*
+
+- **Question:** Can your behavioral health providers see your records from this clinic?
+- **Hint:** This one is optional. Saying no doesn’t affect your care.
+- **Choices:**
+  - Yes, share them
+  - No, don’t share
+- **Links:**
+  - Ask staff a question
+
+### Review and submit
+
+#### 4.28 Review and submit · `review.submit`
+
+- **Before the question:** All sections checked.
+- **Question:** You’re ready to review your check‑in. Please check your answers and any reported changes before submitting.
+- **Hint:** Here’s what changed since your last visit. Everything else is the same.
+- **Choices:**
+  - Submit to Riverbend
+  - Review a section first
+
+#### 4.29 Next step · `done`
+*last screen*
+
+- **Before the question:** Demo check-in complete.
+- **Question:** No information has been sent to Riverbend.
+- **Hint:** You can review the summary or finish.
+- **Choices:**
+  - Done
+  - View my answers
+
+### Steps in the code that the current flow never reaches
+
+*Older or alternate versions. They never show in the demo right now, so you can skip them, or tell me to delete them.*
+
+#### 4.30 Medications · `meds.listen`
+
+- **Question:** Are you taking your medicines as listed?
+- **Hint:** Tell me what changed and anything else you take, including vitamins.
+- **Caption:** From your clinic record. Updating as you speak.
+- **Choices:**
+  - I’m done
+- **Sample answer (demo):** “I’m taking 40 of propranolol now, not 20. And I take vitamin D every morning, and ibuprofen sometimes for my wrist.”
+  - *Record note:* On your record: 20 mg, twice a day. You said “40.”
+
+#### 4.31 Propranolol · `meds.unitB`
+*Only when needed · follow-up question*
+
+- **Question:** You mentioned taking “40” of propranolol. Did you mean 40 mg?
+- **Hint:** Your record lists 20 mg. Please confirm the dose you currently take. Your care team will review any difference.
+- **Choices:**
+  - Yes, 40 mg
+  - No, a different dose
+- **Links:**
+  - I’m not sure
+- **Notes that can appear on the record after an answer:**
+  - On your record: 20 mg, twice a day. How often you take it now wasn’t given.
+  - On your record: 20 mg. You weren’t sure of the new dose.
+
+#### 4.32 New medicines · `meds.dosesB`
+*Only when needed · follow-up question*
+
+- **Question:** How much vitamin D and ibuprofen do you take?
+- **Hint:** Check the bottles if you have them with you.
+- **Links:**
+  - I’m not sure
+- **Sample answer (demo):** “A thousand units of vitamin D. The ibuprofen is 200, I think.”
+  - *Record note:* You said “I think 200.”
+
+#### 4.33 Medications · `meds.confirm`
 *Only when needed · follow-up question*
 
 - **Question:** Is this list of 3 medicines correct?
@@ -671,6 +715,27 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `closeSections` Close
 - `handsFree` Hands-free is on
 - `handsFreeHint` Listening after each question
+
+### `list`
+- `label` Check-in steps
+- `titles`
+  - `welcome` Getting started
+  - `personal` Personal information
+  - `contact` Contact
+  - `insurance` Insurance
+  - `reason` Reason for visit
+  - `symptoms` Symptoms and screening
+  - `history` Health history
+  - `allergies` Allergies
+  - `meds` Medications
+  - `family` Family and social history
+  - `consents` Consents and documents
+  - `review` Review and submit
+- `stepOf` Step [n] of [of]
+- `change` Change
+- `notYet` Not started yet
+- `selfAnswering` Answering: Jordan
+- `forStaff` [n] for staff to check
 
 ### `heard`
 - `title` Does this match what you meant?

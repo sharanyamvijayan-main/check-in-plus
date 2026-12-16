@@ -20,9 +20,12 @@ CHECKIN.presets = (function () {
   add('Main path', 'f06', 'Clarifying: daily life', 'symptoms.daily');
   add('Main path', 'f07', 'Clarifying: never assume the unit', 'meds.unit');
   add('Main path', 'f08', 'Clarifying: vitamin D dose', 'meds.doses');
-  add('Main path', 'f09', 'Your record: details, contact, insurance', 'record.details');
+  add('Main path', 'f09', 'Personal information', 'record.details');
+  add('Main path', 'f09b', 'Contact, with the new emergency contact', 'contact.check');
+  add('Main path', 'f09c', 'Insurance', 'insurance.check');
   add('Main path', 'f10', 'Insurance: group number unreadable', 'insurance.group');
-  add('Main path', 'f11', 'Your health record, with allergies', 'history.confirm');
+  add('Main path', 'f11', 'Health history', 'history.confirm');
+  add('Main path', 'f11b', 'Allergies', 'allergies.check');
   add('Main path', 'f12', 'Clarifying: hospital stays', 'history.hospital');
   add('Main path', 'f13', 'Allergies: doesn’t match record', 'allergies.conflict');
   add('Main path', 'f14', 'Medicines: what you said, ready to confirm', 'meds.ask');

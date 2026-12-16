@@ -249,3 +249,44 @@ p, .hint, .lead { text-wrap: pretty; }
 :root[data-text="150"] .agree .agact .fine, :root[data-text="200"] .agree .agact .fine { display: none; }
 :root[data-text="150"] .agree .agact, :root[data-text="200"] .agree .agact { padding: 10px 20px 12px; }
 :root[data-text="200"] .agree .agact .btns { gap: 8px; }
+
+/* ── Step list in the assistant (12/16): form sections, centred, icons; done above, open now, later below ── */
+.listv .slwrap { max-width: 800px; margin: 0 auto; padding: 20px 20px 160px; }
+.slist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sli { margin: 0; }
+.srow2 { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; border-radius: var(--radius); background: none; font: inherit; color: var(--muted); text-align: left; }
+.srow2 .stx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.srow2 .st { font-weight: 600; color: inherit; }
+.srow2 .ss { font-size: var(--fs-status); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow2.upcoming { opacity: .6; }
+.srow2.done { color: var(--muted); }
+button.srow2.done { cursor: pointer; }
+button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
+.srow2 .chg { flex: none; color: var(--action); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; font-size: var(--fs-status); }
+.sdot { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line-strong); font-size: .8125rem; font-weight: 700; color: var(--muted); background: var(--page); }
+.sdot svg { width: 15px; height: 15px; stroke-width: 3; }
+.sdot.done { background: var(--done); border-color: var(--done); color: #fff; }
+.sdot.now { background: var(--ink); border-color: var(--ink); color: var(--page); }
+.sic { flex: none; display: grid; place-items: center; width: 1.75rem; color: inherit; }
+.sic svg { width: 22px; height: 22px; stroke-width: 1.75; }
+.scur { background: var(--page); border: 1px solid var(--line-strong); border-radius: 16px; padding: 18px 24px 8px; margin: 10px 0; box-shadow: 0 6px 24px rgba(11,37,64,.08); }
+.scur .shead { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.scur .shead h2 { margin: 0; font-family: inherit; font-size: var(--fs-body); font-weight: 700; flex: 1; }
+.scur .shead .sn { font-size: var(--fs-status); color: var(--muted); }
+.scur .said { margin: 0 0 10px; font-size: var(--fs-status); color: var(--muted); }
+.scur .msg.ai.current { padding: 0; margin: 0; border: 0; background: none; }
+.scur .cin.inline { max-width: none; margin: 0; padding: 16px 0 12px; }
+.scur .cin.inline .quick .answers { margin-bottom: 6px; }
+.listv > .cleared, .slwrap > .cleared { margin: 0 0 12px; }
+@media (max-width: 1040px) { .listv .cin.inline { padding-right: 0; } .listv .slwrap { padding-right: 150px; } }
+@media (max-width: 700px) {
+  .listv .slwrap { padding: 12px 12px 24px; }
+  .scur { padding: 14px 16px 6px; }
+  .listv .micdock { position: static; flex-direction: row; justify-content: center; gap: 16px; width: auto; padding: 8px 12px 12px; border-top: 1px solid var(--line); background: var(--wash); }
+  .srow2 { padding: 6px 8px; gap: 10px; }
+}
+:root[data-text="150"] .listv .slwrap, :root[data-text="200"] .listv .slwrap { padding-right: 20px; padding-bottom: 24px; }
+:root[data-text="200"] .scur .shead { flex-wrap: wrap; }
+:root[data-text="200"] .srow2 .ss { white-space: normal; }
+.sic { width: 1.5em; } .sic svg { width: 1.375em; height: 1.375em; }
+.sdot { width: 1.75em; height: 1.75em; font-size: .8125em; } .sdot svg { width: 1.1em; height: 1.1em; }
