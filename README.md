@@ -22,10 +22,10 @@ These numbers come from clicking through the demo with the fictional patient (Jo
 
 | Path | Taps | Typed characters | Spoken answers |
 |---|---|---|---|
-| Form, nothing changed | 34 (32 with tap-to-choose questions) | 32 (14) | 0 |
+| Form, nothing changed | 33 (31 with tap-to-choose questions) | 32 (14) | 0 |
 | Assistant, tapping only, nothing changed | 26 | 0 | 0 |
 | Assistant, Jordan's changes, by voice | 33 | 0 | 3 |
-| Form, Jordan's changes | 69 (65 with tap-to-choose questions) | 239 (191) | 0 |
+| Form, Jordan's changes | 68 (64 with tap-to-choose questions) | 239 (191) | 0 |
 
 Measured 2026-12-16. The numbers in brackets are a fairer comparison. They assume the form's yes/no questions are one tap each, as they would be on a good form; in this prototype some need typing.
 

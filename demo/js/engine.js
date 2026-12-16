@@ -90,6 +90,8 @@ CHECKIN.engine = (function () {
     // Editing is open once you said something changed, or after you already edited this card
     unlocked: () => { const s = STEP[st.stepId] || {}; const secs = [s.section, ...(s.covers || [])]; return !!st.ui.unlocked || Object.values(st.fields).some((f) => secs.includes(f.sec) && (f.touched || f.origin === 'you')); },
     secTouched: (sec) => Object.values(st.fields).some((f) => f.sec === sec && f.touched),
+    rec: (fid) => st.fields[fid] && st.fields[fid].record,
+    visitType: () => st.visitType || S.visit.type,
     has: (fid) => { const v = st.fields[fid] && st.fields[fid].value; return v != null && v !== 'None'; },
     helper: () => (st.answeredBy && st.answeredBy.who === 'helper' ? st.answeredBy : null),
     mode: () => st.mode,
@@ -282,6 +284,9 @@ CHECKIN.engine = (function () {
         st.sectionOutcome = F.COPY.unsure[to];
       } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
       else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
+      else if (e === 'adInfo') { st.ui.ad = { stage: 'info' }; st.ui.adFocus = 'ad-h'; result = 'stay'; }
+      else if (e === 'adClear') { const f = st.fields['consents.directive']; f.adReq = null; f.note = null; f.flagTitle = null; st.ui.ad = null; st.ui.adNote = null; }
+      else if (e === 'adDone') { if (!st.fields['consents.directive'].adReq) { st.ui.adNote = F.AD.notSaved; st.ui.adFocus = 'ad-note'; result = 'stay'; } }
       else if (e === 'docsDone') { const left = docsLeft(); if (left.length) { st.ui.docsNote = F.DOCQ.copy.remaining(left.map((d) => st.fields[d.fid].label).join(', ')); result = 'stay'; } }
       else if (e === 'manual') {
         st.mode = 'manual';
@@ -383,7 +388,7 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null, ad: null, adNote: null, adMore: false });
   }
 
   const cur = () => STEP[st.stepId];
@@ -754,6 +759,7 @@ CHECKIN.engine = (function () {
     const t = (text || '').trim();
     if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
     if (st.ui.doc && st.ui.doc.stage === 'ask') { st.ui.composer = false; st.ui.draft = ''; askDoc(t, source); return; }
+    if (st.ui.ad && st.ui.ad.stage === 'ask') { st.ui.composer = false; st.ui.draft = ''; adSave(t); return; }
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
     const how = act && act.how;
@@ -1280,6 +1286,7 @@ CHECKIN.engine = (function () {
     touch();
     const sec = cur().section;
     if (sec === 'consents' && docsLeft().length) { st.ui.docsNote = F.DOCQ.copy.remaining(docsLeft().map((d) => st.fields[d.fid].label).join(', ')); emit('docsNote'); return; }
+    if (sec === 'consents' && adPending()) { st.ui.adNote = F.AD.notSaved; st.ui.adFocus = 'ad-note'; emit('ad'); return; }
     const fids = Object.keys(st.fields).filter((fid) => st.fields[fid].sec === sec);
     confirmFields(fids);
     st.done[sec] = true;
@@ -1370,6 +1377,38 @@ CHECKIN.engine = (function () {
     st.ui.doc = { id: u.id, stage: 'deferred' };
     st.ui.docsNote = null;
     emit('docDeferred');
+  });
+
+  /* ── Advance directive (12/16) ──────────────────────────────
+   * "I'd like information" opens an explanation. Nothing is recorded until the patient saves a
+   * request (or a question) for staff, and the saved state says exactly what happens next. */
+  const AD_FID = 'consents.directive';
+  const adPending = () => !!(st.ui.ad && st.ui.ad.stage !== 'saved' && !st.fields[AD_FID].adReq);
+  // The form's choices: Has one / Doesn't have one / Would like information
+  const adPick = (v) => tx(() => {
+    touch(); st.ui.adNote = null;
+    if (v === F.AD.value) { if (!st.fields[AD_FID].adReq) { st.ui.ad = { stage: 'info' }; st.ui.adFocus = 'ad-h'; } emit('ad'); return; }
+    setField(AD_FID, { value: v, status: 'confirmed', origin: 'you', note: null, flagTitle: null });
+    st.fields[AD_FID].adReq = null; st.ui.ad = null;
+    emit('ad');
+  });
+  function adAskStart() { touch(); st.ui.ad = { stage: 'ask', draft: '' }; st.ui.adNote = null; st.ui.adFocus = 'ad-qin'; emit('ad'); }
+  function adAskCancel() { st.ui.ad = { stage: 'info' }; st.ui.adFocus = 'ad-h'; emit('ad'); }
+  function setAdDraft(v) { if (st.ui.ad) st.ui.ad.draft = v; }
+  // Save the request (with the patient's question, if they asked one) for staff
+  const adSave = (q) => tx(() => {
+    touch();
+    q = (q || '').trim();
+    const where = st.settings.where === 'clinic' ? 'clinic' : 'home';
+    setField(AD_FID, { value: F.AD.value, status: 'desk', origin: 'you', flagTitle: F.AD.flagTitle, note: F.AD.note(q, where) });
+    st.fields[AD_FID].adReq = { q: q || null, where };
+    st.ui.ad = { stage: 'saved' }; st.ui.adNote = null; st.ui.adFocus = 'ad-done';
+    emit('ad');
+  });
+  const adUndo = () => tx(() => {
+    setField(AD_FID, { value: null, status: null, note: null, flagTitle: null });
+    st.fields[AD_FID].adReq = null; st.ui.ad = null; st.ui.adNote = null; st.ui.adFocus = st.mode === 'manual' ? 'ad-opts' : 'q';
+    emit('ad');
   });
 
   /* ── Staff, submit, restart ────────────────────────────── */
@@ -1553,6 +1592,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft, saveChoice, parseDate,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
+    adPick, adAskStart, adAskCancel, setAdDraft, adSave, adUndo, adPending,
     openDocRow, closeDocRow, agreeDoc, undoDoc, askDocStart, askDoc, docBackToOpen, docAnother, setDocDraft, deferDoc, docsLeft,
     retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

@@ -428,16 +428,16 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Continue
 
 #### 4.26 Advance directive · `consents.directive`
-*consent*
+*Only when needed*
 
+- **Before the question:** Since this is your yearly checkup, Riverbend also asks about planning ahead for your care.
 - **Question:** Do you have an advance directive?
 - **Choices:**
   - Yes, I have one
   - No, I don’t
+  - Continue
 - **Links:**
   - I’d like information about it
-- **Notes that can appear on the record after an answer:**
-  - Would like information.
 
 #### 4.27 Behavioral health sharing · `consents.behavioral`
 *consent*
@@ -1185,6 +1185,58 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Suggested questions: Who will you share it with? · Can I limit what’s shared?
   - Answer: Riverbend can share the health information needed for your care and billing with your insurance and other providers treating you.
   - Any question it can’t answer from the summary: the no-answer message and the staff next step above.
+
+### Advance directive `AD`
+*Asked at yearly checkups, and skipped when the record already says the patient has one. “I’d like information” opens the panel below; nothing is recorded until the patient saves a request or a question for staff.*
+
+- `lead` Since this is your yearly checkup, Riverbend also asks about planning ahead for your care.
+- `question` Do you have an advance directive?
+- `what` An advance directive is a document that says what care you’d want, and who can decide for you, if you couldn’t speak for yourself.
+- `why` Riverbend asks so your care team can follow your wishes. You don’t need one to be seen today.
+- `value` Would like information
+- `flagTitle` Advance directive information
+- `info`
+  - `title` About advance directives
+  - `points`
+    - It can name a person to make health decisions for you if you can’t.
+    - It can say which treatments you would or wouldn’t want.
+    - Having one is your choice. You can decide later.
+  - `more` Learn more
+  - `morePoints`
+    - Two common kinds are a living will (the care you’d want) and a health care power of attorney (the person who decides for you).
+    - If you already have one, bring a copy so it can be added to your record.
+    - Staff can give you information and explain what applies where you live.
+  - `save` Save my request for staff
+  - `ask` Ask staff a question
+- `next`
+  - `home` When you save it, it stays with your check-in, and staff will give you information when you arrive.
+  - `clinic` When you save it, it stays with your check-in, and someone from the front desk will bring you information before your visit.
+- `askNext`
+  - `home` When you save it, staff will answer it when you arrive.
+  - `clinic` When you save it, someone from the front desk will answer it before your visit.
+- `demo` Demo: no one is actually notified.
+- `askQ` What would you like to ask about advance directives?
+- `askHint`
+  - `assistant` The assistant doesn’t answer these. Staff will. Tap a common question, type yours, or tap Speak.
+  - `form` Staff will answer it. Tap a common question or type yours.
+- `chips`
+  - Do I need one?
+  - How do I make one?
+  - Can my family decide for me?
+- `askLabel` Your question
+- `askSave` Save my question for staff
+- `cancel` Cancel
+- `saved` Saved for staff
+- `yourQ` Your question: “[q]”
+- `savedNext`
+  - `home` Staff will give you information when you arrive.
+  - `homeQ` Staff will answer it and give you information when you arrive.
+  - `clinic` Someone from the front desk will bring you information before your visit.
+  - `clinicQ` Someone from the front desk will answer it and bring you information before your visit.
+- `listed` It’s listed under “For staff” on your summary.
+- `undo` Change my answer
+- `notSaved` Your request isn’t saved yet. Tap “Save my request for staff”, or choose an answer.
+- `note` Asked: “[q]” Give information on arrival.
 
 ## 10. Accessibility settings
 

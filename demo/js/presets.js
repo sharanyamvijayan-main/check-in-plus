@@ -47,6 +47,21 @@ CHECKIN.presets = (function () {
   add('Consents', 'k10', 'Form: each document on its own', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); e.openDocRow('privacy'); });
   add('Consents', 'k11', 'Form: a common question, written answer (no AI)', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); e.askDocStart('financial'); e.askDoc('What will I have to pay?', 'tap', true); });
   add('Consents', 'k12', 'Form: typed question goes to staff (at the clinic)', 'welcome.start', (e) => { e.answer(1); e.setSetting('where', 'clinic'); e.jumpTo('consents'); e.askDocStart('treatment'); e.askDoc('Will the doctor explain the risks first?', 'type'); });
+  /* Advance directive (12/16): explained first; asked at yearly checkups unless already on file */
+  const agreeAll = (e) => ['privacy', 'treatment', 'financial', 'release'].forEach((d) => e.agreeDoc(d));
+  add('Advance directive', 'a1', 'The question, explained first', 'consents.directive');
+  add('Advance directive', 'a2', '“I’d like information”: what it is, then choose', 'consents.directive', (e) => e.answer(2));
+  add('Advance directive', 'a3', 'Learn more open', 'consents.directive', (e) => { e.answer(2); e.toggleTree('adMore'); });
+  add('Advance directive', 'a4', 'Asking staff a question', 'consents.directive', (e) => { e.answer(2); e.adAskStart(); });
+  add('Advance directive', 'a5', 'Request saved (before arriving)', 'consents.directive', (e) => { e.answer(2); e.adSave(); });
+  add('Advance directive', 'a6', 'Question saved (at the clinic)', 'consents.directive', (e) => { e.setSetting('where', 'clinic'); e.answer(2); e.adAskStart(); e.adSave('Can my family decide for me?'); });
+  add('Advance directive', 'a7', 'Review: the request is listed for staff', 'consents.directive', (e) => { e.answer(2); e.adSave('How do I make one?'); e.answer(3); e.answer(1); });
+  add('Advance directive', 'a8', 'Form: the question, explained first', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); agreeAll(e); });
+  add('Advance directive', 'a9', 'Form: “Would like information” opens the panel', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); agreeAll(e); e.adPick('Would like information'); });
+  add('Advance directive', 'a10', 'Form: Save and continue before saving the request', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); agreeAll(e); e.adPick('Would like information'); e.manualNext(); });
+  add('Advance directive', 'a11', 'Form: request saved', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); agreeAll(e); e.adPick('Would like information'); e.adSave(); });
+  add('Advance directive', 'a12', 'Already on file: not asked (goes to the next question)', 'consents.agree', (e) => { Object.assign(e.state.fields['consents.directive'], { record: 'Has one', value: 'Has one', status: 'record', origin: 'record' }); agreeAll(e); e.answer(0); });
+  add('Advance directive', 'a13', 'Not a yearly checkup: not asked', 'consents.agree', (e) => { e.state.visitType = 'Sick visit'; agreeAll(e); e.answer(0); });
   add('Main path', 'f18', 'Review: what changed since June', 'review.submit');
   add('Main path', 'f19', 'Done: demo check-in complete', 'done');
   add('Main path', 'f20', 'On my own: the form, full screen', 'welcome.start', (e) => e.answer(1));

@@ -388,3 +388,35 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 .mdocs { margin: 0 0 8px 46px; }
 @media (max-width: 600px) { .mdocs { margin-left: 0; } }
 :root[data-text="200"] .mdocs, :root[data-text="150"] .mdocs { margin-left: 0; }
+
+/* Advance directive (12/16): explanation first; "I'd like information" opens a clear panel */
+.adexp { margin-left: 0; }
+.adexp .card p { margin: 0; }
+.adexp .card .adwhy { margin-top: 8px; color: var(--muted); }
+.adpanel { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--action); box-shadow: 0 0 0 1px var(--action); border-radius: var(--radius); background: var(--page); }
+.adpanel h3 { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 1.25rem; line-height: 1.3; color: var(--ink); }
+.adpanel h3:focus, .adpanel .dok:focus, #ad-note:focus { outline: none; }
+.adpanel h3:focus-visible, .adpanel .dok:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.adpts { margin: 10px 0 0; padding-left: 1.2em; }
+.adpts li { margin-top: 6px; }
+.adpanel .treetoggle { margin-top: 8px; }
+.adpanel .dnext { margin: 12px 0 0; }
+.adpanel .dqh { margin: 0; font-weight: 700; color: var(--ink); }
+.adpanel .qhint { margin: 6px 0 0; }
+.adpanel .tryex { margin-top: 10px; }
+.adpanel .linkbtn { margin-top: 10px; min-height: 44px; }
+.adpanel.saved { background: var(--wash); border-color: var(--line); box-shadow: none; }
+.adpanel.saved .dok { margin: 0; }
+.adpanel.saved .muted { margin: 8px 0 0; }
+.mad { margin: 8px 0 16px 46px; }
+.mad .adh { margin: 0; font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+.mad .adlead { margin: 6px 0 0; color: var(--muted); }
+.mad .adq { margin: 4px 0 10px; font-family: var(--font-serif); font-weight: 600; font-size: 1.35rem; line-height: 1.3; color: var(--ink); }
+.mad .adopts { margin-top: 12px; }
+.mad .adopts .btn { min-height: 56px; }
+@media (max-width: 600px) { .mad { margin-left: 0; } }
+:root[data-text="200"] .mad, :root[data-text="150"] .mad { margin-left: 0; }
+
+/* The Simulated / Live badge wraps under the step buttons on narrow screens with large text */
+.sbin { flex-wrap: wrap; }
+.sbin .badge { white-space: normal; }

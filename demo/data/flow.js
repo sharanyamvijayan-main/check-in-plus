@@ -600,6 +600,65 @@ window.CHECKIN = window.CHECKIN || {};
   const notSure = (label = 'I’m not sure') => ({ label, style: 'link', intent: 'unsure', do: ['unsure'] });
   const askStaff = { label: 'Ask staff a question', style: 'link', intent: 'staff', do: ['staff'] };
 
+  /* Advance directive (12/16) · TO CONFIRM with the clinic: who is asked, and what staff do with a request.
+   * Asked at yearly checkups, and skipped when the record already says the patient has one. */
+  const AD = {
+    ask: (s) => /annual|yearly|physical|check-?up|wellness/i.test(s.visitType()) && s.rec('consents.directive') !== 'Has one',
+    lead: 'Since this is your yearly checkup, Riverbend also asks about planning ahead for your care.',
+    question: 'Do you have an advance directive?',
+    what: 'An advance directive is a document that says what care you’d want, and who can decide for you, if you couldn’t speak for yourself.',
+    why: 'Riverbend asks so your care team can follow your wishes. You don’t need one to be seen today.',
+    value: 'Would like information',
+    flagTitle: 'Advance directive information',
+    info: {
+      title: 'About advance directives',
+      points: [
+        'It can name a person to make health decisions for you if you can’t.',
+        'It can say which treatments you would or wouldn’t want.',
+        'Having one is your choice. You can decide later.',
+      ],
+      more: 'Learn more',
+      morePoints: [
+        'Two common kinds are a living will (the care you’d want) and a health care power of attorney (the person who decides for you).',
+        'If you already have one, bring a copy so it can be added to your record.',
+        'Staff can give you information and explain what applies where you live.',
+      ],
+      save: 'Save my request for staff',
+      ask: 'Ask staff a question',
+    },
+    // Before saving: what will happen once they save (nothing is recorded yet)
+    next: {
+      home: 'When you save it, it stays with your check-in, and staff will give you information when you arrive.',
+      clinic: 'When you save it, it stays with your check-in, and someone from the front desk will bring you information before your visit.',
+    },
+    askNext: {
+      home: 'When you save it, staff will answer it when you arrive.',
+      clinic: 'When you save it, someone from the front desk will answer it before your visit.',
+    },
+    demo: 'Demo: no one is actually notified.',
+    askQ: 'What would you like to ask about advance directives?',
+    askHint: {
+      assistant: 'The assistant doesn’t answer these. Staff will. Tap a common question, type yours, or tap Speak.',
+      form: 'Staff will answer it. Tap a common question or type yours.',
+    },
+    chips: ['Do I need one?', 'How do I make one?', 'Can my family decide for me?'],
+    askLabel: 'Your question',
+    askSave: 'Save my question for staff',
+    cancel: 'Cancel',
+    saved: 'Saved for staff',
+    yourQ: (q) => `Your question: “${q}”`,
+    savedNext: {
+      home: 'Staff will give you information when you arrive.',
+      homeQ: 'Staff will answer it and give you information when you arrive.',
+      clinic: 'Someone from the front desk will bring you information before your visit.',
+      clinicQ: 'Someone from the front desk will answer it and bring you information before your visit.',
+    },
+    listed: 'It’s listed under “For staff” on your summary.',
+    undo: 'Change my answer',
+    notSaved: 'Your request isn’t saved yet. Tap “Save my request for staff”, or choose an answer.',
+    note: (q, where) => `${q ? `Asked: “${q}”` : 'Would like information.'} ${where === 'clinic' ? 'Front desk asked to bring information.' : 'Give information on arrival.'}`,
+  };
+
   /* Clarifying questions used from two places */
   const unitStep = (id, next) => ({ id, inline: true, section: 'meds', clarify: true,
     when: (s) => s.status('meds.propranolol') === 'check',
@@ -1099,17 +1158,20 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 11 · Advance directive  NEW · TO CONFIRM wording */
-    { id: 'consents.directive', inline: true, section: 'consents',
+    { id: 'consents.directive', inline: true, section: 'consents', ad: true,
+      when: AD.ask,
       focus: ['consents.directive'],
-      consent: { count: '', text: 'An advance directive says what care you want if you can’t speak for yourself.' },
+      lead: [AD.lead],
       eyebrow: 'Advance directive',
-      question: 'Do you have an advance directive?',
+      question: AD.question,
       answers: [
-        { label: 'Yes, I have one', intent: 'yes', do: [{ set: { 'consents.directive': { value: 'Has one', status: 'said' } } }],
+        { label: 'Yes, I have one', intent: 'yes', do: [{ set: { 'consents.directive': { value: 'Has one', status: 'said' } } }, 'adClear'],
           means: [/\b(living will|power of attorney|health ?care proxy|have one|i do)\b/] },
-        { label: 'No, I don’t', intent: 'no', do: [{ set: { 'consents.directive': { value: 'Doesn’t have one', status: 'said' } } }],
+        { label: 'No, I don’t', intent: 'no', do: [{ set: { 'consents.directive': { value: 'Doesn’t have one', status: 'said' } } }, 'adClear'],
           means: [/\b(don'?t have|do not have|never (made|did|got|had) one|haven'?t (made|done|got) one)\b/] },
-        { label: 'I’d like information about it', style: 'link', do: [{ flag: ['consents.directive'], to: 'desk', note: 'Would like information.' }] },
+        { label: 'I’d like information about it', style: 'link', do: ['adInfo'] },
+        // shown only after a request is saved
+        { label: 'Continue', hidden: true, do: ['adDone'] },
       ],
       next: 'consents.behavioral',
     },
@@ -1217,5 +1279,5 @@ window.CHECKIN = window.CHECKIN || {};
     if (['reason.onset', 'symptoms.daily', 'meds.unit', 'meds.doses', 'contact.ecLast', 'contact.ecWho'].includes(st.id)) st.phase = 'changed';
   }
 
-  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, STEPS, HANDOFF, A11Y };
+  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, AD, STEPS, HANDOFF, A11Y };
 })();

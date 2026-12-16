@@ -448,7 +448,10 @@ CHECKIN.ui = (function () {
       if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     } else if (sec.id === 'consents' && manual) {
       inner = `<div class="mdocs">${docsHTML(E.STEP['consents.agree'])}</div>
-        <div class="fields manual">${['consents.directive', 'consents.behavioral'].map((id) => fieldHTML(id)).join('')}</div>
+        ${F.AD.ask(E.H) ? `<div class="mad" data-fid="consents.directive"><h3 class="adh">${esc(E.STEP['consents.directive'].eyebrow)}</h3>
+          <p class="adlead">${esc(F.AD.lead)}</p><p class="adq" id="ad-q">${esc(F.AD.question)}</p>${adHTML(true)}</div>`
+          : st.fields['consents.directive'].value != null ? `<div class="fields manual">${fieldHTML('consents.directive')}</div>` : ''}
+        <div class="fields manual">${fieldHTML('consents.behavioral')}</div>
         <div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     } else if (sec.id === 'welcome') {
       inner = welcomeHTML();
@@ -554,8 +557,8 @@ CHECKIN.ui = (function () {
   }
 
   function answersHTML(list, actName, choices, skip) {
-    const main = list.filter((a) => a.style !== 'link' && !(skip && skip(a)));
-    const links = list.filter((a) => a.style === 'link' && !(skip && skip(a)));
+    const main = list.filter((a) => a.style !== 'link' && !a.hidden && !(skip && skip(a)));
+    const links = list.filter((a) => a.style === 'link' && !a.hidden && !(skip && skip(a)));
     const idx = (a) => list.indexOf(a);
     if (choices) return `<div class="answers"><div class="choices">${main.map((a) => `<button class="choice" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}"><span class="ct">${esc(val(a.label))}</span><span class="cd">${esc(a.desc || '')}</span></button>`).join('')}</div>
       ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}</div>`;
@@ -665,8 +668,17 @@ CHECKIN.ui = (function () {
     const consent = step.consent ? `<div class="consent"><div class="card"><p>${esc(step.consent.text)}</p></div></div>` : '';
     const note = st.ui.promptNote;
     const all = step.answers || [];
+    if (step.ad && !note) {
+      const f = st.fields['consents.directive'];
+      const stage = st.ui.ad ? st.ui.ad.stage : f.adReq ? 'saved' : null;
+      const btn = (i, cls) => `<button class="btn ${cls}" data-act="answer" data-i="${i}" data-k="ans-${i}">${esc(val(all[i].label))}</button>`;
+      const bar = stage === 'saved' ? `<div class="answers">${btn(3, 'primary')}</div>`
+        : stage === 'ask' ? ''
+        : `<div class="answers equal" role="group" aria-labelledby="q">${btn(0, 'eq')}${btn(1, 'eq')}${stage ? '' : `<div class="links"><button class="linkbtn" data-act="answer" data-i="2" data-k="ans-2">${esc(val(all[2].label))}</button></div>`}</div>`;
+      return { top: questionBlock(step.eyebrow, val(step.question), null, adHTML(false)), bar: st.ui.voice === 'processing' ? '' : bar };
+    }
     if (step.inline && !note) {
-      const main = all.filter((a) => a.style !== 'link');
+      const main = all.filter((a) => a.style !== 'link' && !a.hidden);
       const links = all.filter((a) => a.style === 'link');
       const btns = main.map((a) => { const i = all.indexOf(a); const on = !!(st.ui.adding && st.ui.adding.kind && (a.do || []).some((d) => d && d.pick === st.ui.adding.kind)); return `<button class="btn eq${on ? ' on' : ''}" aria-pressed="${on}" data-act="answer" data-i="${i}" data-k="ans-${i}">${esc(val(a.label))}</button>`; }).join('');
       const lk = links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="answer" data-i="${all.indexOf(a)}" data-k="ans-${all.indexOf(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : '';
@@ -681,6 +693,53 @@ CHECKIN.ui = (function () {
   /* Consents (12/16): each document is opened and answered on its own. A question gets an answer
    * when the document's summary covers it; otherwise it's saved for staff (before arriving) or
    * staff are asked to come (at the clinic). The same rows are used in the assistant and the form. */
+  /* Advance directive (12/16): what it is and why the clinic asks, before the answer. "I'd like
+   * information" opens an explanation with two next steps; a saved request says what happens next.
+   * Shared by the assistant and the form. */
+  function adHTML(manual) {
+    const st = E.state;
+    const A = F.AD;
+    const f = st.fields['consents.directive'];
+    const where = st.settings.where === 'clinic' ? 'clinic' : 'home';
+    const u = st.ui.ad;
+    const stage = u ? u.stage : f.adReq ? 'saved' : null;
+    const exp = `<div class="consent adexp"><div class="card"><p>${esc(A.what)}</p><p class="adwhy">${esc(A.why)}</p></div></div>`;
+    const opts = manual ? `<div class="optpick adopts" id="ad-opts" role="group" aria-labelledby="ad-q">${C.pick.directive.map((o, k) => {
+      const on = o === A.value ? !!stage : !stage && f.value === o;
+      return `<button class="btn" data-act="adPick" data-id="${esc(o)}" data-k="adopt-${k}" aria-pressed="${on}">${on ? I('check') : ''}${esc(o)}</button>`;
+    }).join('')}</div>` : '';
+    const demo = where === 'clinic' ? ` <span class="muted">${esc(A.demo)}</span>` : '';
+    const note = st.ui.adNote ? `<p class="docsnote" id="ad-note" tabindex="-1" role="alert">${I('alert')}<span>${esc(st.ui.adNote)}</span></p>` : '';
+    const list = (xs, id) => `<ul class="adpts"${id ? ` id="${id}"` : ''}>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    let panel = '';
+    if (stage === 'info') {
+      panel = `<div class="adpanel" role="region" aria-labelledby="ad-h">
+        <h3 id="ad-h" tabindex="-1">${esc(A.info.title)}</h3>${list(A.info.points)}
+        <button class="treetoggle" data-act="toggleTree" data-id="adMore" aria-expanded="${!!st.ui.adMore}" aria-controls="ad-more" data-k="tg-adMore">${I(st.ui.adMore ? 'chevUp' : 'chevDown')}<span>${esc(A.info.more)}</span></button>
+        ${st.ui.adMore ? list(A.info.morePoints, 'ad-more') : ''}
+        <div class="dact"><button class="btn primary" data-act="adSave" data-k="ad-save">${esc(A.info.save)}</button>
+          <button class="btn" data-act="adAskStart" data-k="ad-ask">${esc(A.info.ask)}</button></div>
+        <p class="dnext">${esc(A.next[where])}${demo}</p>${note}</div>`;
+    } else if (stage === 'ask') {
+      panel = `<div class="adpanel" role="region" aria-labelledby="ad-qh">
+        <p class="dqh" id="ad-qh">${esc(A.askQ)}</p><p class="qhint">${esc(A.askHint[manual ? 'form' : 'assistant'])}</p>
+        <div class="tryex" role="group" aria-label="${esc(F.DOCQ.copy.common)}">${A.chips.map((c, i) => `<button class="chip" data-act="adSave" data-v="${esc(c)}" data-k="adchip-${i}">${esc(c)}</button>`).join('')}</div>
+        <form class="inrow typed" data-form="adq"><label class="sr-only" for="ad-qin">${esc(A.askLabel)}</label>
+          <input id="ad-qin" data-k="ad-qin" autocomplete="off" placeholder="${esc(A.askLabel)}" value="${esc(u.draft || '')}">
+          <button type="submit" class="btn primary small" data-k="ad-qsend">${esc(A.askSave)}</button></form>
+        <p class="dnext">${esc(A.askNext[where])}${demo}</p>
+        <button class="linkbtn" data-act="adAskCancel" data-k="ad-cancel">${esc(A.cancel)}</button>${note}</div>`;
+    } else if (stage === 'saved') {
+      const r = f.adReq || {};
+      const w = r.where || where;
+      panel = `<div class="adpanel saved">
+        <p class="dok" id="ad-done" tabindex="-1">${I('check')}<span><b>${esc(A.saved)}.</b> ${r.q ? esc(A.yourQ(r.q)) + ' ' : ''}${esc(A.savedNext[w + (r.q ? 'Q' : '')])}</span></p>
+        <p class="muted">${esc(A.listed)}${w === 'clinic' ? ' ' + esc(A.demo) : ''}</p>
+        <button class="linkbtn" data-act="adUndo" data-k="ad-undo">${esc(A.undo)}</button></div>`;
+    }
+    return exp + opts + panel + (stage ? '' : note);
+  }
+
   function docsHTML(step) {
     const st = E.state;
     const D = F.DOCQ.copy;
@@ -757,6 +816,7 @@ CHECKIN.ui = (function () {
     if (st.ui.review) return wrap(`<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`);
     if (step.id === 'review.submit') return changesHTML();
     if (step.docs) return wrap(docsHTML(step));
+    if (step.ad) return '';   // the saved panel already shows what was recorded
     const head = `<span>${esc(C.card.fromVisit)}</span>`;
     if (['meds.ask', 'meds.listen', 'meds.confirm'].includes(step.id)) return wrap(medsHTML(step), head);
     if (step.id === 'history.confirm') return wrap(historyHTML(step), head);
@@ -1148,6 +1208,7 @@ CHECKIN.ui = (function () {
     const q = () => root.querySelector('#q');
     let target = null;
     if (st.ui.aboutFocus) { st.ui.aboutFocus = false; target = root.querySelector('#about-ai'); }
+    else if (st.ui.adFocus) { const id = st.ui.adFocus; st.ui.adFocus = null; target = id === 'q' ? q() : id === 'ad-opts' ? root.querySelector('#ad-opts button') : root.querySelector('#' + id); }
     else if (st.ui.intro) target = root.querySelector('#intro-title');
     else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
     else if (st.ui.modal) target = root.querySelector('#doc-title');
@@ -1265,6 +1326,11 @@ CHECKIN.ui = (function () {
       case 'docBackToOpen': E.docBackToOpen(); break;
       case 'docAnother': E.docAnother(); break;
       case 'deferDoc': E.deferDoc(); break;
+      case 'adPick': E.adPick(id); break;
+      case 'adSave': E.adSave(b.dataset.v || ''); break;
+      case 'adAskStart': E.adAskStart(); break;
+      case 'adAskCancel': E.adAskCancel(); break;
+      case 'adUndo': E.adUndo(); break;
       case 'tryExample': {
         // Demo examples: fill the search box and show what it finds
         const inp = root.querySelector('#pick-q');
@@ -1311,6 +1377,8 @@ CHECKIN.ui = (function () {
   function onSubmit(ev) {
     const dq = ev.target.closest('[data-form="docq"]');
     if (dq) { ev.preventDefault(); const i = root.querySelector('#doc-q'); E.askDoc(i ? i.value : '', 'type'); return; }
+    const aq = ev.target.closest('[data-form="adq"]');
+    if (aq) { ev.preventDefault(); const i = root.querySelector('#ad-qin'); if (i && i.value.trim()) E.adSave(i.value); else if (i) i.focus(); return; }
     const form = ev.target.closest('[data-form="composer"]');
     if (!form) return;
     ev.preventDefault();
@@ -1321,6 +1389,7 @@ CHECKIN.ui = (function () {
   function onInput(ev) {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
     if (ev.target.id === 'doc-q') E.setDocDraft(ev.target.value);
+    if (ev.target.id === 'ad-qin') E.setAdDraft(ev.target.value);
     // Date lists fill the date box (it can still be typed in)
     if (/^dob-[mdy]$/.test(ev.target.id)) {
       const g = (k) => (root.querySelector('#dob-' + k) || {}).value;
