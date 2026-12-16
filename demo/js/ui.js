@@ -570,12 +570,9 @@ CHECKIN.ui = (function () {
 
   /* Choose: two equal options, nothing preselected (D9, D11). Layer 1 of the disclosure is on the cards. */
   function chooseHTML() {
-    const st = E.state;
     const W = F.WELCOME;
     const CH = F.CHOOSE;
-    const open = st.ui.privacyOpen;
-    const ex = W.example;
-    const card = (k, i) => `<button class="mode" data-act="answer" data-i="${i}" data-k="ans-${i}">
+    const card = (k, i) => `<button class="mode" data-act="answer" data-i="${i}" data-k="ans-${i}"${i === 0 ? ' aria-haspopup="dialog"' : ''}>
         <span class="mt">${esc(CH[k].title)}</span>
         <span class="mpoints">${CH[k].points.map((p) => `<span class="mp"><span>${esc(p)}</span></span>`).join('')}</span>
         <span class="mb">${esc(CH[k].button)}</span></button>`;
@@ -587,20 +584,6 @@ CHECKIN.ui = (function () {
         <p class="clead">${esc(CH.lead)}</p>
         ${noticeHTML()}
         <div class="modes" role="group" aria-labelledby="q">${card('assist', 0)}${card('manual', 1)}</div>
-        <p class="cnote">${esc(CH.note)}</p>
-        <section class="commit slim" aria-labelledby="commit-title"><span class="badge">${esc(W.commitment.tag)}</span>
-          <h2 id="commit-title">${esc(W.commitment.title)}</h2>
-          <ul>${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul></section>
-        <button class="treetoggle details" data-act="toggleTree" data-id="privacyOpen" aria-expanded="${open}" aria-controls="privacy-details" data-k="tg-privacyOpen">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(CH.more)}</span></button>
-        ${open ? `<div class="pdetails" id="privacy-details">
-          <h2 class="wh" id="about-ai" tabindex="-1">${esc(W.title)}</h2>
-          <dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-          <div class="kinds"><h2 class="wh">${esc(W.dataKinds.title)} <span class="badge">${esc(W.dataKinds.tag)}</span></h2>
-            <div class="kgrid">${[W.dataKinds.kept, W.dataKinds.temp].map((k, i) => `<div class="kind ${i ? 'temp' : 'kept'}"><h3>${esc(k.h)}</h3><p>${esc(k.p)}</p></div>`).join('')}</div></div>
-          <figure class="example"><figcaption>${esc(ex.title)}</figcaption><p class="exq"><span class="who">You say</span>“${esc(ex.quote)}”</p>
-            <div class="exf">${ex.fields.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div><p class="exc">${esc(ex.caption)}</p></figure>
-          ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="badge">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
-        </div>` : ''}
       </div></div>
     </div>`;
   }
@@ -905,7 +888,41 @@ CHECKIN.ui = (function () {
         <h2 id="doc-title" tabindex="-1">${esc(d.title)}</h2><p>${esc(d.body)}</p>
         <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
     }
+    if (st.ui.agree) return agreeHTML();
     return '';
+  }
+
+  /* Assistant disclosure: a pop-up you agree to after choosing the assistant (not shown before the choice) */
+  function agreeHTML() {
+    const st = E.state;
+    const W = F.WELCOME;
+    const A = F.CHOOSE.agree;
+    const ex = W.example;
+    const open = !!st.ui.agreeDetails;
+    return `<div class="scrim"><div class="dialog agree" role="dialog" aria-modal="true" aria-labelledby="agree-title" aria-describedby="agree-lead">
+      <div class="agbody">
+        <h2 id="agree-title" tabindex="-1">${esc(A.title)}</h2>
+        <p id="agree-lead" class="aglead">${esc(A.lead)}</p>
+        <h3 class="agh">${esc(W.title)}</h3>
+        <dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+        <section class="commit slim" aria-labelledby="commit-title"><span class="badge">${esc(W.commitment.tag)}</span>
+          <h3 id="commit-title">${esc(W.commitment.title)}</h3>
+          <ul>${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul></section>
+        <div class="kinds"><h3 class="agh">${esc(W.dataKinds.title)} <span class="badge">${esc(W.dataKinds.tag)}</span></h3>
+          <div class="kgrid">${[W.dataKinds.kept, W.dataKinds.temp].map((k, i) => `<div class="kind ${i ? 'temp' : 'kept'}"><h3>${esc(k.h)}</h3><p>${esc(k.p)}</p></div>`).join('')}</div></div>
+        <button class="treetoggle details" data-act="toggleTree" data-id="agreeDetails" aria-expanded="${open}" aria-controls="agree-details" data-k="tg-agreeDetails">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(W.detailsLabel)}</span></button>
+        ${open ? `<div class="pdetails" id="agree-details">
+          <figure class="example"><figcaption>${esc(ex.title)}</figcaption><p class="exq"><span class="who">You say</span>“${esc(ex.quote)}”</p>
+            <div class="exf">${ex.fields.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div><p class="exc">${esc(ex.caption)}</p></figure>
+          ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="badge">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
+        </div>` : ''}
+      </div>
+      <div class="agact">
+        <div class="btns"><button class="btn primary" data-act="agreeYes" data-k="agree-yes">${esc(A.yes)}</button>
+          <button class="btn" data-act="agreeBack" data-k="agree-back">${esc(A.back)}</button></div>
+        <p class="fine">${esc(A.fine)}</p>
+      </div>
+    </div></div>`;
   }
 
   function fabHTML() {
@@ -972,6 +989,8 @@ CHECKIN.ui = (function () {
     else if (st.ui.intro) target = root.querySelector('#intro-title');
     else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
     else if (st.ui.modal) target = root.querySelector('#doc-title');
+    else if (st.ui.agree && (reason === 'agree' || reason === 'modal')) target = root.querySelector('#agree-title');
+    else if (reason === 'agreeClose') target = root.querySelector('[data-k="ans-0"]');
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
@@ -1047,6 +1066,8 @@ CHECKIN.ui = (function () {
       case 'restart': V.stopReading(); E.restart(); break;
       case 'stillHere': E.stillHere(); break;
       case 'closeModal': E.closeModal(); break;
+      case 'agreeYes': E.agreeAssistant(); break;
+      case 'agreeBack': E.closeAgree(); break;
       case 'medState': window.__medFocus = b.dataset.v === 'changed' ? `mc-${id}-dose-` : null; E.setMed(id, b.dataset.v); break;
       case 'removeMed': E.removeMed(id); break;
       case 'addMed': E.addMed(); break;
@@ -1112,6 +1133,7 @@ CHECKIN.ui = (function () {
       const st = E.state;
       if (st.ui.voice === 'listening' || st.ui.voice === 'confirm') V.cancel();
       else if (st.ui.modal) E.closeModal();
+      else if (st.ui.agree) E.closeAgree();
       else if (st.ui.settings) E.openSettings(false);
       else if (st.ui.composer) E.closeComposer();
       else if (st.ui.sub && st.ui.sub.type === 'edit') E.cancelEdit();

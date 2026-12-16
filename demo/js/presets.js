@@ -11,7 +11,8 @@ CHECKIN.presets = (function () {
 
   /* Main path: choose, then the assistant chat */
   add('Main path', 'f01', 'Choose: assistant or form', 'welcome.start');
-  add('Main path', 'f01b', 'Choose: how the assistant works and your privacy', 'welcome.start', (e) => { window.__lastToggle = 'privacyOpen'; e.toggleTree('privacyOpen'); });
+  add('Main path', 'f01b', 'Choose the assistant: how it works (pop-up you agree to)', 'welcome.start', (e) => e.openAgree());
+  add('Main path', 'f01c', 'Assistant pop-up: privacy details open', 'welcome.start', (e) => { e.openAgree(); e.toggleTree('agreeDetails'); });
   add('Main path', 'f02', 'Who’s answering today?', 'chat.who');
   add('Main path', 'f03', 'Opening question: what’s changed?', 'chat.open');
   add('Main path', 'f04', 'One answer filled many fields; clarifying: last name', 'contact.ecLast');

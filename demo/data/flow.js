@@ -59,8 +59,14 @@ window.CHECKIN = window.CHECKIN || {};
       points: ['I’ll guide you through information already on file. You can confirm it, make changes, or ask for help using touch, typing, or voice.', 'It’s an AI tool, not a person. Nothing is sent until you check it.'] },
     manual: { title: 'On my own', button: 'Fill in the form myself',
       points: ['The same questions on one form.', 'Tap and type your answers.', 'No AI is used.'] },
-    note: 'Choosing the assistant means you agree to how it works. You only agree once.',
-    more: 'How the assistant works and handles your information',
+    /* Pop-up shown only after choosing the assistant: the AI disclosure you agree to  NEW 12/16 */
+    agree: {
+      title: 'Before you use the assistant',
+      lead: 'Please read how the assistant works and handles your information. You only agree once.',
+      yes: 'I agree, use the assistant',
+      back: 'Go back',
+      fine: 'You can switch to the form at any time, even after you agree.',
+    },
   };
 
   const COPY = {

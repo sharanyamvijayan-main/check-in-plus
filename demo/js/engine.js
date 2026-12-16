@@ -291,7 +291,7 @@ CHECKIN.engine = (function () {
       else if (e.pick) { openPicker(e.pick, e.target || null); result = 'stay'; }
       else if (e.focusPick) { for (const fid of [].concat(e.open || e.focusPick)) st.ui.open[fid] = true; st.ui.focusPick = e.focusPick; st.ui.promptNote = F.COPY.chat.focusPick; st.ui.unlocked = true; result = 'stay'; }
       else if (typeof e === 'object' && 'helper' in e) st.answeredBy = e.helper ? Object.assign({}, st.answeredBy && st.answeredBy.who === 'helper' ? st.answeredBy : {}, e.helper, { who: 'helper' }) : { who: 'self' };
-      else if (e === 'about') { st.ui.privacyOpen = true; st.ui.aboutFocus = true; result = 'stay'; }
+      else if (e === 'about') { st.ui.agree = true; result = 'stay'; }
       else if (e === 'retake') {
         if (st.sim.cameraError) { st.ui.error = { kind: 'camera' }; result = 'stay'; }
         else if (instant) applyCard();
@@ -392,6 +392,12 @@ CHECKIN.engine = (function () {
     const step = cur();
     const ans = step.answers[i];
     if (!ans) return;
+    // Choosing the assistant first shows the disclosure pop-up; it goes ahead only after "I agree"
+    if (step.id === 'welcome.start' && ans.intent === 'yes' && !agreeing && !instant) {   // preset replays (instant) skip the pop-up
+      // a typed or spoken "yes" already added a reply bubble; drop it until they agree
+      if (skipUser && st.chat.length && st.chat[st.chat.length - 1].role === 'u') st.chat.pop();
+      st.leadQuote = null; st.ui.agree = true; st.ui.error = null; emit('agree'); return;
+    }
     st.ui.error = null; st.ui.notice = null;
     st.leadQuote = null; st.leadExtra = null;
     if (!skipUser) pushUser(val(ans.label));
@@ -1151,6 +1157,11 @@ CHECKIN.engine = (function () {
   function setError(kind, extra) { st.ui.error = kind ? { kind, ...(extra || {}) } : null; st.ui.voice = null; emit(); }
   function dismiss() { st.ui.error = null; st.ui.notice = null; emit(); }
   function closeModal() { st.ui.modal = null; emit('modal'); }
+  /* The assistant disclosure pop-up (welcome.start) */
+  let agreeing = false;
+  function openAgree() { touch(); st.ui.agree = true; emit('agree'); }
+  function closeAgree() { st.ui.agree = false; st.ui.agreeDetails = false; emit('agreeClose'); }
+  function agreeAssistant() { st.ui.agree = false; st.ui.agreeDetails = false; agreeing = true; try { answer(0); } finally { agreeing = false; } }
   function openDoc(doc) { touch(); st.ui.modal = { doc }; emit('modal'); }
 
   /* ── Composer and voice state (UI calls these) ─────────── */
@@ -1289,7 +1300,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
-    retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, setSetting,
+    retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };
 })();

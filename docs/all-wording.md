@@ -46,10 +46,15 @@ Written for: Sharanya, to review and edit the wording. Generated from the demo i
     - The same questions on one form.
     - Tap and type your answers.
     - No AI is used.
-- *Note:* Choosing the assistant means you agree to how it works. You only agree once.
-- *Link:* How the assistant works and handles your information
+- `agree`
+  - *Title:* Before you use the assistant
+  - *Intro:* Please read how the assistant works and handles your information. You only agree once.
+  - `yes` I agree, use the assistant
+  - `back` Go back
+  - `fine` You can switch to the form at any time, even after you agree.
 
-### How the assistant works and your privacy `WELCOME`
+### Pop-up after choosing the assistant: how it works and your privacy `WELCOME`
+Shown only after tapping With the assistant, under the heading in `agree` above. Not shown before the choice.
 - *Prototype notice:*
   - *Tag:* Prototype
   - *Text:* This is a prototype using fictional patient information. Please don’t enter real medical information.

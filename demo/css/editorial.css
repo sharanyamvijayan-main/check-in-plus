@@ -229,3 +229,23 @@ p, .hint, .lead { text-wrap: pretty; }
 .vconfirm { padding-bottom: 0; }
 .vact { position: sticky; bottom: 0; background: var(--page); padding: 16px 0 24px; border-top: 1px solid var(--line); }
 .vput { margin-bottom: 16px; }
+
+/* ── Assistant disclosure pop-up (12/16): shown only after choosing the assistant ── */
+.dialog.agree { max-width: 760px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.agree .agbody { overflow: auto; min-height: 0; flex: 1; padding: 28px 28px 12px; }
+.agree h2 { font-size: var(--fs-section); margin: 0 0 6px; }
+.agree .aglead { color: var(--muted); margin: 0 0 18px; }
+.agree .agh { font-family: var(--font-sans, inherit); font-size: var(--fs-status); font-weight: 700; color: var(--ink); margin: 18px 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.agree .commit h3 { font-family: var(--font-serif); font-weight: 600; font-size: var(--fs-value); margin: 4px 0 8px; line-height: 1.3; }
+.agree .kinds { margin-top: 4px; }
+.agree .treetoggle { margin-top: 16px; }
+.agree .agact { flex: none; border-top: 1px solid var(--line); background: var(--page); padding: 16px 28px 18px; }
+.agree .agact .btns { flex-direction: row; margin: 0; }
+.agree .agact .btn { min-height: 56px; }
+.agree .agact .fine { margin: 10px 0 0; font-size: var(--fs-status); color: var(--muted); }
+@media (max-width: 600px) { .agree .agact .btns { flex-direction: column; } .agree .agbody { padding: 20px 18px 8px; } .agree .agact { padding: 14px 18px 16px; } .scrim:has(.agree) { padding: 8px; } .agree .kgrid { grid-template-columns: 1fr; } }
+:root[data-text="150"] .agree .agact .btns, :root[data-text="200"] .agree .agact .btns { flex-direction: column; }
+:root[data-text="200"] .agree .kgrid { grid-template-columns: 1fr; }
+:root[data-text="150"] .agree .agact .fine, :root[data-text="200"] .agree .agact .fine { display: none; }
+:root[data-text="150"] .agree .agact, :root[data-text="200"] .agree .agact { padding: 10px 20px 12px; }
+:root[data-text="200"] .agree .agact .btns { gap: 8px; }
