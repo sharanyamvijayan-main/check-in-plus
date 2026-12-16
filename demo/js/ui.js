@@ -764,7 +764,7 @@ CHECKIN.ui = (function () {
     const st = E.state;
     const sub = st.ui.sub;
     let samples = '';
-    if (step.samples && !sub && !st.ui.review && !st.ui.camera && !['processing', 'listening', 'heard'].includes(st.ui.voice)) {
+    if (step.samples && !sub && !st.ui.review && !st.ui.camera && !['processing', 'listening', 'heard', 'confirm'].includes(st.ui.voice)) {
       samples = `<div class="samples">${step.samples.map((sm, i) =>
         `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`).join('')}</div>`;
     }
@@ -796,6 +796,7 @@ CHECKIN.ui = (function () {
     const v = st.ui.voice;
     if (v === 'listening') window.__spoken = true;
     if (!v) window.__spoken = false;
+    if (v === 'confirm') return heardHTML();
     if (v !== 'listening' && !(v === 'processing' && window.__spoken)) return '';
     const t = st.ui.transcript;
     const reading = v === 'processing';
@@ -804,6 +805,26 @@ CHECKIN.ui = (function () {
       <p class="vtx ${t ? '' : 'placeholder'}" aria-live="polite">${t ? `“${esc(t)}”` : esc(C.chat.voiceEmpty)}</p>
       ${reading ? '' : `<div class="vbtns"><button class="btn primary" data-act="voiceDone" data-k="vdone">${esc(C.chat.voiceDone)}</button>
         <button class="btn" data-act="voiceCancel" data-k="vcancel">${esc(C.chat.voiceCancel)}</button></div>`}
+    </div></div>`;
+  }
+
+  /* After speaking: check before saving. Nothing is on the record until "That's right". */
+  function heardHTML() {
+    const h = E.state.ui.heard || { quote: '', lines: [] };
+    const H = F.COPY.heard;
+    const put = !h.unclear && h.lines.length ? `<p class="vlabel">${esc(H.willPut)}</p>
+      <dl class="vput">${h.lines.map((l) => `<div><dt>${esc(l.label)}</dt><dd>${esc(l.value)}${l.was ? `<span class="was">${esc(H.was(l.was))}</span>` : ''}</dd></div>`).join('')}</dl>` : '';
+    return `<div class="voverlay"><div class="vsheet vconfirm" role="dialog" aria-modal="true" aria-labelledby="v-title" aria-describedby="v-said">
+      <div class="vtop" id="v-title">${esc(h.unclear ? H.unclearTitle : H.title)}</div>
+      <p class="vlabel">${esc(H.iHeard)}</p>
+      <p class="vtx heard" id="v-said">“${esc(h.quote)}”</p>
+      ${h.unclear ? `<p class="vnote">${esc(H.unclear)}</p>` : put}
+      <div class="vact"><div class="vbtns">
+        ${h.unclear ? '' : `<button class="btn primary" data-act="heardYes" data-k="hyes">${I('check')}${esc(H.yes)}</button>`}
+        <button class="btn${h.unclear ? ' primary' : ''}" data-act="heardAgain" data-k="hagain">${I('mic')}${esc(H.again)}</button>
+      </div>
+      <div class="vlinks"><button class="linkbtn" data-act="heardType" data-k="htype">${esc(H.type)}</button><button class="linkbtn" data-act="voiceCancel" data-k="vcancel">${esc(H.cancel)}</button></div>
+      ${h.unclear ? '' : `<p class="vfine">${esc(H.note)}</p>`}</div>
     </div></div>`;
   }
 
@@ -953,6 +974,7 @@ CHECKIN.ui = (function () {
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
     else if (reason === 'voice' && st.ui.voice === 'listening' && !(active && /^v(done|cancel)$/.test(active))) target = root.querySelector('[data-k="vdone"]');
+    else if (reason === 'voice' && st.ui.voice === 'confirm') target = root.querySelector('[data-k="hyes"]') || root.querySelector('[data-k="hagain"]');
     else if (st.ui.pickFocus) { st.ui.pickFocus = false; target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip'); }
     else if (st.ui.focusPick) { const fp = st.ui.focusPick; st.ui.focusPick = null; const row = root.querySelector(`[data-fp="${fp}"]`) || root.querySelector(`[data-fid="${fp}"]`); target = (row && row.closest('.medrow') && row.closest('.medrow').querySelector('.chip, [role=radio]')) || row; }
     else if (reason === 'addMed' && st.ui.adding && st.ui.adding.kind) target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip');
@@ -1051,6 +1073,9 @@ CHECKIN.ui = (function () {
       case 'stopListening': V.stop(); break;
       case 'voiceDone': if (V.active()) V.stop(); else E.skipVoice(); break;
       case 'voiceCancel': V.cancel(); break;
+      case 'heardYes': E.confirmHeard(); break;
+      case 'heardAgain': V.cancel(); V.listen(); break;
+      case 'heardType': V.cancel(); E.openComposer(); break;
       case 'openComposer': E.openComposer(); break;
       case 'closeComposer': E.state.ui.draft = ''; E.closeComposer(); break;
       case 'openSettings': E.openSettings(true); break;
@@ -1083,7 +1108,7 @@ CHECKIN.ui = (function () {
     if (ev.key === 'Enter' && !ev.shiftKey && ev.target.id === 'composer-input') { ev.preventDefault(); E.submitText(ev.target.value, 'type'); }
     if (ev.key === 'Escape') {
       const st = E.state;
-      if (st.ui.voice === 'listening') V.cancel();
+      if (st.ui.voice === 'listening' || st.ui.voice === 'confirm') V.cancel();
       else if (st.ui.modal) E.closeModal();
       else if (st.ui.settings) E.openSettings(false);
       else if (st.ui.composer) E.closeComposer();

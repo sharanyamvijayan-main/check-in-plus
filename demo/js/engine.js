@@ -143,7 +143,8 @@ CHECKIN.engine = (function () {
   const sectionFlags = (sec) => flagged().filter((x) => x.sec === sec);
 
   /* ── Subscriptions ─────────────────────────────────────── */
-  function emit(reason) { syncChat(); for (const fn of listeners) fn(st, reason || 'change'); }
+  let muted = false;   // a dry run (preview of a spoken answer) changes nothing on screen
+  function emit(reason) { if (muted) return; syncChat(); for (const fn of listeners) fn(st, reason || 'change'); }
 
   /* ── The conversation (assistant mode) ──────────────────
    * Each new prompt from the assistant is added once; replies are added where they happen. */
@@ -394,6 +395,7 @@ CHECKIN.engine = (function () {
     st.ui.error = null; st.ui.notice = null;
     st.leadQuote = null; st.leadExtra = null;
     if (!skipUser) pushUser(val(ans.label));
+    dryAns = val(ans.label);
     const r = run(ans.do, step, ans);
     if (r === 'go') advance(ans.next || step.next);
     if (ans.leadAfter && r === 'go') st.leadExtra = ans.leadAfter;
@@ -405,8 +407,79 @@ CHECKIN.engine = (function () {
     const step = cur();
     const sm = step.samples && step.samples[i];
     if (!sm) return;
-    hear(sm.text, () => applySample(sm, sm.text), opts);
+    const go = () => applySample(sm, sm.text);
+    if (instant || (opts && opts.instant)) { hear(sm.text, go, opts); return; }
+    hear(sm.text, () => propose(sm.text, go), opts);
   }
+
+  /* ── Check before saving (spoken answers) ────────────────
+   * After you speak, nothing is saved yet. The listening panel shows what was heard and
+   * what will go on the record; "That's right" saves it, "Say it again" throws it away. */
+  let pendingApply = null;
+  let dryAns = null;
+  function dryRun(fn) {
+    const before = snap();
+    const ui = JSON.parse(JSON.stringify(st.ui));
+    const hist = st.history.slice(), fut = st.future.slice(), flash = (st.flash || []).slice();
+    dryAns = null; muted = true;
+    let out;
+    try {
+      fn();
+      out = { fields: JSON.parse(JSON.stringify(st.fields)), stepId: st.stepId, sub: st.ui.sub ? st.ui.sub.type : null,
+        failed: !!(st.ui.error || (st.ui.sub && st.ui.sub.error)), ans: dryAns };
+    } finally {
+      muted = false;
+      for (const k of SNAP_KEYS) st[k] = before[k];
+      for (const k of Object.keys(st.ui)) delete st.ui[k];
+      Object.assign(st.ui, ui);
+      st.history = hist; st.future = fut; st.flash = flash;
+    }
+    return { before: before.fields, ...out };
+  }
+  // What the answer will put on the record, in plain lines.
+  function heardLines(r) {
+    const C = F.COPY.heard;
+    const lines = [], still = [], staff = [];
+    for (const fid of Object.keys(r.fields)) {
+      const a = r.fields[fid], b = r.before[fid];
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      const label = a.label || fid;
+      if (!b || a.value !== b.value) {
+        if (a.value && !lines.some((l) => l.label === label && l.value === a.value)) lines.push({ label, value: a.value, was: b && b.value && b.value !== a.value ? b.value : null });
+        else if (['nurse', 'desk'].includes(a.status)) staff.push(label);
+      } else if (a.status === 'confirmed') still.push(label);
+      else if (['nurse', 'desk', 'check', 'conflict'].includes(a.status)) staff.push(label);
+    }
+    if (still.length) lines.push({ label: C.still, value: still.length > 3 ? C.andMore(still.slice(0, 3), still.length - 3) : still.join(', ') });
+    if (staff.length) lines.push({ label: C.staff, value: staff.join(', ') });
+    if (!lines.length && r.ans) lines.push({ label: C.answer, value: r.ans });
+    if (!lines.length && r.sub === 'chooser') lines.push({ label: C.answer, value: C.somethingChanged });
+    return lines;
+  }
+  function propose(quote, fn) {
+    const r = dryRun(fn);
+    if (r.failed) { fn(); return; }    // e.g. a phone number that isn't valid: show the usual error, nothing saved
+    pendingApply = fn;
+    st.ui.voice = 'confirm';
+    st.ui.transcript = quote;
+    st.ui.heard = { quote, lines: heardLines(r) };
+    emit('voice');
+  }
+  function unclear(quote) {
+    pendingApply = null;
+    st.ui.voice = 'confirm';
+    st.ui.transcript = quote;
+    st.ui.heard = { quote, lines: [], unclear: true };
+    emit('voice');
+  }
+  function confirmHeard() {
+    touch();
+    const fn = pendingApply;
+    pendingApply = null;
+    st.ui.voice = null; st.ui.heard = null; st.ui.transcript = '';
+    if (fn) fn(); else emit('voice');
+  }
+  function dropHeard() { pendingApply = null; st.ui.heard = null; st.ui.voice = null; st.ui.transcript = ''; }
 
   const applySample = (...a) => tx(() => _applySample(...a));
   function _applySample(sm, quote) {
@@ -455,7 +528,7 @@ CHECKIN.engine = (function () {
   }
   function cancelVoice() {
     hearTok++; hearSkip = null; clearInterval(streamTimer);
-    st.ui.voice = null; st.ui.transcript = ''; emit('voice');
+    dropHeard(); emit('voice');
   }
   function skipVoice() { if (hearSkip) hearSkip(); }
 
@@ -565,6 +638,12 @@ CHECKIN.engine = (function () {
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
     if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t); return; }
+    const isBack = /^(go )?back\.?$/i.test(t) || /^previous( question)?\.?$/i.test(t);
+    if (source === 'voice' && !instant && !isBack) {
+      if (!act) { unclear(t); return; }
+      propose(t, () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); }));
+      return;
+    }
     if (!act) {
       st.ui.voice = null;
       if (source === 'type') st.ui.composer = true;   // keep the box open so they can try again
@@ -1210,7 +1289,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
-    retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, setSetting,
+    retrySubmit, restart, setError, dismiss, closeModal, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };
 })();

@@ -207,3 +207,25 @@ p, .hint, .lead { text-wrap: pretty; }
 .quick .answers.equal > .btn.on { background: var(--action); color: var(--on-action); }
 .micdock { width: 128px; }
 :root[data-text="150"] .micdock, :root[data-text="200"] .micdock { width: auto; }
+
+/* Check before saving: after you speak, the panel shows what was heard and what will be recorded */
+.vconfirm { max-height: 92vh; overflow-y: auto; }
+.vconfirm .vtop { color: var(--ink); font-size: var(--fs-section); }
+.vlabel { margin: 20px 0 4px; font-size: var(--fs-status); font-weight: 700; color: var(--muted); }
+.vtx.heard { margin: 0; min-height: 0; font-size: var(--fs-body); font-style: normal; }
+.vput { margin: 0 0 24px; border-top: 1px solid var(--line); }
+.vput > div { display: grid; grid-template-columns: minmax(140px, 38%) 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.vput dt { font-weight: 600; color: var(--ink); }
+.vput dd { margin: 0; font-weight: 700; color: var(--ink); }
+.vput .was { display: block; font-weight: 400; color: var(--muted); font-size: var(--fs-status); }
+.vnote { margin: 16px 0 24px; color: var(--ink); }
+.vconfirm .vbtns .btn { min-height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.vconfirm .vbtns .btn svg { width: 20px; height: 20px; }
+.vlinks { display: flex; gap: 24px; margin-top: 8px; }
+.vlinks .linkbtn { min-height: 44px; }
+.vfine { margin: 4px 0 0; font-size: var(--fs-status); color: var(--muted); }
+:root[data-text="150"] .vput > div, :root[data-text="200"] .vput > div { grid-template-columns: 1fr; gap: 2px; }
+@media (max-width: 600px) { .vsheet { padding: 24px 20px 24px; } .vput > div { grid-template-columns: 1fr; gap: 2px; } .vbtns { flex-direction: column; } }
+.vconfirm { padding-bottom: 0; }
+.vact { position: sticky; bottom: 0; background: var(--page); padding: 16px 0 24px; border-top: 1px solid var(--line); }
+.vput { margin-bottom: 16px; }

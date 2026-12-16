@@ -83,6 +83,12 @@ CHECKIN.presets = (function () {
   add('Voice and typing', 'v1', 'Sample answer chips', 'chat.open');
   add('Voice and typing', 'v2', 'Listening', 'record.details', (e) => e.setVoice('listening', 'Yes, that’s all still'));
   add('Voice and typing', 'v3', 'Reading your answer', 'record.details', (e) => { e.setVoice('listening', 'Yes, that’s all still right.'); e.setVoice('processing'); });
+  // Check before saving: what the panel shows after you speak (nothing saved yet)
+  const heard = (t) => (e) => { e.setInstant(false); e.submitText(typeof t === 'function' ? t(e) : t, 'voice'); };
+  add('Voice and typing', 'v6', 'Check before saving: one answer', 'symptoms.falls', heard('No, I haven’t fallen this year.'));
+  add('Voice and typing', 'v7', 'Check before saving: record still right', 'record.details', heard('Yes, that’s all still right.'));
+  add('Voice and typing', 'v8', 'Check before saving: several changes', 'chat.open', heard((e) => e.STEP['chat.open'].samples[0].text));
+  add('Voice and typing', 'v9', 'Didn’t catch that', 'record.details', heard('Blue banana on Tuesday.'));
   add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = 'My daughter Maya is my emergency contact now.'; e.emit('composer'); });
 
   /* Errors and recovery */
