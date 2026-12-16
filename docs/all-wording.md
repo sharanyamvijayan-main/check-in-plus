@@ -746,6 +746,9 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `youWrote` You wrote
 - `retype` Change what I wrote
 - `liveDown` The live AI didn’t respond, so I couldn’t read this answer.
+- `byLive` Read by the live AI (Claude)
+- `bySim` Read by the simulated assistant (your exact words matched an answer)
+- `bySimFallback` The live AI didn’t respond, so the simulated assistant read this answer
 - `keepNote` I can save your exact words with this question. [Your nurse / The front desk] will go over it with you. Nothing on your record changes.
 - `keep` Save my answer for staff
 - `orPick` Did you mean one of these?

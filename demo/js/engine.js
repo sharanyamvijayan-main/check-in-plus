@@ -467,13 +467,13 @@ CHECKIN.engine = (function () {
     if (!lines.length && r.sub === 'chooser') lines.push({ label: C.answer, value: C.somethingChanged });
     return lines;
   }
-  function propose(quote, fn, src) {
+  function propose(quote, fn, src, by, liveDown) {
     const r = dryRun(fn);
     if (r.failed) { fn(); return; }    // e.g. a phone number that isn't valid: show the usual error, nothing saved
     pendingApply = fn;
     st.ui.voice = 'confirm';
     st.ui.transcript = quote;
-    st.ui.heard = { quote, lines: heardLines(r), src: src || 'voice' };
+    st.ui.heard = { quote, lines: heardLines(r), src: src || 'voice', by: by || 'sim', liveDown: !!liveDown };
     emit('voice');
   }
   // Couldn't tell which answer was meant. The words stay on screen; the patient can save them
@@ -484,7 +484,7 @@ CHECKIN.engine = (function () {
     const sub = st.ui.sub;
     st.ui.voice = 'confirm';
     st.ui.transcript = quote;
-    st.ui.heard = { quote, lines: [], unclear: true, src: src || 'voice', keep: canKeep(step), liveDown: !!(opts && opts.liveDown),
+    st.ui.heard = { quote, lines: [], unclear: true, src: src || 'voice', keep: canKeep(step), liveDown: !!(opts && opts.liveDown), by: (opts && opts.by) || 'sim',
       to: SEC[step.section].staff || 'desk',
       picks: sub ? [] : (step.answers || []).map((a, i) => ({ i, label: val(a.label) })) };
     emit('voice');
@@ -555,7 +555,7 @@ CHECKIN.engine = (function () {
    * Every answer gets a score; only a clear winner is used. Anything else is "unclear": the
    * words are kept, never thrown away, and can be saved with the question for staff (keep). */
   const normT = (t) => ' ' + String(t).toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, '').replace(/[^a-z0-9'\s-]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
-  const UNSURE = /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|cannot remember|idk|not certain|i forget|i forgot|rather not( say)?|prefer not( to say)?|talk to (my|a|the) (nurse|doctor))\b/;
+  const UNSURE = /\b(not (really |totally |entirely |completely |quite )?sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|cannot remember|idk|not certain|i forget|i forgot|rather not( say)?|prefer not( to say)?|talk to (my|a|the) (nurse|doctor))\b/;
   const STAFF = /\b(staff|front desk|a person|real person|human|someone|have a question|ask a question|questions?)\b/;
   const ABOUT = /\b(what can|what is|what does|how does|explain|privacy|tell me more)\b/;
   const CHANGE = /\b(change|changed|changes|update|updated|different|wrong|incorrect|out of date|outdated|moved|switched|new|fix|edit|missing|not right|isn'?t right)\b/;
@@ -571,7 +571,7 @@ CHECKIN.engine = (function () {
     'chat.who': [[0, /^ (it'?s )?(just )?(me|myself)\b|\bjordan\b|\bi'?m the patient\b|\bfor myself\b/], [1, /\b(help|helping|for (my|her|him|them)|daughter|son|spouse|wife|husband|partner|caregiver|someone else|family|friend)\b/]],
     'chat.helper': [[0, /\b(son|daughter|child|kid)\b/], [1, /\b(spouse|wife|husband|partner)\b/], [2, /\b(caregiver|carer|aide|nurse)\b/], [3, /\b(friend|sister|brother|niece|nephew|cousin|aunt|uncle|grand\w*|neighbou?r|other)\b/]],
     'chat.open': [[0, /\b(nothing|no|none|same|checkup|check-up|check up|annual|physical|routine|yearly)\b/]],
-    'reason.onset': [[0, /\b(week|weeks|days?|recently|recent)\b/], [1, /\b(month|months|year|years|long time|a while)\b/]],
+    'reason.onset': [[0, /\b(a (few|couple( of)?) weeks|weeks ago|last week|days? ago|recently)\b/], [1, /\b(a (few|couple( of)?) months|months ago|last month)\b/]],
     'symptoms.daily': [[2, /\b(a lot|lots|every day|always|constantly|severe|bad|really)\b/], [1, /\b(some|most days|moderate|often)\b/], [0, /\b(little|now and then|sometimes|rarely|mild|bit|not much)\b/]],
     'symptoms.mood': [[3, /\b(nearly every|every day|always|all the time|daily)\b/], [2, /\b(more than half|often|most days|a lot)\b/], [1, /\b(several|some days|sometimes|few days|a few|couple|occasionally)\b/], [0, /\b(not at all|no|never|none|fine|good|not really|nope)\b/]],
     'symptoms.falls': [[0, /\b(no|never|haven'?t|not|none)\b/], [1, /\b(fell|fallen|fall|falls|tripped|slipped|yes)\b/]],
@@ -582,6 +582,8 @@ CHECKIN.engine = (function () {
   };
   const STOP = new Set(['the', 'and', 'that', 'this', 'with', 'have', 'just', 'what', 'from', 'your', 'they', 'them', 'yes', 'not', 'for', 'are', 'its', "it's", 'all', "i'm", "i've", "i'd", "don't", 'one', 'you', 'can', 'any']);
   const words = (t) => (t.toLowerCase().match(/[a-z0-9']+/g) || []).filter((w) => w.length > 3);
+  const sampleWords = (t) => (t.toLowerCase().replace(/[’‘]/g, "'").match(/[a-z0-9']+/g) || []).filter((w) => (w.length > 2 || /^\d+$/.test(w)) && !['the', 'and', 'for', 'but', 'that', 'this', 'with', 'i\'m', 'now'].includes(w));
+  const NUMW = /^(\d[\d,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|hundred|thousand)$/;
 
   // Which answer is "yes" and which is "no" for this question (flow.js `yesNo` overrides)
   function yesNoOf(step, answers) {
@@ -618,7 +620,8 @@ CHECKIN.engine = (function () {
     // 3 · Not sure / ask staff / something changed / what is this
     const unsure = UNSURE.test(t);
     answers.forEach((a, i) => {
-      if (a.intent === 'unsure' && unsure) add(i, 8);
+      // A short "not sure" is the answer; in a longer reply it's a hedge on something else ("not sure, maybe a year ago")
+      if (a.intent === 'unsure' && unsure) add(i, nw <= 6 || /\b(rather not|prefer not|talk to)\b/.test(t) ? 8 : 2);
       if (a.intent === 'staff' && STAFF.test(t)) add(i, 5);
       if (a.intent === 'about' && ABOUT.test(t)) add(i, 8);
     });
@@ -676,14 +679,17 @@ CHECKIN.engine = (function () {
       const m = t.match(/^(?:(?:it'?s|it is|her last name is|the last name is|last name is|she'?s|maya)\s+)?([A-Za-zÀ-ÿ'’-]{2,})\.?$/i);
       if (m && !/^(yes|no|nope|yeah|okay|ok|sure|later|staff)$/i.test(m[1])) return tag(() => { run(step.answers[0].do, step, step.answers[0]); saveEdit(m[1].charAt(0).toUpperCase() + m[1].slice(1)); }, 'interpreted');
     }
-    // Matches a sample reply? (keyword overlap)
+    // Said (nearly) the demo's scripted sample? Only a close copy counts, and every number in
+    // the sample must be there: "about a year ago" is not the sample "About two months ago".
     if (step.samples) {
-      const tw = new Set(words(t));
+      const tw = new Set(sampleWords(t));
       for (const sm of step.samples) {
         if (sm.when && !sm.when(H)) continue;
-        const sw = [...new Set(words(sm.text))];
+        const sw = [...new Set(sampleWords(sm.text))];
+        if (!sw.length) continue;
         const hit = sw.filter((w) => tw.has(w)).length;
-        if (hit >= 3 || (sw.length && hit / sw.length >= 0.4)) return tag(() => applySample(sm, t), 'interpreted');
+        const nums = sw.filter((w) => NUMW.test(w)).every((w) => tw.has(w));
+        if (nums && hit / sw.length >= (sw.length < 6 ? 0.75 : 0.5)) return tag(() => applySample(sm, t), 'interpreted');
       }
     }
     const answers = step.answers || [];
@@ -747,9 +753,11 @@ CHECKIN.engine = (function () {
     if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
-    if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t, source); return; }
     const how = act && act.how;
     const apply = () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); });
+    // Live AI on: the model reads everything except a button's exact words (and Back / typed edits).
+    // The simulated reading is kept only as a fallback if the live AI doesn't respond.
+    if (liveOn() && st.mode !== 'manual' && (!act || how === 'interpreted')) { liveAsk(t, source, act ? apply : null); return; }
     // Spoken answers, and typed answers the assistant interpreted about medicines, allergies or
     // health history, are checked with the patient before anything is saved.
     const check = !instant && how !== 'back' && st.mode !== 'manual' &&
@@ -1334,7 +1342,7 @@ CHECKIN.engine = (function () {
   /* The model can also say which answer button the reply means, and how sure it is.
    * Sure: the usual "Does this match what you meant?" check, nothing saved until confirmed.
    * Not sure, nothing usable, or no response: the unclear sheet, where the words can be saved for staff. */
-  async function liveAsk(t, source) {
+  async function liveAsk(t, source, fallback) {
     const allowed = liveFields();
     const step = cur();
     const stepAt = st.stepId;
@@ -1355,7 +1363,9 @@ CHECKIN.engine = (function () {
       data = await res.json();
     } catch (e) {
       st.ui.voice = null; st.ui.transcript = '';
-      if (st.stepId === stepAt) unclear(t, source, { liveDown: true });
+      if (st.stepId !== stepAt) return;
+      if (fallback) propose(t, fallback, source, 'sim', true);
+      else unclear(t, source, { liveDown: true, by: 'live' });
       return;
     }
     st.ui.voice = null; st.ui.transcript = '';
@@ -1365,19 +1375,24 @@ CHECKIN.engine = (function () {
       .slice(0, 20);
     const clarify = typeof data.clarify === 'string' && data.clarify.trim() ? data.clarify.trim().slice(0, 300) : null;
     const ai = Number.isInteger(data.answer) && offer.some((o) => o.i === data.answer) ? data.answer : null;
-    if (data.confidence === 'low' || (ai == null && !ups.length && !clarify)) { unclear(t, source); return; }
+    if (data.confidence === 'low' || (ai == null && !ups.length && !clarify)) { unclear(t, source, { by: 'live' }); return; }
     // Only a follow-up question: nothing to save yet, so just ask it
     if (ai == null && !ups.length) { tx(() => { pushUser(t); st.ui.promptNote = clarify; }); emit('answer'); return; }
     const apply = () => tx(() => {
       st.leadQuote = F.COPY.youSaid(t);
       pushUser(t);
       for (const u of ups) setField(u.fid, { value: u.value.trim().slice(0, 200), status: 'said', note: null });
+      // When it started is shown in two sections
+      const on = ups.find((u) => u.fid === 'reason.onset');
+      if (on && st.fields['symptoms.onset']) setField('symptoms.onset', { value: on.value.trim().slice(0, 200), status: 'said', note: null });
       if (ups.length) st.leadOutcome = F.COPY.chat.liveUpdated(ups.length);
       if (ai != null) { skipUser = true; try { _answer(ai); } finally { skipUser = false; } }
-      else st.ui.promptNote = clarify;
+      else if (clarify) st.ui.promptNote = clarify;
+      // A one-question step whose answer is now filled in (e.g. "About a year ago"): move on
+      else if ((step.focus || []).length <= 2 && (step.focus || []).every((fid) => st.fields[fid] && st.fields[fid].value != null)) advance(step.next);
       emit('answer');
     });
-    propose(t, apply, source);
+    propose(t, apply, source, 'live');
   }
 
   /* ── Start ─────────────────────────────────────────────── */

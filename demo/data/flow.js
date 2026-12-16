@@ -153,6 +153,10 @@ window.CHECKIN = window.CHECKIN || {};
       youWrote: 'You wrote',
       retype: 'Change what I wrote',
       liveDown: 'The live AI didn’t respond, so I couldn’t read this answer.',
+      /* Who read the answer (shown only while live AI is on) */
+      byLive: 'Read by the live AI (Claude)',
+      bySim: 'Read by the simulated assistant (your exact words matched an answer)',
+      bySimFallback: 'The live AI didn’t respond, so the simulated assistant read this answer',
       /* Unclear answers are kept, not thrown away  NEW 12/16 */
       keepNote: (to) => `I can save your exact words with this question. ${to === 'nurse' ? 'Your nurse' : 'The front desk'} will go over it with you. Nothing on your record changes.`,
       keep: 'Save my answer for staff',

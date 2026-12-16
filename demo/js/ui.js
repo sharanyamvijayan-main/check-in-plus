@@ -805,7 +805,7 @@ CHECKIN.ui = (function () {
     // Unclear: the words stay. Save them for staff, or pick the answer that was meant.
     const picks = h.unclear && h.picks && h.picks.length ? `<p class="vlabel">${esc(h.keep ? H.orPick : H.unclear)}</p>
       <div class="vpicks">${h.picks.map((p) => `<button class="btn" data-act="heardPick" data-i="${p.i}" data-k="hpick-${p.i}">${esc(p.label)}</button>`).join('')}</div>` : '';
-    const unclearBody = (h.liveDown ? `<p class="vnote">${esc(H.liveDown)}</p>` : '') +
+    const unclearBody = (h.liveDown && h.by === 'live' ? `<p class="vnote">${esc(H.liveDown)}</p>` : '') +
       (h.keep ? `<p class="vnote">${esc(H.keepNote(h.to))}</p>` : (picks ? '' : `<p class="vnote">${esc(H.unclear)}</p>`));
     const again = typed
       ? `<button class="btn" data-act="heardRetype" data-k="hretype">${I('keyboard')}${esc(H.retype)}</button>`
@@ -819,6 +819,7 @@ CHECKIN.ui = (function () {
       <div class="vtop" id="v-title">${esc(h.unclear ? H.unclearTitle : H.title)}</div>
       <p class="vlabel">${esc(typed ? H.youWrote : H.iHeard)}</p>
       <p class="vtx heard" id="v-said">“${esc(h.quote)}”</p>
+      ${E.liveOn() ? `<p class="vsrc">${esc(h.by === 'live' ? H.byLive : h.liveDown ? H.bySimFallback : H.bySim)}</p>` : ''}
       ${h.unclear ? unclearBody : put}
       ${picks}
       <div class="vact"><div class="vbtns">${first}${again}</div>

@@ -30,6 +30,8 @@ Rules:
 - Ask about one thing at a time. Don't use pronouns for the patient; use their name or "you".
 - Never give medical advice or interpret symptoms. If the patient describes an emergency, set clarify to: "If this is an emergency, call 911 or tell the front desk now."
 - answer: if the question has answer options and the reply clearly means one of them, even in different words, set "answer" to that option's "i". Read negation carefully: "I'm not allergic anymore" means no, "I still get hives" means yes. If the reply could mean more than one option, or none fits, set "answer" to null.
+- Don't force a reply onto an option that only roughly fits. If the patient gave a specific answer that isn't one of the options (for example "about a year ago" when the options are "A few weeks ago" and "A few months ago"), set "answer" to null and put their answer, in their terms, in the matching field (for example "About a year ago").
+- Keep the patient's own hedges in the value: if they said "I think" or "not sure", write it, for example "About a year ago (not sure)". Never make an answer sound more certain than they did.
 - For consent questions, choose an option that gives agreement only if the patient clearly and explicitly agreed.
 - confidence: "high" if you are confident you understood what the patient meant. "low" if the reply is unclear, contradicts itself, or you would be guessing. When it is "low", the app saves the patient's exact words for staff to go over with them instead of using your answer, so choose "low" rather than guess.
 - intent: "confirm" if they said everything is correct, "change" if they gave new or different information, "unsure" if they're not sure, "other" otherwise.`;
