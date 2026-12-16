@@ -51,6 +51,8 @@ CHECKIN.presets = (function () {
   add('Moving around', 'm3', 'Review: every section shown', 'review.submit', (e) => e.toggleTree('showAll'));
   add('Moving around', 'm4', 'Change from the review, then come back', 'review.submit', (e) => e.jumpTo('contact'));
   add('Moving around', 'm5', 'Form: jumped ahead, earlier sections not checked', 'welcome.start', (e) => { e.answer(1); e.jumpTo('meds'); });
+  add('Moving around', 'm7', 'Form: health history page', 'welcome.start', (e) => { e.answer(1); e.jumpTo('history'); });
+  add('Moving around', 'm8', 'Form: allergies page', 'welcome.start', (e) => { e.answer(1); e.jumpTo('allergies'); });
   add('Moving around', 'm6', 'Form: submit stopped, sections not checked yet', 'welcome.start', (e) => { e.answer(1); e.jumpTo('review'); e.answer(0); });
 
   /* Where answers came from */

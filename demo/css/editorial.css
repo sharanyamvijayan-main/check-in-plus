@@ -318,3 +318,34 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 .inrow.typed { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; margin-top: 6px; }
 .inrow.typed input { flex: 1 1 200px; min-width: 0; min-height: 56px; }
 .inrow.typed .btn { min-height: 56px; flex: 0 0 auto; }
+
+/* Health record groups (12/16): each list type gets its own heading band so the
+   heading reads clearly above the items under it. Items are a step smaller. */
+.hgroup { margin-top: calc(28px * var(--space)); }
+.hgroup:first-child { margin-top: calc(8px * var(--space)); }
+.hgroup + .hgroup { margin-top: calc(32px * var(--space)); }
+.hgroup > .wh, .rcard .hgroup > .wh {
+  margin: 0 0 6px; padding: 10px 14px; border-radius: var(--radius);
+  background: var(--action-tint); color: var(--action-hover);
+  font-family: var(--font-serif); font-weight: 600; font-size: 1.375rem; line-height: 1.3;
+}
+.hgroup .medname { font-weight: 600; font-size: var(--fs-body); }
+.hgroup .medrow { padding-left: 14px; padding-right: 14px; }
+.hgroup .hempty { padding: 8px 14px; }
+.hgroup > .medlist { margin-left: 0; }
+.hgroup > .addmed { margin-left: 14px; }
+.hgroup > .addpanel { margin-left: 0; }
+/* Examples to try in the search (prototype only) */
+.tryex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.tryex .tl { font-size: var(--fs-status); font-weight: 600; color: var(--muted); margin-right: 2px; }
+.tryex .chip { min-height: 44px; }
+/* Form: the open section stands apart from the sections before and after it */
+.sections > section.current {
+  margin: calc(20px * var(--space)) 0; padding: calc(20px * var(--space)) 20px;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--page);
+}
+.sections > section.current + .srow { border-top: 0; }
+/* Allergies page: the section title already names the list, so its band is for screen readers only */
+.hgroup.solo > .wh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.hgroup.solo { margin-top: 0; }
+.tryex .chip .tt { font-size: var(--fs-status); font-weight: 600; color: var(--muted); }

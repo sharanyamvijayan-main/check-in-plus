@@ -332,6 +332,7 @@ CHECKIN.ui = (function () {
       body = `<label class="ql" for="pick-q">${esc(H.search[k])}</label>
         <input id="pick-q" class="medq" data-k="pick-q" autocomplete="off" spellcheck="false" value="${esc(a.q)}" aria-describedby="pick-q-hint">
         <p class="qhint" id="pick-q-hint">${esc(H.searchHint)} <span class="badge">${esc(V.note)}</span></p>
+        ${H.examples[k] ? `<div class="tryex" role="group" aria-labelledby="tryex-l"><span class="tl" id="tryex-l">${esc(H.tryLabel)}</span>${H.examples[k].map((x, i) => `<button class="chip" data-act="tryExample" data-v="${esc(x)}" data-k="tx-${i}">${esc(x)}${H.typos.includes(x) ? ` <span class="tt">${esc(H.typoTag)}</span>` : ''}</button>`).join('')}</div>` : ''}
         <div id="pick-results">${pickResultsHTML(k, a.q)}</div>
         <button class="linkbtn" data-act="itemNotFound" data-k="pinotfound">${esc(H.notFound)}</button>`;
     } else {
@@ -374,24 +375,24 @@ CHECKIN.ui = (function () {
     };
     const group = (kind, title, fids) => {
       const shown = fids.filter((fid) => st.fields[fid].value != null);
-      return `<div class="hgroup"><h2 class="wh" data-fp="${kind === 'condition' ? 'history' : 'history-' + kind}" tabindex="-1">${esc(title)}</h2>
+      return `<div class="hgroup g-${kind}"><h2 class="wh" data-fp="${kind === 'condition' ? 'history' : 'history-' + kind}" tabindex="-1">${esc(title)}</h2>
         <div class="medlist">${shown.length ? shown.map((fid) => row(fid, st.fields[fid].record != null ? seg(fid) : '')).join('') : `<p class="hempty">${esc(H.empty)}</p>`}</div>
         ${isPicking(kind) ? pickPanelHTML() : `<button class="linkbtn addmed" data-act="openPicker" data-id="${kind}" data-k="add-${kind}">${I('plus')}<span>${esc(H.add[kind])}</span></button>`}</div>`;
     };
     const kindOf = (fid) => st.fields[fid].kind || 'condition';
     // Allergies on record: still allergic / not anymore. New ones are chosen from a list.
-    const allergyGroup = () => {
+    const allergyGroup = (solo) => {
       const aids = sectionFieldIds('allergies').filter((fid) => st.fields[fid].value != null);
       const aseg = (fid) => {
         const f = st.fields[fid];
         return `<div class="seg two" role="radiogroup" aria-label="${esc(f.record)}">${[['still', H.still], ['gone', H.notAnymore]].map(([v, l]) =>
           `<button role="radio" aria-checked="${f.allergyState === v}" class="${f.allergyState === v ? 'on' : ''}" data-act="setAllergy" data-id="${fid}" data-v="${v}" data-k="as-${fid}-${v}">${f.allergyState === v ? I('check') : ''}<span>${esc(l)}</span></button>`).join('')}</div>`;
       };
-      return `<div class="hgroup"><h2 class="wh" data-fp="history-allergy" tabindex="-1">${esc(H.allergies)}</h2>
+      return `<div class="hgroup g-allergy${solo ? ' solo' : ''}"><h2 class="wh" data-fp="history-allergy" tabindex="-1">${esc(H.allergies)}</h2>
         <div class="medlist">${aids.map((fid) => row(fid, st.fields[fid].record != null ? aseg(fid) : '')).join('') || `<p class="hempty">${esc(H.empty)}</p>`}</div>
         ${isPicking('allergy') ? pickPanelHTML() : `<button class="linkbtn addmed" data-act="openPicker" data-id="allergy" data-k="add-allergy">${I('plus')}<span>${esc(H.add.allergy)}</span></button>`}</div>`;
     };
-    if (opt.only === 'allergy') return allergyGroup();
+    if (opt.only === 'allergy') return allergyGroup(true);   // the page title already says Allergies
     if (opt.only === 'hospital') return group('hospital', H.hospital, ids.filter((x) => kindOf(x) === 'hospital'));
     return group('condition', H.conditions, ids.filter((x) => kindOf(x) === 'condition'))
       + (opt.allergies ? allergyGroup() : '')
@@ -1172,6 +1173,16 @@ CHECKIN.ui = (function () {
       case 'pickItem': E.pickItem(id, b.dataset.v); break;
       case 'saveItem': { const a = E.state.ui.adding; window.__medFocus = a && a.kind === 'famcond' ? `famother-${a.target}` : `add-${a && a.kind}`; E.saveItem(); break; }
       case 'itemNotFound': E.itemNotFound(); break;
+      case 'tryExample': {
+        // Demo examples: fill the search box and show what it finds
+        const inp = root.querySelector('#pick-q');
+        const v = b.dataset.v;
+        E.setMedQuery(v);
+        if (inp) { inp.value = v; inp.focus(); }
+        const r = root.querySelector('#pick-results');
+        if (r && E.state.ui.adding) r.innerHTML = pickResultsHTML(E.state.ui.adding.kind, v);
+        break;
+      }
       case 'removeItem': E.removeItem(id); break;
       case 'setCond': window.__medFocus = `cs-${id}-${b.dataset.v}`; E.setCond(id, b.dataset.v); break;
       case 'toggleFam': window.__medFocus = `fc-${id}-${b.dataset.v}`; E.toggleFam(id, b.dataset.v); break;

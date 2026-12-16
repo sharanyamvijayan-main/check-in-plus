@@ -941,6 +941,32 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - `allergy` Search allergies
   - `famcond` Search conditions
 - `searchHint` Type the first few letters. Everyday names and medical names both work.
+- `tryLabel` Examples to try:
+- `examples`
+  - `condition`
+    - Asthma
+    - Hypertension
+    - Heartburn
+    - Migrane
+  - `surgery`
+    - Knee
+    - Appendectomy
+    - Wrist surgery
+    - Cataract
+  - `allergy`
+    - Latex
+    - Advil
+    - Shrimp
+    - Penicilin
+  - `famcond`
+    - Stroke
+    - Dementia
+    - Cholesterol
+    - Parkinson
+- `typos`
+  - Migrane
+  - Penicilin
+- `typoTag` typo
 - `noMatch` No match. Check the first few letters, or tell your nurse.
 - `notFound` I can’t find it on the list
 - `notFoundValue` A condition not on the list

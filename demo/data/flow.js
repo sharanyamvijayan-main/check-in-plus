@@ -343,6 +343,15 @@ window.CHECKIN = window.CHECKIN || {};
       title: { condition: 'Add a condition', surgery: 'Add a surgery', hospital: 'Add a hospital stay', allergy: 'Add an allergy', famcond: (who) => `Another condition for: ${who}` },
       search: { condition: 'Search conditions', surgery: 'Search surgeries', allergy: 'Search allergies', famcond: 'Search conditions' },
       searchHint: 'Type the first few letters. Everyday names and medical names both work.',
+      tryLabel: 'Examples to try:',
+      examples: {
+        condition: ['Asthma', 'Hypertension', 'Heartburn', 'Migrane'],
+        surgery: ['Knee', 'Appendectomy', 'Wrist surgery', 'Cataract'],
+        allergy: ['Latex', 'Advil', 'Shrimp', 'Penicilin'],
+        famcond: ['Stroke', 'Dementia', 'Cholesterol', 'Parkinson'],
+      },
+      typos: ['Migrane', 'Penicilin'],   // misspelled on purpose: shows the search still finds it
+      typoTag: 'typo',
       noMatch: 'No match. Check the first few letters, or tell your nurse.',
       notFound: 'I can’t find it on the list',
       notFoundValue: 'A condition not on the list',
