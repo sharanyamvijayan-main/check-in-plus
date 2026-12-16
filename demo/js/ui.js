@@ -94,7 +94,7 @@ CHECKIN.ui = (function () {
       return `<i class="${cls}"></i>`;
     }).join('');
     const doneCount = Object.keys(st.done).length;
-    const right = st.submitted ? `Sent at ${S.visit.submitTime}` : sec.minutes ? C.minutesLeft(sec.minutes) : 'Ready to submit';
+    const right = st.submitted ? 'Demo check-in complete' : sec.minutes ? C.minutesLeft(sec.minutes) : 'Ready to submit';
     return `<div class="progress" aria-label="Progress">
       <div class="row"><b>${esc(C.progressLabel)}</b><span>${esc(right)}</span></div>
       <div class="segs" role="progressbar" aria-valuemin="0" aria-valuemax="12" aria-valuenow="${doneCount}" aria-valuetext="${doneCount} of 12 sections done">${segs}</div>
@@ -458,9 +458,11 @@ CHECKIN.ui = (function () {
     const flags = E.flagged();
     const items = flags.map((x) => `<div class="nitem"><div class="k">${x.to === 'nurse' ? 'Your nurse will go over' : 'The front desk will check'}</div>
       <div class="t"><span>${esc(x.title)}</span>${pill(x.to)}</div>${x.note ? `<div class="n">${esc(x.note)}</div>` : ''}</div>`).join('');
+    // in the assistant chat the message above already says this, so only the form shows the heading
+    const head = E.state.mode === 'manual' ? `<h1>Demo check-in complete.</h1>
+      <p class="meta">No information has been sent to ${esc(S.clinic.short)}.</p>` : '';
     return `<div class="donebig">
-      <h1>You’re checked in.</h1>
-      <p class="meta">Sent to ${esc(S.clinic.name)} at ${esc(S.visit.submitTime)}.</p>
+      ${head}
       ${items}
       <div class="tempdone"><h2>${esc(C.doneTemp.title)}</h2><p>${I('check')}<span>${esc(C.doneTemp.now)}</span></p><p class="muted">${esc(C.doneTemp.proposed)} <span class="badge">Proposed</span></p></div>
       <div class="handoff">

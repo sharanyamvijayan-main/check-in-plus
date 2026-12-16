@@ -551,6 +551,10 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .phases .done .phd svg { width: 14px; height: 14px; stroke-width: 3; }
 .phases .now { color: var(--ink); font-weight: 700; }
 .phases .now .phd { background: var(--ink); border-color: var(--ink); color: var(--page); }
+/* longer stage names (copy revision 12/16): each label wraps to two short lines so all six stay on one row */
+.phases li { white-space: normal; }
+.phases .pl { max-width: 9.5em; line-height: 1.25; }
+.phases .phd { flex: none; }
 
 /* ── Choose ── */
 .choosev .scroll { flex: 1; }

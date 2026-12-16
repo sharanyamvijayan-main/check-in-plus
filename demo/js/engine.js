@@ -791,12 +791,12 @@ CHECKIN.engine = (function () {
     else if (f.medState === 'stopped') { f.value = f.record; f.status = 'confirmed'; f.note = F.COPY.meds.stoppedNote; }
     else if (f.medState === 'changed') {
       const c = f.change || {};
-      const how = (f.record || '').split(', ').slice(1).join(', ');
       if (c.dose) {
-        f.value = `${drugName(f.record)} ${c.dose}, ${(c.often || how).toLowerCase()}`;
+        // never borrow how often from the old prescription: only what the patient gave
+        f.value = `${drugName(f.record)} ${c.dose}${c.often ? ', ' + c.often.toLowerCase() : ''}`;
         if (f.origin !== 'assistant') f.status = 'confirmed';   // the patient typed it: their own answer
         else if (f.status === 'nurse') f.status = 'said';
-        f.note = `${F.COPY.onRecord(f.record)}${c.since ? ' ' + F.COPY.meds.sinceNote(c.since) : ''}`.replace('..', '.');
+        f.note = `${F.COPY.onRecord(f.record)}${c.since ? ' ' + F.COPY.meds.sinceNote(c.since) : ''}${c.often ? '' : ' ' + F.COPY.meds.noOften}`.replace('..', '.');
       } else { f.status = 'nurse'; f.note = F.COPY.meds.blankNote; f.flagTitle = `${drugName(f.record)} dose`; }
     }
   }

@@ -29,7 +29,7 @@ CHECKIN.presets = (function () {
   add('Main path', 'f16', 'Family history', 'family.ask');
   add('Main path', 'f17', 'Consents: one answer for 4 documents', 'consents.agree');
   add('Main path', 'f18', 'Review: what changed since June', 'review.submit');
-  add('Main path', 'f19', 'Checked in', 'done');
+  add('Main path', 'f19', 'Done: demo check-in complete', 'done');
   add('Main path', 'f20', 'On my own: the form, full screen', 'welcome.start', (e) => e.answer(1));
   add('Main path', 'f21', 'On my own: emergency contact', 'contact.ecLast', (e) => { e.setManual(true); e.editField('contact.ecName'); e.setDraft('Maya Lee'); e.emit('edit'); });
 
