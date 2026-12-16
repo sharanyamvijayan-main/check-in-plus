@@ -1156,41 +1156,80 @@ CHECKIN.ui = (function () {
         <h2 id="doc-title" tabindex="-1">${esc(d.title)}</h2><p>${esc(d.body)}</p>
         <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
     }
-    if (st.ui.agree) return agreeHTML();
     return '';
   }
 
-  /* Assistant disclosure: a pop-up you agree to after choosing the assistant (not shown before the choice) */
-  function agreeHTML() {
+  /* Before you use the assistant (12/16): a full-screen page, not a pop-up. Three short sections
+   * (how it helps, your control, your privacy); the full disclosure text sits in two expandable
+   * sections. "Proposed" protections and what this prototype actually does are labelled differently. */
+  function onboardHTML() {
     const st = E.state;
     const W = F.WELCOME;
-    const A = F.CHOOSE.agree;
+    const O = W.onboard;
     const ex = W.example;
-    const open = !!st.ui.agreeDetails;
-    return `<div class="scrim"><div class="dialog agree" role="dialog" aria-modal="true" aria-labelledby="agree-title" aria-describedby="agree-lead">
-      <div class="agbody">
-        <h2 id="agree-title" tabindex="-1">${esc(A.title)}</h2>
-        <p id="agree-lead" class="aglead">${esc(A.lead)}</p>
-        <h3 class="agh">${esc(W.title)}</h3>
-        <dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-        <section class="commit slim" aria-labelledby="commit-title"><span class="badge">${esc(W.commitment.tag)}</span>
-          <h3 id="commit-title">${esc(W.commitment.title)}</h3>
-          <ul>${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul></section>
-        <div class="kinds"><h3 class="agh">${esc(W.dataKinds.title)} <span class="badge">${esc(W.dataKinds.tag)}</span></h3>
-          <div class="kgrid">${[W.dataKinds.kept, W.dataKinds.temp].map((k, i) => `<div class="kind ${i ? 'temp' : 'kept'}"><h3>${esc(k.h)}</h3><p>${esc(k.p)}</p></div>`).join('')}</div></div>
-        <button class="treetoggle details" data-act="toggleTree" data-id="agreeDetails" aria-expanded="${open}" aria-controls="agree-details" data-k="tg-agreeDetails">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(W.detailsLabel)}</span></button>
-        ${open ? `<div class="pdetails" id="agree-details">
-          <figure class="example"><figcaption>${esc(ex.title)}</figcaption><p class="exq"><span class="who">You say</span>“${esc(ex.quote)}”</p>
-            <div class="exf">${ex.fields.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div><p class="exc">${esc(ex.caption)}</p></figure>
-          ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="badge">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
-        </div>` : ''}
-      </div>
-      <div class="agact">
-        <div class="btns"><button class="btn primary" data-act="agreeYes" data-k="agree-yes">${esc(A.yes)}</button>
-          <button class="btn" data-act="agreeBack" data-k="agree-back">${esc(A.back)}</button></div>
-        <p class="fine">${esc(A.fine)}</p>
-      </div>
-    </div></div>`;
+    const P = O.privacy;
+    const how = !!st.ui.agreeHow;
+    const det = !!st.ui.agreeDetails;
+    const tog = (id, label, open) => `<button class="treetoggle obtog" data-act="toggleTree" data-id="${id}" aria-expanded="${open}" aria-controls="${id}-body" data-k="tg-${id}">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(label)}</span></button>`;
+    return `<div class="choosev onboardv">
+      ${topbarHTML('choose')}
+      <div class="scroll" data-scroll="onboard"><div class="obwrap">
+        <div class="obgrid">
+          <div class="obhero obhead">
+            <p class="obkick"><span class="obspark">${I('spark')}</span><span>${esc(O.kicker)}</span><span class="obai">${esc(O.ai)}</span></p>
+            <h1 class="obtitle" id="agree-title" tabindex="-1">${O.title.map(esc).join('<br>')}</h1>
+            <p class="oblead" id="agree-lead">${esc(O.lead)}</p>
+          </div>
+          <div class="obcards">
+            <section class="obcard helps" aria-labelledby="ob-helps">
+              <h2 class="obh" id="ob-helps"><span class="obic">${I('chat')}</span><span>${esc(O.helps.h)}</span></h2>
+              <p class="obt">${esc(O.helps.title)}</p>
+              <figure class="obex">
+                <blockquote class="obsay"><span class="who">${esc(F.COPY.chat.you)}</span>“${esc(ex.quote)}”</blockquote>
+                <figcaption class="obfills">${I('chevDown')}<span>${esc(O.helps.fills)}</span></figcaption>
+                <ul class="obfields">${ex.fields.map(([k, v]) => `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`).join('')}</ul>
+              </figure>
+              <p class="obsmall">${esc(O.helps.uses)}</p>
+              <p class="obnot">${I('info')}<span>${esc(O.helps.not)}</span></p>
+            </section>
+            <section class="obcard control" aria-labelledby="ob-control">
+              <h2 class="obh" id="ob-control"><span class="obic">${I('listcheck')}</span><span>${esc(O.control.h)}</span></h2>
+              <ul class="obchecks">${O.control.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
+            </section>
+            <section class="obcard privacy" aria-labelledby="ob-privacy">
+              <h2 class="obh" id="ob-privacy"><span class="obic">${I('lock')}</span><span>${esc(P.h)}</span></h2>
+              <div class="obgroup">
+                <p class="obglabel"><span class="obchip proposed">${esc(P.proposed)}</span><span>${esc(P.proposedFor)}</span></p>
+                <p class="obcommit">${esc(W.commitment.title)}</p>
+                <ul class="obnever">${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
+                <p class="obkd"><b>${esc(P.kept)}</b> ${esc(P.keptText)} <b>${esc(P.deleted)}</b> ${esc(P.deletedText)}</p>
+              </div>
+            </section>
+          </div>
+          <div class="obhero obside">
+            <div class="obact">
+              <button class="btn primary" data-act="agreeYes" data-k="agree-yes">${esc(O.yes)}</button>
+              <button class="btn" data-act="agreeForm" data-k="agree-form">${esc(O.form)}</button>
+            </div>
+            <p class="obfine">${esc(O.fine)}</p>
+            <div class="obproto"><span class="obchip actual">${esc(P.actual)}</span><p>${esc(E.liveOn() ? C.liveNote : P.actualText)}</p></div>
+            <div class="obmore">
+              ${tog('agreeHow', O.howLabel, how)}
+              ${how ? `<div class="obbody" id="agreeHow-body"><dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+                <p class="obsmall">${esc(ex.caption)}</p></div>` : ''}
+              ${tog('agreeDetails', W.detailsLabel, det)}
+              ${det ? `<div class="obbody" id="agreeDetails-body">
+                <div class="pd"><h3>${esc(W.commitment.title)} <span class="obchip proposed">${esc(W.commitment.tag)}</span></h3><p>${esc(W.commitment.note)}</p></div>
+                <div class="pd"><h3>${esc(W.dataKinds.title)} <span class="obchip proposed">${esc(W.dataKinds.tag)}</span></h3>
+                  ${[W.dataKinds.kept, W.dataKinds.temp].map((k) => `<p><b>${esc(k.h)}.</b> ${esc(k.p)}</p>`).join('')}</div>
+                ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="obchip proposed">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
+              </div>` : ''}
+            </div>
+            <button class="linkbtn obback" data-act="agreeBack" data-k="agree-back">${I('back')}<span>${esc(O.back)}</span></button>
+          </div>
+        </div>
+      </div></div>
+    </div>`;
   }
 
   function fabHTML() {
@@ -1210,7 +1249,7 @@ CHECKIN.ui = (function () {
 
     root.innerHTML = `
       ${st.ui.offline ? `<div class="banner" role="status">${I('wifiOff')}<span>${esc(C.offline)}</span></div>` : ''}
-      <div class="app view-${view}">${view === 'choose' ? chooseHTML() : view === 'manual' ? manualHTML() : chatHTML()}</div>
+      <div class="app view-${view}">${view === 'choose' ? (st.ui.agree ? onboardHTML() : chooseHTML()) : view === 'manual' ? manualHTML() : chatHTML()}</div>
       ${settingsHTML()}${dialogsHTML()}`;
 
     const stepChanged = ['answer', 'start', 'restart', 'mode', 'saved'].includes(reason);
@@ -1353,6 +1392,7 @@ CHECKIN.ui = (function () {
       case 'closeModal': E.closeModal(); break;
       case 'agreeYes': E.agreeAssistant(); break;
       case 'agreeBack': E.closeAgree(); break;
+      case 'agreeForm': E.agreeForm(); break;
       case 'medState': window.__medFocus = b.dataset.v === 'changed' ? `mc-${id}-dose-` : null; E.setMed(id, b.dataset.v); break;
       case 'removeMed': E.removeMed(id); break;
       case 'addMed': E.addMed(); break;

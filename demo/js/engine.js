@@ -1481,8 +1481,10 @@ CHECKIN.engine = (function () {
   /* The assistant disclosure pop-up (welcome.start) */
   let agreeing = false;
   function openAgree() { touch(); st.ui.agree = true; emit('agree'); }
-  function closeAgree() { st.ui.agree = false; st.ui.agreeDetails = false; emit('agreeClose'); }
-  function agreeAssistant() { st.ui.agree = false; st.ui.agreeDetails = false; agreeing = true; try { answer(0); } finally { agreeing = false; } }
+  function closeAgree() { st.ui.agree = false; st.ui.agreeDetails = false; st.ui.agreeHow = false; emit('agreeClose'); }
+  function agreeAssistant() { st.ui.agree = false; st.ui.agreeDetails = false; st.ui.agreeHow = false; agreeing = true; try { answer(0); } finally { agreeing = false; } }
+  // "Use the form instead" from the assistant page: straight to the form
+  function agreeForm() { st.ui.agree = false; st.ui.agreeDetails = false; st.ui.agreeHow = false; answer(1); }
   function openDoc(doc) { touch(); st.ui.modal = { doc }; emit('modal'); }
 
   /* ── Composer and voice state (UI calls these) ─────────── */
@@ -1647,7 +1649,7 @@ CHECKIN.engine = (function () {
     bhGatePick, bhDecide, setBhName, bhEditName, setBhDraft, bhUndo,
     adPick, adAskStart, adAskCancel, setAdDraft, adSave, adUndo, adPending,
     openDocRow, closeDocRow, agreeDoc, undoDoc, askDocStart, askDoc, docBackToOpen, docAnother, setDocDraft, deferDoc, docsLeft,
-    retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
+    retrySubmit, restart, setError, dismiss, closeModal, openAgree, agreeForm, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };
 })();

@@ -53,7 +53,7 @@ Written for: Sharanya, to review and edit the wording. Generated from the demo i
   - `back` Go back
   - `fine` You can switch to the form at any time, even after you agree.
 
-### Pop-up after choosing the assistant: how it works and your privacy `WELCOME`
+### Page after choosing the assistant (`onboard` = what shows first; the rest opens under “How the assistant works” and “Privacy details”) `WELCOME`
 Shown only after tapping With the assistant, under the heading in `agree` above. Not shown before the choice.
 - *Prototype notice:*
   - *Tag:* Prototype
@@ -66,6 +66,40 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
     - Never used to train AI models
   - *Tag:* Proposed commitment
   - *Note:* Check-in+ proposes this as a rule for any clinic that uses it. This prototype isn’t run by a clinic, so it can’t promise it yet.
+- `onboard`
+  - `back` Back to choices
+  - `kicker` Check-in assistant
+  - `ai` AI
+  - *Title:*
+    - Before you start
+    - with the assistant
+  - *Intro:* Three things to know. You only agree once.
+  - `yes` I agree, use the assistant
+  - `form` Use the form instead
+  - `fine` You can switch to the form at any time, even after you agree.
+  - `helps`
+    - *Heading:* How it helps
+    - *Title:* Answer in your own words
+    - `fills` It fills in
+    - `uses` It works from your Riverbend record and what you tell it.
+    - `not` It’s an AI tool, not a doctor, nurse or staff member. It doesn’t give medical advice.
+  - `control`
+    - *Heading:* You’re in control
+    - *Bullet points:*
+      - You review every answer before it’s sent.
+      - It can misunderstand. Change anything, or ask staff.
+      - Switch to the form at any time. Your visit is the same.
+  - `privacy`
+    - *Heading:* Your privacy
+    - `proposed` Proposed
+    - `proposedFor` for clinics that use Check-in+
+    - *Kept:* Kept:
+    - `keptText` the answers you submit.
+    - `deleted` Deleted after you submit:
+    - `deletedText` this conversation and any voice recordings.
+    - `actual` In this prototype
+    - `actualText` Fictional data only. Nothing leaves your browser, except speech-to-text if you use voice.
+  - `howLabel` How the assistant works
 - *Title:* About the check-in assistant
 - *Main points:*
   - What it is · An AI assistant that helps you fill in this form. It is not a doctor, nurse, or staff member.

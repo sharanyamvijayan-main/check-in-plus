@@ -423,6 +423,45 @@ window.CHECKIN = window.CHECKIN || {};
       tag: 'Proposed commitment',
       note: 'Check-in+ proposes this as a rule for any clinic that uses it. This prototype isn’t run by a clinic, so it can’t promise it yet.',
     },
+    /* The page you agree to before using the assistant (12/16): three short sections; the full
+     * text below (layer1, dataKinds, details) moves into "How the assistant works" and "Privacy details". */
+    onboard: {
+      back: 'Back to choices',
+      kicker: 'Check-in assistant',
+      ai: 'AI',
+      title: ['Before you start', 'with the assistant'],
+      lead: 'Three things to know. You only agree once.',
+      yes: 'I agree, use the assistant',
+      form: 'Use the form instead',
+      fine: 'You can switch to the form at any time, even after you agree.',
+      helps: {
+        h: 'How it helps',
+        title: 'Answer in your own words',
+        fills: 'It fills in',
+        uses: 'It works from your Riverbend record and what you tell it.',
+        not: 'It’s an AI tool, not a doctor, nurse or staff member. It doesn’t give medical advice.',
+      },
+      control: {
+        h: 'You’re in control',
+        points: [
+          'You review every answer before it’s sent.',
+          'It can misunderstand. Change anything, or ask staff.',
+          'Switch to the form at any time. Your visit is the same.',
+        ],
+      },
+      privacy: {
+        h: 'Your privacy',
+        proposed: 'Proposed',
+        proposedFor: 'for clinics that use Check-in+',
+        kept: 'Kept:',
+        keptText: 'the answers you submit.',
+        deleted: 'Deleted after you submit:',
+        deletedText: 'this conversation and any voice recordings.',
+        actual: 'In this prototype',
+        actualText: 'Fictional data only. Nothing leaves your browser, except speech-to-text if you use voice.',
+      },
+      howLabel: 'How the assistant works',
+    },
     title: 'About the check-in assistant',
     layer1: [
       ['What it is',       'An AI assistant that helps you fill in this form. It is not a doctor, nurse, or staff member.'],                      // D1 D2
