@@ -16,7 +16,7 @@ CHECKIN.engine = (function () {
     text: '100', contrast: 'standard', theme: 'light',
     buttons: 'standard', spacing: 'standard', extraTime: 'off',
     readAloud: 'off', rate: 'normal', voiceInput: 'on',
-    side: 'right', simplified: 'off', motion: 'standard', liveAI: 'off',
+    side: 'right', simplified: 'off', motion: 'standard', liveAI: 'off', where: 'home',
   };
 
   const FLAG_TITLES = {
@@ -136,7 +136,7 @@ CHECKIN.engine = (function () {
       if (f.status !== 'nurse' && f.status !== 'desk') continue;
       const key = f.flagGroup || fid;
       if (seen.has(key)) continue;
-      seen.set(key, { id: fid, sec: f.sec, to: f.status, title: f.flagTitle || FLAG_TITLES[fid] || f.label, note: f.note });
+      seen.set(key, { id: fid, sec: f.sec, to: f.status, title: f.flagTitle || FLAG_TITLES[fid] || f.label, note: f.note, pending: !!f.docQ });
     }
     return [...seen.values()];
   }
@@ -282,6 +282,7 @@ CHECKIN.engine = (function () {
         st.sectionOutcome = F.COPY.unsure[to];
       } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
       else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
+      else if (e === 'docsDone') { const left = docsLeft(); if (left.length) { st.ui.docsNote = F.DOCQ.copy.remaining(left.map((d) => st.fields[d.fid].label).join(', ')); result = 'stay'; } }
       else if (e === 'manual') {
         st.mode = 'manual';
         if (step.section === 'welcome') { st.done.welcome = true; st.stepId = firstStepOf('personal'); }
@@ -382,7 +383,7 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null });
   }
 
   const cur = () => STEP[st.stepId];
@@ -698,9 +699,10 @@ CHECKIN.engine = (function () {
     if (exact >= 0) return tag(() => answer(exact), 'label');
     // Consent needs a clear yes; never read agreement into anything else
     if (step.id === 'consents.agree') {
-      if (/\b(question|ask|staff)\b/i.test(t)) return tag(() => answer(1), 'interpreted');
-      if (/\b(agree|yes|yeah|yep|accept|i do|okay|ok)\b/i.test(t) && !/\b(not|don'?t|no|disagree)\b/i.test(t)) return tag(() => answer(0), 'interpreted');
-      if (/\b(no|not|don'?t|disagree)\b/i.test(t)) return tag(() => answer(1), 'interpreted');
+      const note = (n) => tag(() => { st.ui.promptNote = n; emit(); }, 'interpreted');
+      if (/\b(question|ask|staff|explain|what does)\b/i.test(t)) return note(F.DOCQ.copy.openFirst);
+      if (/\b(continue|next|move on|go on|done)\b/i.test(t)) return tag(() => answer(0), 'interpreted');
+      if (/\b(agree|yes|yeah|yep|accept|i do|okay|ok|all)\b/i.test(t)) return note(F.DOCQ.copy.oneEach);
       return null;
     }
     // Family list: a plain yes means 'let me pick'
@@ -751,6 +753,7 @@ CHECKIN.engine = (function () {
     touch();
     const t = (text || '').trim();
     if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
+    if (st.ui.doc && st.ui.doc.stage === 'ask') { st.ui.composer = false; st.ui.draft = ''; askDoc(t, source); return; }
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
     const how = act && act.how;
@@ -1276,6 +1279,7 @@ CHECKIN.engine = (function () {
   function _manualNext() {
     touch();
     const sec = cur().section;
+    if (sec === 'consents' && docsLeft().length) { st.ui.docsNote = F.DOCQ.copy.remaining(docsLeft().map((d) => st.fields[d.fid].label).join(', ')); emit('docsNote'); return; }
     const fids = Object.keys(st.fields).filter((fid) => st.fields[fid].sec === sec);
     confirmFields(fids);
     st.done[sec] = true;
@@ -1284,6 +1288,89 @@ CHECKIN.engine = (function () {
     clearTransient();
     emit('answer');
   }
+
+  /* ── Consents: each document on its own (12/16) ─────────────
+   * A document is done when it's agreed (or, for the privacy notice, read), or when a question
+   * about it was saved for staff. A saved question never counts as agreement. */
+  const DOCS_OF = () => STEP['consents.agree'].docs;
+  const docOf = (id) => DOCS_OF().find((d) => d.doc === id);
+  const docsLeft = () => DOCS_OF().filter((d) => st.fields[d.fid].value == null && !st.fields[d.fid].docQ);
+  function openDocRow(id) { touch(); st.ui.doc = st.ui.doc && st.ui.doc.id === id && st.ui.doc.stage === 'open' ? null : { id, stage: 'open' }; st.ui.docsNote = null; emit('doc'); }
+  function closeDocRow() { const id = st.ui.doc && st.ui.doc.id; st.ui.doc = null; st.ui.docBack = id; emit('docClose'); }
+  const agreeDoc = (id) => tx(() => {
+    touch();
+    const d = docOf(id); if (!d) return;
+    setField(d.fid, { value: d.ack ? F.DOCQ.copy.read : F.DOCQ.copy.agreed, status: 'confirmed', origin: 'you', note: null, flagTitle: null });
+    st.fields[d.fid].docQ = null;
+    st.ui.doc = null; st.ui.docsNote = null; st.ui.docBack = id;
+    emit('docDone');
+  });
+  const undoDoc = (id) => tx(() => {
+    const d = docOf(id); if (!d) return;
+    setField(d.fid, { value: null, status: null, note: null, flagTitle: null });
+    st.fields[d.fid].docQ = null;
+    st.ui.doc = { id, stage: 'open' };
+    emit('doc');
+  });
+  function askDocStart(id) { touch(); st.ui.doc = { id, stage: 'ask', draft: '' }; emit('docAsk'); }
+  function docBackToOpen() { if (st.ui.doc) st.ui.doc = { id: st.ui.doc.id, stage: 'open' }; emit('doc'); }
+  function docAnother() { if (st.ui.doc) st.ui.doc = { id: st.ui.doc.id, stage: 'ask', draft: '' }; emit('docAsk'); }
+  function setDocDraft(v) { if (st.ui.doc) st.ui.doc.draft = v; }
+  // The simulated answer: only what the document's summary says
+  function simDocAnswer(id, q) {
+    const t = ' ' + q.toLowerCase().replace(/[’‘]/g, "'") + ' ';
+    const d = docOf(id); const QA = F.DOCQ[id] || { answers: [] };
+    for (const [re, a, staff] of QA.answers) if (re.test(t)) return { a, staff: !!staff };
+    for (const [re] of F.DOCQ.any) if (re.test(t)) return { a: d.text, staff: false };
+    return null;
+  }
+  // chip: a common question tapped from the list (the form shows its written answer; no AI)
+  function askDoc(text, source, chip) {
+    touch();
+    const q = (text || '').trim(); const id = st.ui.doc && st.ui.doc.id;
+    if (!q || !id) return;
+    const manual = st.mode === 'manual';
+    if (manual) {
+      const r = chip ? simDocAnswer(id, q) : null;
+      st.ui.doc = { id, stage: 'answer', q, a: r && r.a, staff: !r || r.staff, by: 'form' };
+      emit('docAnswer'); return;
+    }
+    if (liveOn()) { liveDocAsk(id, q); return; }
+    const r = simDocAnswer(id, q);
+    st.ui.doc = { id, stage: 'answer', q, a: r && r.a, staff: !r || r.staff, by: 'sim' };
+    emit('docAnswer');
+  }
+  async function liveDocAsk(id, q) {
+    const d = docOf(id);
+    st.ui.doc = { id, stage: 'thinking', q }; emit('docThinking');
+    let data;
+    try {
+      const res = await fetch(CHECKIN.config.liveUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'docQuestion', text: q, doc: { title: st.fields[d.fid].label, summary: d.text } }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = await res.json();
+    } catch (e) { data = null; }
+    if (!st.ui.doc || st.ui.doc.id !== id || st.ui.doc.stage !== 'thinking') return;   // they moved on
+    if (!data) { const r = simDocAnswer(id, q); st.ui.doc = { id, stage: 'answer', q, a: r && r.a, staff: !r || r.staff, by: 'sim', liveDown: true }; }
+    else {
+      const a = typeof data.answer === 'string' && data.answer.trim() ? data.answer.trim().slice(0, 600) : null;
+      st.ui.doc = { id, stage: 'answer', q, a, staff: !a || !!data.needsStaff, by: 'live' };
+    }
+    emit('docAnswer');
+  }
+  // Save the question for staff (before arriving) or ask staff to come (at the clinic). Not agreed.
+  const deferDoc = () => tx(() => {
+    const u = st.ui.doc; if (!u || !u.q) return;
+    const d = docOf(u.id); const where = st.settings.where === 'clinic' ? 'clinic' : 'home';
+    const C = F.DOCQ.copy;
+    setField(d.fid, { value: null, status: 'desk', flagTitle: st.fields[d.fid].label, note: `${C.notAgreed}. ${C.youAsked(u.q)} ${C.staff[where].note}` });
+    st.fields[d.fid].docQ = { q: u.q, where };
+    st.ui.doc = { id: u.id, stage: 'deferred' };
+    st.ui.docsNote = null;
+    emit('docDeferred');
+  });
 
   /* ── Staff, submit, restart ────────────────────────────── */
   function askStaff() { touch(); st.ui.notice = { kind: 'staff', text: F.COPY.staff }; emit(); }
@@ -1438,7 +1525,7 @@ CHECKIN.engine = (function () {
     'reason.onset': 's', 'symptoms.daily': 1, 'meds.unit': 0, 'meds.doses': 's', 'record.details': 0, 'contact.check': 0, 'insurance.check': 2, 'insurance.group': 0, 'allergies.check': 0,
     'history.confirm': 's', 'history.hospital': 0, 'allergies.conflict': 2, 'meds.ask': 0, 'meds.listen': ['s', 0], 'meds.unitB': 0, 'meds.dosesB': 's', 'meds.confirm': 0,
     'symptoms.falls': 0, 'symptoms.mood': 0, 'family.ask': 's', 'family.habits': 0, 'family.siblings': 0,
-    'consents.agree': 0, 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,
+    'consents.agree': 'docs', 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,
   };
   function goTo(target) {
     instant = true;
@@ -1450,7 +1537,8 @@ CHECKIN.engine = (function () {
       if (how === undefined) break;
       const steps = Array.isArray(how) && how[0] === 's' ? ['s', how[1]] : [how];
       for (const h of steps) {
-        if (h === 's') sample(0);
+        if (h === 'docs') { for (const d of STEP['consents.agree'].docs) agreeDoc(d.doc); answer(0); }
+        else if (h === 's') sample(0);
         else if (Array.isArray(h) && h[0] === 'edit') { answer(0); saveEdit(h[1]); }
         else answer(h);
       }
@@ -1465,6 +1553,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft, saveChoice, parseDate,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
+    openDocRow, closeDocRow, agreeDoc, undoDoc, askDocStart, askDoc, docBackToOpen, docAnother, setDocDraft, deferDoc, docsLeft,
     retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };

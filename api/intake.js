@@ -7,6 +7,11 @@
  * Request  { question, text, answers: [{ i, label }], fields: [{ fid, label, value }], history: [{ role, text }] }
  * Response { updates: [{ fid, value }], answer: number | null, confidence: 'high' | 'low', clarify: string | null, intent }
  *
+ * A question about a consent document (kind: 'docQuestion'):
+ * Request  { kind: 'docQuestion', text, doc: { title, summary } }
+ * Response { answer: string | null, needsStaff: boolean }
+ * The model answers only from the document's summary; anything else goes to staff.
+ *
  * The browser never saves a result directly: a confident one is shown to the patient to confirm,
  * a low-confidence one lets the patient save their exact words for staff.
  *
@@ -58,6 +63,58 @@ const SCHEMA = {
 };
 
 const EMPTY = { updates: [], answer: null, confidence: 'low', clarify: null, intent: 'other' };
+
+/* Questions about a consent document: answer only from the summary the clinic wrote */
+const DOC_SYSTEM = `A patient checking in for a clinic visit has a question about one document they're asked to agree to.
+This is a design prototype with a fictional patient and sample documents.
+
+You receive the document's title, a short summary of it written by the clinic, and the patient's question.
+
+Rules:
+- Answer only with what the summary says. Never add facts that aren't in it: no laws or regulations, no amounts or costs, no time limits, no rights or options it doesn't mention.
+- If the summary doesn't answer the question, set "answer" to null and "needsStaff" to true. Don't guess.
+- If the summary answers it only in part, give that part and set "needsStaff" to true.
+- Keep the answer to one or two short, plain sentences. Speak to the patient as "you".
+- Don't encourage or discourage agreeing. Don't give legal, financial or medical advice.
+- If the patient describes an emergency, set "answer" to "If this is an emergency, call 911 or tell the front desk now." and "needsStaff" to true.`;
+
+const DOC_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['answer', 'needsStaff'],
+  properties: {
+    answer: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    needsStaff: { type: 'boolean' },
+  },
+};
+
+async function docQuestion(body, res) {
+  const text = str(body.text, 600).trim();
+  const doc = body.doc || {};
+  const title = str(doc.title, 120);
+  const summary = str(doc.summary, 800);
+  if (!text || !title || !summary) return res.status(400).json({ error: 'Missing question or document' });
+  try {
+    const response = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 1000,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: DOC_SCHEMA } },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: DOC_SYSTEM,
+      messages: [{ role: 'user', content: `Document: ${title}\n\nSummary: ${summary}\n\nPatient's question: ${text}` }],
+    });
+    const none = { answer: null, needsStaff: true };
+    if (response.stop_reason === 'refusal') return res.status(200).json(none);
+    const block = response.content.find((b) => b.type === 'text');
+    if (!block) return res.status(200).json(none);
+    const out = JSON.parse(block.text);
+    return res.status(200).json({ answer: typeof out.answer === 'string' ? out.answer.slice(0, 600) : null, needsStaff: !!out.needsStaff || typeof out.answer !== 'string' });
+  } catch (err) {
+    console.error('docQuestion error', err && err.status, err && err.message);
+    return res.status(502).json({ error: 'The live AI is unavailable.' });
+  }
+}
 const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
 
 function cors(req, res) {
@@ -77,6 +134,7 @@ export default async function handler(req, res) {
   if (!okOrigin) return res.status(403).json({ error: 'Origin not allowed' });
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+  if (body.kind === 'docQuestion') return docQuestion(body, res);
   const text = str(body.text, 1500).trim();
   if (!text) return res.status(400).json({ error: 'No text' });
   const fields = (Array.isArray(body.fields) ? body.fields : []).slice(0, 80)

@@ -55,9 +55,9 @@ CHECKIN.ui = (function () {
       body = `
         <div class="editwrap">
           <div class="optpick" role="group" aria-label="${esc(f.label)}">${CHOICE[fid]().map((o, k) => `<button class="btn" data-act="saveChoice" data-id="${esc(o)}" data-k="opt-${k}" aria-pressed="${f.value === o}">${f.value === o ? I('check') : ''}${esc(o)}</button>`).join('')}</div>
-          <label class="typelabel" for="edit-input">${esc(C.pick.orType)}</label>
+          ${fid === 'personal.sex' ? `<label class="typelabel" for="edit-input">${esc(C.pick.orType)}</label>
           <div class="inrow typed"><input id="edit-input" data-k="edit-input" autocomplete="off" value="${esc(sub.draft || '')}" ${err ? 'aria-invalid="true" aria-describedby="edit-err"' : ''}>
-            <button class="btn primary small" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button></div>
+            <button class="btn primary small" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button></div>` : ''}
           ${err ? `<div class="err" id="edit-err">${I('alert')}<span>${esc(err)}</span></div>` : ''}
           ${opts && opts.noPencil ? '' : `<div class="btns"><button class="btn small quiet" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button></div>
           ${f.record != null ? `<button class="linkbtn wrong" data-act="flagWrong" data-id="${fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}`}
@@ -93,7 +93,7 @@ CHECKIN.ui = (function () {
   }
 
   /* Answers with set choices, and the date lists (12/16) */
-  const CHOICE = { 'personal.sex': () => C.pick.sex };
+  const CHOICE = { 'personal.sex': () => C.pick.sex, 'consents.directive': () => C.pick.directive, 'consents.behavioral': () => C.pick.behavioral };
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function datePickHTML(cur) {
     const p = E.parseDate(cur) || {};
@@ -446,6 +446,10 @@ CHECKIN.ui = (function () {
     if (['meds', 'history', 'family', 'allergies'].includes(sec.id)) {
       inner = sec.id === 'meds' ? medsHTML(step) : sec.id === 'history' ? historyHTML(step) : sec.id === 'allergies' ? historyHTML(step, { only: 'allergy' }) : familyHTML(step);
       if (manual) inner += `<div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
+    } else if (sec.id === 'consents' && manual) {
+      inner = `<div class="mdocs">${docsHTML(E.STEP['consents.agree'])}</div>
+        <div class="fields manual">${['consents.directive', 'consents.behavioral'].map((id) => fieldHTML(id)).join('')}</div>
+        <div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     } else if (sec.id === 'welcome') {
       inner = welcomeHTML();
     } else if (sec.id === 'review') {
@@ -674,6 +678,75 @@ CHECKIN.ui = (function () {
       bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.intent === 'change' && ['meds.ask', 'history.confirm', 'allergies.check'].includes(step.id) && E.H.unlocked()) };
   }
 
+  /* Consents (12/16): each document is opened and answered on its own. A question gets an answer
+   * when the document's summary covers it; otherwise it's saved for staff (before arriving) or
+   * staff are asked to come (at the clinic). The same rows are used in the assistant and the form. */
+  function docsHTML(step) {
+    const st = E.state;
+    const D = F.DOCQ.copy;
+    const manual = st.mode === 'manual';
+    const u = st.ui.doc;
+    const where = st.settings.where === 'clinic' ? 'clinic' : 'home';
+    const W = D.staff[where];
+    const docs = step.docs;
+    const done = docs.filter((d) => st.fields[d.fid].value != null).length;
+    const waiting = docs.filter((d) => st.fields[d.fid].docQ).length;
+    const rows = docs.map((d) => {
+      const f = st.fields[d.fid];
+      const title = f.label;
+      const open = u && u.id === d.doc;
+      const state = f.value != null ? 'ok' : f.docQ ? 'wait' : 'todo';
+      const tag = state === 'ok' ? `<span class="pill confirmed">${I('check')}${esc(d.ack ? D.read : D.agreed)}</span>`
+        : state === 'wait' ? `<span class="pill desk">${esc(D.staff[f.docQ.where].pill)}</span>` : '';
+      const sr = `<span class="sr-only">: ${esc(title)}</span>`;
+      let body = '';
+      if (!open) {
+        body = `<p class="dsum">${esc(d.text)}</p>
+          ${state === 'wait' ? `<p class="dwait">${esc(D.youAsked(f.docQ.q))} ${esc(D.staff[f.docQ.where].row)}</p>` : ''}
+          ${state === 'ok' ? `<button class="linkbtn" data-act="undoDoc" data-id="${d.doc}" data-k="dundo-${d.doc}">${esc(D.undo)}${sr}</button>`
+            : `<button class="btn ${state === 'wait' ? 'quiet' : ''} dopen" data-act="openDocRow" data-id="${d.doc}" data-k="dopen-${d.doc}">${esc(state === 'wait' ? D.reopen : D.open)}${sr}</button>`}`;
+      } else if (u.stage === 'open') {
+        body = `<div class="dfull">
+            <p class="dsample">${esc(D.sample)}</p>
+            <p class="dsumh">${esc(D.summary)}</p><p>${esc(d.text)}</p>
+          </div>
+          ${state === 'wait' ? `<p class="dwait">${esc(D.youAsked(f.docQ.q))} ${esc(D.staff[f.docQ.where].row)}</p>` : ''}
+          <div class="dact"><button class="btn primary" data-act="agreeDoc" data-id="${d.doc}" data-k="dagree-${d.doc}">${esc(d.ack ? D.ack : D.agree)}${sr}</button>
+            <button class="btn" data-act="askDocStart" data-id="${d.doc}" data-k="dask-${d.doc}">${esc(D.question)}${sr}</button></div>
+          <button class="linkbtn dclose" data-act="closeDocRow" data-k="dclose-${d.doc}">${esc(D.close)}${sr}</button>`;
+      } else if (u.stage === 'ask') {
+        const QA = F.DOCQ[d.doc] || { chips: [] };
+        body = `<div class="dask">
+            <p class="dqh" id="dq-h" tabindex="-1">${esc(D.ask(title))}</p>
+            <p class="qhint">${esc(D.askHint[manual ? 'form' : 'assistant'])}</p>
+            <div class="tryex" role="group" aria-label="${esc(D.common)}">${QA.chips.map((c, i) => `<button class="chip" data-act="askDocChip" data-v="${esc(c)}" data-k="dchip-${i}">${esc(c)}</button>`).join('')}</div>
+            <form class="inrow typed" data-form="docq"><label class="sr-only" for="doc-q">${esc(D.askLabel)}</label>
+              <input id="doc-q" data-k="doc-q" autocomplete="off" placeholder="${esc(D.askLabel)}" value="${esc(u.draft || '')}">
+              <button type="submit" class="btn primary small" data-k="dq-send">${esc(D.askSend)}</button></form>
+            <button class="linkbtn" data-act="docBackToOpen" data-k="dq-cancel">${esc(D.cancel)}</button>
+          </div>`;
+      } else if (u.stage === 'thinking') {
+        body = `<p class="dq">${esc(D.youAsked(u.q))}</p><p class="processing" role="status"><span class="spin"></span>${esc(D.thinking)}</p>`;
+      } else if (u.stage === 'answer') {
+        const by = u.by === 'live' ? D.by.live : u.by === 'form' ? D.by.form : D.by.sim;
+        const ans = u.a ? `<div class="dans">${manual ? '' : aiWho()}<p>${esc(u.a)}</p><p class="vsrc">${esc(by)}</p>${u.liveDown ? `<p class="vsrc">${esc(D.by.liveDown)}</p>` : ''}</div>`
+          : `<p class="dans none">${esc(manual ? D.formNoAnswer : D.noAnswer)}</p>`;
+        const staffBtn = `<button class="btn ${u.a && !u.staff ? '' : 'primary'}" data-act="deferDoc" data-k="dstaff">${esc(W.btn)}</button>`;
+        body = `<p class="dq" id="dq-asked" tabindex="-1">${esc(D.youAsked(u.q))}</p>${ans}
+          <div class="dact">${u.a ? `<button class="btn ${u.staff ? '' : 'primary'}" data-act="docBackToOpen" data-k="dq-ok">${esc(D.answered)}</button>` : ''}${staffBtn}</div>
+          <p class="dnext">${esc(W.next)}${where === 'clinic' ? ` <span class="muted">${esc(W.demo)}</span>` : ''}</p>
+          <button class="linkbtn" data-act="docAnother" data-k="dq-again">${esc(D.another)}</button>`;
+      } else if (u.stage === 'deferred') {
+        body = `<p class="dok" id="dq-done" tabindex="-1">${I('check')}<span>${esc(W.pill)}. ${esc(W.next)}</span></p>
+          ${where === 'clinic' ? `<p class="muted">${esc(W.demo)}</p>` : ''}
+          <button class="btn primary" data-act="closeDocRow" data-k="dq-back">${esc(D.back)}</button>`;
+      }
+      return `<li class="docrow ${state} ${open ? 'open' : ''}" data-fid="${d.fid}"><div class="dt"><h3 id="dt-${d.doc}" tabindex="-1">${esc(title)}</h3>${tag}</div>${body}</li>`;
+    });
+    const note = st.ui.docsNote ? `<p class="docsnote" role="alert">${I('alert')}<span>${esc(st.ui.docsNote)}</span></p>` : '';
+    return `<p class="docsprog" role="status">${esc(D.progress(done, docs.length, waiting))}</p><ul class="docs2">${rows.join('')}</ul>${note}`;
+  }
+
   function recordCardHTML(step) {
     const st = E.state;
     const sub = st.ui.sub;
@@ -683,10 +756,7 @@ CHECKIN.ui = (function () {
     if (step.final) return wrap(doneScreenHTML());
     if (st.ui.review) return wrap(`<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`);
     if (step.id === 'review.submit') return changesHTML();
-    if (step.docs) {
-      return wrap(`<ul class="docs">${step.docs.map((d) => { const f = st.fields[d.fid]; return `<li data-fid="${d.fid}"><div class="dt"><b>${esc(f.label)}</b>${f.value ? pill('confirmed') : ''}</div>
-        <p>${esc(d.text)}</p><button class="linkbtn" data-act="openDoc" data-id="${d.doc}" data-k="doc-${d.doc}">Read the full text</button></li>`; }).join('')}</ul>`);
-    }
+    if (step.docs) return wrap(docsHTML(step));
     const head = `<span>${esc(C.card.fromVisit)}</span>`;
     if (['meds.ask', 'meds.listen', 'meds.confirm'].includes(step.id)) return wrap(medsHTML(step), head);
     if (step.id === 'history.confirm') return wrap(historyHTML(step), head);
@@ -713,7 +783,7 @@ CHECKIN.ui = (function () {
     const secOf = (fid) => st.fields[fid] && st.fields[fid].sec;
     const line = (x, tag) => `<li><span class="ctag ${tag}">${esc(tag === 'up' ? CH.updated : tag === 'new' ? CH.added : CH.visit)}</span><span class="ctx">${esc(x.text)}${x.was ? ` <span class="was"><span class="sr-only">${esc(C.prov.was(''))}</span><s>${esc(x.was)}</s></span>` : ''}</span>
       <button class="linkbtn" data-act="jump" data-id="${secOf(x.fid)}" data-k="chg-${x.fid}">${esc(CH.change)}<span class="sr-only"> ${esc(x.text)}</span></button></li>`;
-    const staff = X.staff.map((x) => `<li><span class="ctag staff">${esc(CH.forStaff)}</span><span class="ctx">${esc(x.title)}${x.note ? ` <span class="was">${esc(x.note)}</span>` : ''}</span>${pill(x.to)}</li>`).join('');
+    const staff = X.staff.map((x) => `<li><span class="ctag staff">${esc(x.pending ? F.DOCQ.copy.notAgreed : CH.forStaff)}</span><span class="ctx">${esc(x.title)}${x.note ? ` <span class="was">${esc(x.note)}</span>` : ''}</span>${pill(x.to)}</li>`).join('');
     const h = E.H.helper();
     const R = C.review;
     const secs = E.SEC_ORDER.slice(1, -1);
@@ -1024,6 +1094,8 @@ CHECKIN.ui = (function () {
   /* ── Render ────────────────────────────────────────────── */
   function render(st, reason) {
     const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    // Headings that take focus (a document's title, a question) have an id, not data-k
+    const activeId = !active && document.activeElement && document.activeElement !== document.body ? document.activeElement.id : '';
     const view = E.cur().id === 'welcome.start' && !st.submitted ? 'choose' : st.mode === 'manual' ? 'manual' : 'chat';
     const scrolls = {};
     root.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
@@ -1084,6 +1156,16 @@ CHECKIN.ui = (function () {
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
     else if (reason === 'edit') target = root.querySelector('.optpick [aria-pressed="true"]') || root.querySelector('.optpick button') || root.querySelector('#edit-input') || q();
     else if (reason === 'editError') target = root.querySelector('#edit-input') || q();
+    else if (reason === 'doc' && st.ui.doc) target = root.querySelector(`#dt-${st.ui.doc.id}`);
+    else if (reason === 'docAsk') target = root.querySelector('#doc-q');
+    else if (reason === 'docAnswer') target = root.querySelector('#dq-asked');
+    else if (reason === 'docDeferred') target = root.querySelector('#dq-done');
+    else if (reason === 'docDone' || reason === 'docClose' || reason === 'docsNote' || (reason === 'answer' && st.ui.docsNote)) {
+      // next document still to review, or Continue when they're all done
+      target = root.querySelector('.docrow.todo .dopen') || root.querySelector('[data-k="ans-0"]') || root.querySelector('[data-k="mnext"]');
+      if (reason === 'docClose' && st.ui.docBack) { target = root.querySelector(`[data-k="dopen-${st.ui.docBack}"]`) || target; }
+      st.ui.docBack = null;
+    }
     else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
     else if (reason === 'voice' && st.ui.voice === 'listening' && !(active && /^v(done|cancel)$/.test(active))) target = root.querySelector('[data-k="vdone"]');
     else if (reason === 'voice' && st.ui.voice === 'confirm') target = root.querySelector('[data-k="hyes"]') || root.querySelector('[data-k="hkeep"]') || root.querySelector('[data-k="hpick-0"]') || root.querySelector('[data-k="hagain"]');
@@ -1099,6 +1181,7 @@ CHECKIN.ui = (function () {
     else if (stepChanged) target = q();
     else if (st.ui.error && reason !== 'voice' && reason !== 'tick') target = root.querySelector('.notice.error [data-k]') || q();
     if (!target && active) target = root.querySelector(`[data-k="${active}"]`);
+    if (!target && activeId) target = document.getElementById(activeId);
     if (target && !window.__noFocus) target.focus({ preventScroll: false });
     const panelNow = root.querySelector('.addpanel');
     if (panelNow && !window.__hadPanel && !window.__noFocus) panelNow.scrollIntoView({ block: 'nearest' });
@@ -1173,6 +1256,15 @@ CHECKIN.ui = (function () {
       case 'pickItem': E.pickItem(id, b.dataset.v); break;
       case 'saveItem': { const a = E.state.ui.adding; window.__medFocus = a && a.kind === 'famcond' ? `famother-${a.target}` : `add-${a && a.kind}`; E.saveItem(); break; }
       case 'itemNotFound': E.itemNotFound(); break;
+      case 'openDocRow': E.openDocRow(id); break;
+      case 'closeDocRow': E.closeDocRow(); break;
+      case 'agreeDoc': E.agreeDoc(id); break;
+      case 'undoDoc': E.undoDoc(id); break;
+      case 'askDocStart': E.askDocStart(id); break;
+      case 'askDocChip': E.askDoc(b.dataset.v, 'tap', true); break;
+      case 'docBackToOpen': E.docBackToOpen(); break;
+      case 'docAnother': E.docAnother(); break;
+      case 'deferDoc': E.deferDoc(); break;
       case 'tryExample': {
         // Demo examples: fill the search box and show what it finds
         const inp = root.querySelector('#pick-q');
@@ -1217,6 +1309,8 @@ CHECKIN.ui = (function () {
   }
 
   function onSubmit(ev) {
+    const dq = ev.target.closest('[data-form="docq"]');
+    if (dq) { ev.preventDefault(); const i = root.querySelector('#doc-q'); E.askDoc(i ? i.value : '', 'type'); return; }
     const form = ev.target.closest('[data-form="composer"]');
     if (!form) return;
     ev.preventDefault();
@@ -1226,6 +1320,7 @@ CHECKIN.ui = (function () {
 
   function onInput(ev) {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
+    if (ev.target.id === 'doc-q') E.setDocDraft(ev.target.value);
     // Date lists fill the date box (it can still be typed in)
     if (/^dob-[mdy]$/.test(ev.target.id)) {
       const g = (k) => (root.querySelector('#dob-' + k) || {}).value;

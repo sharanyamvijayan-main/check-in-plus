@@ -81,7 +81,8 @@ The review screen hint used to say "This conversation stays private and is not a
 
 ## 4. Open items
 
-- **One answer for four documents:** the chat asks once for the Notice of Privacy Practices, Consent to treatment, Financial responsibility and Release of information ("I agree to all 4"), each with a link to its full text. **TO CONFIRM** with the clinic whether a single agreement is acceptable, or whether each document needs its own signature.
+- **Each consent document on its own** (changed 2026-12-16, was one answer for all four): the Notice of Privacy Practices, Consent to treatment, Financial responsibility and Release of information are each opened and answered separately, in both the assistant and the form. The privacy notice gets "I've read it" (an acknowledgement); the others get "I agree". There is no blanket agreement. **TO CONFIRM** with the clinic: the wording of each document, and whether a tap counts as a signature.
+- **Questions about a document:** the patient can ask a question about any document. The assistant answers only from that document's summary. If it can't, the patient saves the question for staff (before arriving) or asks staff to come help (at the clinic). That document stays "Not agreed yet" in the review and on the hand-off, and is never marked as accepted. The location is a demo setting (**Accessibility > Demo**); a real system would know it from the device. **TO CONFIRM** with the clinic: who answers saved questions, and how staff are notified (the demo notifies no one).
 - **Live AI (optional):** when someone sets it up and turns it on, text is sent to Anthropic's API, and the chat shows "Live AI demo · sends text to Anthropic's API · use the fictional patient only". The default stays simulated, and nothing leaves the browser. No claims are made about retention or compliance for the live mode.
 
 - **Copy to review:** everything in `demo/data/flow.js` → `WELCOME` and the `welcome.start` step is marked **NEW**.

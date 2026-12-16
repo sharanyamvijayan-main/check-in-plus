@@ -349,3 +349,42 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 .hgroup.solo > .wh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .hgroup.solo { margin-top: 0; }
 .tryex .chip .tt { font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+
+/* Consents (12/16): each document is its own row, opened and answered on its own */
+.docsprog { margin: 0 0 8px; font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+.docs2 { list-style: none; margin: 0; padding: 0; }
+.docrow { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-top: 12px; background: var(--page); }
+.docrow.open { border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.docrow.ok { background: var(--wash); }
+.docrow .dt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.docrow h3 { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 1.25rem; line-height: 1.3; color: var(--ink); }
+.docrow h3:focus { outline: none; }
+.docrow h3:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.docrow p { margin: 8px 0 0; }
+.docrow .dsum { color: var(--muted); }
+.docrow .dopen { margin-top: 12px; min-height: 56px; }
+.docrow .linkbtn { margin-top: 10px; min-height: 44px; }
+.dfull { margin-top: 12px; padding: 14px 16px; border-radius: var(--radius); background: var(--wash); }
+.dfull .dsample { margin: 0; font-size: var(--fs-status); color: var(--muted); }
+.dfull .dsumh { margin-top: 10px; font-weight: 700; font-size: var(--fs-status); color: var(--ink); }
+.dfull .dsumh + p { margin-top: 2px; }
+.dact { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.dact .btn { min-height: 56px; flex: 1 1 200px; }
+.dwait { color: var(--ink); font-weight: 600; }
+.dask .dqh { font-weight: 700; font-size: var(--fs-body); color: var(--ink); margin-top: 12px; }
+.dask .dqh:focus, .dq:focus, .dok:focus { outline: none; }
+.dask .tryex { margin-top: 10px; }
+.dq { font-weight: 600; margin-top: 12px; }
+.dans { margin-top: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--wash); }
+.dans p { margin: 4px 0 0; }
+.dans.none { background: none; padding: 0; font-weight: 600; }
+.dnext { font-size: var(--fs-status); color: var(--muted); }
+.dok { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--ink); }
+.dok svg { flex: 0 0 auto; margin-top: 3px; color: var(--ok, #1E7B45); }
+.docsnote { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius); background: #FFF4E5; color: var(--ink); font-weight: 600; }
+.docsnote svg { flex: 0 0 auto; margin-top: 3px; }
+.mdocs { margin: 0 0 8px; }
+.docrow.wait { background: #FFF8EC; border-color: #E8C9A0; }
+.mdocs { margin: 0 0 8px 46px; }
+@media (max-width: 600px) { .mdocs { margin-left: 0; } }
+:root[data-text="200"] .mdocs, :root[data-text="150"] .mdocs { margin-left: 0; }

@@ -22,12 +22,14 @@ These numbers come from clicking through the demo with the fictional patient (Jo
 
 | Path | Taps | Typed characters | Spoken answers |
 |---|---|---|---|
-| Form, nothing changed | 34 (26 with tap-to-choose questions) | 64 (14) | 0 |
-| Assistant, tapping only, nothing changed | 14 | 0 | 0 |
-| Assistant, Jordan's changes, by voice | 21 | 0 | 3 |
-| Form, Jordan's changes | 69 (59 with tap-to-choose questions) | 271 (191) | 0 |
+| Form, nothing changed | 34 (32 with tap-to-choose questions) | 32 (14) | 0 |
+| Assistant, tapping only, nothing changed | 26 | 0 | 0 |
+| Assistant, Jordan's changes, by voice | 33 | 0 | 3 |
+| Form, Jordan's changes | 69 (65 with tap-to-choose questions) | 239 (191) | 0 |
 
-The numbers in brackets are a fairer comparison. They assume the form's yes/no and consent questions are one tap each, as they would be on a good form; in this prototype they need typing. Some of the saving comes from design rather than AI: record cards, skipping questions that are already answered, and one answer for the four consent documents. The AI's part is turning one spoken answer into many fields, and asking a follow-up question when something is unclear.
+Measured 2026-12-16. The numbers in brackets are a fairer comparison. They assume the form's yes/no questions are one tap each, as they would be on a good form; in this prototype some need typing.
+
+Both versions ask for each consent document on its own: open it, then agree (2 taps each, 8 in all). That is the same in both, so it doesn't change the difference between them. Some of the saving comes from design rather than AI: record cards, and skipping questions that are already answered. The AI's part is turning one spoken answer into many fields, and asking a follow-up question when something is unclear.
 
 ## Live AI demo (optional)
 
@@ -37,6 +39,7 @@ The demo is fully simulated unless you set this up. With it, every reply except 
 - **Not confident, or no response:** the patient's exact words can be saved with the question for staff to go over. Record values are never replaced.
 - A button's exact words ("Yes, I'm still allergic") never leave the browser. If the live AI doesn't respond, the simulated reading is used and the check sheet says so.
 - The check sheet says who read each answer: the live AI or the simulated assistant.
+- **Questions about a consent document:** Claude answers only from that document's summary. If the summary doesn't cover the question, it says so and the patient gets the staff options. If the live AI doesn't respond, the simulated answer is shown and says so.
 
 **Use the fictional patient only.** When live AI is on, what you type or say is sent to Anthropic's API.
 

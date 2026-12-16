@@ -33,7 +33,20 @@ CHECKIN.presets = (function () {
   add('Main path', 'f14', 'Medicines: what you said, ready to confirm', 'meds.ask');
   add('Main path', 'f15', 'Falls', 'symptoms.falls');
   add('Main path', 'f16', 'Family history', 'family.ask');
-  add('Main path', 'f17', 'Consents: one answer for 4 documents', 'consents.agree');
+  add('Main path', 'f17', 'Consents: each document reviewed on its own', 'consents.agree');
+  /* Consents (12/16): each document on its own; questions get an answer or a next step */
+  add('Consents', 'k1', 'A document open: read it, then agree or ask', 'consents.agree', (e) => e.openDocRow('treatment'));
+  add('Consents', 'k2', 'Asking a question about a document', 'consents.agree', (e) => { e.openDocRow('financial'); e.askDocStart('financial'); });
+  add('Consents', 'k3', 'Question answered from the document', 'consents.agree', (e) => { e.askDocStart('treatment'); e.askDoc('Can I still say no to a test?', 'tap', true); });
+  add('Consents', 'k4', 'Question for staff (before arriving)', 'consents.agree', (e) => { e.askDocStart('release'); e.askDoc('Can I limit what’s shared?', 'tap', true); });
+  add('Consents', 'k5', 'Question for staff (at the clinic)', 'consents.agree', (e) => { e.setSetting('where', 'clinic'); e.askDocStart('release'); e.askDoc('Can I limit what’s shared?', 'tap', true); });
+  add('Consents', 'k6', 'Question saved; it stays not agreed', 'consents.agree', (e) => { e.askDocStart('release'); e.askDoc('Can I limit what’s shared?', 'tap', true); e.deferDoc(); });
+  add('Consents', 'k7', 'Back on the list: 3 agreed, 1 question saved', 'consents.agree', (e) => { e.agreeDoc('privacy'); e.agreeDoc('treatment'); e.agreeDoc('financial'); e.askDocStart('release'); e.askDoc('Can I limit what’s shared?', 'tap', true); e.deferDoc(); e.closeDocRow(); });
+  add('Consents', 'k8', 'Continue before every document has an answer', 'consents.agree', (e) => { e.agreeDoc('privacy'); e.answer(0); });
+  add('Consents', 'k9', 'Review: a document not agreed yet', 'consents.agree', (e) => { e.agreeDoc('privacy'); e.agreeDoc('treatment'); e.agreeDoc('financial'); e.askDocStart('release'); e.askDoc('Can I limit what’s shared?', 'tap', true); e.deferDoc(); e.closeDocRow(); e.answer(0); e.answer(1); e.answer(1); });
+  add('Consents', 'k10', 'Form: each document on its own', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); e.openDocRow('privacy'); });
+  add('Consents', 'k11', 'Form: a common question, written answer (no AI)', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); e.askDocStart('financial'); e.askDoc('What will I have to pay?', 'tap', true); });
+  add('Consents', 'k12', 'Form: typed question goes to staff (at the clinic)', 'welcome.start', (e) => { e.answer(1); e.setSetting('where', 'clinic'); e.jumpTo('consents'); e.askDocStart('treatment'); e.askDoc('Will the doctor explain the risks first?', 'type'); });
   add('Main path', 'f18', 'Review: what changed since June', 'review.submit');
   add('Main path', 'f19', 'Done: demo check-in complete', 'done');
   add('Main path', 'f20', 'On my own: the form, full screen', 'welcome.start', (e) => e.answer(1));
@@ -121,7 +134,7 @@ CHECKIN.presets = (function () {
   /* Other states */
   add('Other states', 'o1', 'Taking a card photo (simulated camera)', 'record.details', (e) => e.answer(2));
   add('Other states', 'o2', 'Ask staff for help', 'record.details', (e) => e.askStaff());
-  add('Other states', 'o3', 'Read the full text', 'consents.agree', (e) => e.openDoc('treatment'));
+  add('Other states', 'o3', 'Read the full text', 'consents.agree', (e) => e.openDocRow('treatment'));
   add('Other states', 'o4', 'Intro: your role', 'welcome.start', (e) => { e.state.ui.intro = true; e.emit(); });
 
   /* Accessibility */

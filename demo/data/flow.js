@@ -187,6 +187,9 @@ window.CHECKIN = window.CHECKIN || {};
     /* Personal information: answers with set choices  NEW 12/16 */
     pick: {
       sex: ['Female', 'Male', 'Prefer not to say'],
+      // Form: the two other consent questions are choices, not free text
+      directive: ['Has one', 'Doesn’t have one', 'Would like information'],
+      behavioral: ['Agreed', 'Declined'],
       dobPlaceholder: 'For example: Mar 14, 1967',
       dobLists: 'Or choose the month, day and year',
       month: 'Month', day: 'Day', year: 'Year',
@@ -518,7 +521,7 @@ window.CHECKIN = window.CHECKIN || {};
       summary: () => 'Mother, father, lifestyle' },
     { id: 'consents',  n: 11, title: 'Consents and documents',    minutes: 1, staff: 'desk',
       caption: 'Only you can agree to these.', done: 'Consents done.',
-      summary: (s) => `${s.answered('consents', ['treatment', 'financial', 'release', 'directive', 'behavioral'])} of 5 answered` },
+      summary: (s) => { const d = ['privacy', 'treatment', 'financial', 'release'].map((k) => s.list('consents').find((f) => f.key === k) || {}); const ok = d.filter((f) => f.value != null).length; const wait = d.filter((f) => f.docQ).length; return `${ok} of 4 documents agreed${wait ? ` · ${wait} not agreed yet` : ''}`; } },
     { id: 'review',    n: 12, title: 'Review and submit',         minutes: 0, staff: 'desk' },
   ];
 
@@ -529,6 +532,63 @@ window.CHECKIN = window.CHECKIN || {};
     financial:  { title: 'Financial responsibility', body: 'Sample document. In a real clinic, the full financial policy would appear here.' },
     release:    { title: 'Release of health information', body: 'Sample document. In a real clinic, the full release form would appear here.' },
     behavioral: { title: 'Behavioral health sharing', body: 'Sample document. In a real clinic, the full sharing agreement would appear here.' },
+  };
+
+  /* Consents: review each document, and questions about one (12/16).
+   * Answers only restate each document's summary above. TO CONFIRM with the clinic. */
+  const DOCQ = {
+    copy: {
+      progress: (n, t, w) => `${n} of ${t} agreed${w ? ` · ${w} question${w === 1 ? '' : 's'} saved, not agreed yet` : ''}`,
+      open: 'Open and review',
+      reopen: 'Open again',
+      close: 'Close',
+      sample: 'Sample document for this prototype. In a real clinic, the full text would appear here.',
+      summary: 'In short',
+      agree: 'I agree',
+      ack: 'I’ve read it',
+      question: 'I have a question',
+      agreed: 'Agreed',
+      read: 'Read',
+      undo: 'Change my answer',
+      remaining: (list) => `Still to review: ${list}. Open each one to agree to it or ask a question.`,
+      oneEach: 'Each document needs its own answer. Open one to read it, then tap “I agree”.',
+      openFirst: 'Open the document you have a question about, then tap “I have a question”.',
+      ask: (title) => `What’s your question about the ${title.charAt(0).toLowerCase() + title.slice(1)}?`,
+      askHint: { assistant: 'Tap a common question, or type yours. You can also tap Speak.', form: 'Tap a common question, or type yours.' },
+      common: 'Common questions',
+      askLabel: 'Your question',
+      askSend: 'Ask',
+      cancel: 'Cancel',
+      youAsked: (q) => `You asked: “${q}”`,
+      thinking: 'Reading the document…',
+      noAnswer: 'I can’t answer that from this document. Staff can.',
+      formNoAnswer: 'Staff can answer this one.',
+      by: { sim: 'Simulated assistant · from this document’s summary', live: 'Live AI (Claude) · from this document’s summary',
+        liveDown: 'The live AI didn’t respond, so this is the simulated answer.', form: 'From the clinic’s summary of this document' },
+      answered: 'That answers my question',
+      another: 'Ask something else',
+      back: 'Back to the documents',
+      staff: {
+        home: { btn: 'Save my question for staff', next: 'Staff will go over it with you when you arrive. Until then, this document isn’t agreed. You can keep going with the rest of check-in.',
+          pill: 'Question saved', row: 'Not agreed yet. Staff will go over your question when you arrive.', note: 'Saved for when you arrive.' },
+        clinic: { btn: 'Ask staff to come help', next: 'Someone from the front desk will come to you. Until then, this document isn’t agreed. You can keep going with the rest of check-in while you wait.',
+          pill: 'Staff asked', row: 'Not agreed yet. Someone from the front desk is coming to help.', note: 'Staff were asked to come help.', demo: 'Demo: no one is actually notified.' },
+      },
+      notAgreed: 'Not agreed yet',
+    },
+    // Common questions per document, and the answers the simulated assistant gives (from the summary only)
+    privacy: { chips: ['Am I agreeing to anything?', 'Who can see my information?'], answers: [
+      [/\b(agree|agreeing|sign|consent|permission|have to|must|required)\b/, 'No. This one only asks you to confirm you’ve read it. It doesn’t ask for your permission.'],
+      [/\b(who|see|share|sell|use|protect|private|privacy|safe)\b/, `This notice explains how ${S.clinic.short} uses and protects your health information. The details are in the full notice, and staff can walk you through it.`]] },
+    treatment: { chips: ['Can I still say no to a test?', 'What am I agreeing to?'], answers: [
+      [/\b(say no|refuse|decline|don'?t want|change my mind|stop|optional|skip)\b/, 'Yes. Agreeing lets the clinic examine and treat you at today’s visit, and you can still say no to any test or treatment.'],
+      [/\b(what|mean|cover|agreeing|include|for)\b/, 'It lets the clinic examine and treat you at today’s visit. You can still say no to any test or treatment.']] },
+    financial: { chips: ['What will I have to pay?', 'What if I can’t afford it?'], answers: [
+      [/\b(afford|payment plan|assistance|can'?t pay|struggle)\b/, 'Staff can explain your options. This summary doesn’t list them, so it’s a good one to ask staff.', true],
+      [/\b(pay|cost|costs|price|copay|copays|bill|owe|how much|money|insurance)\b/, 'You agree to pay costs your insurance doesn’t cover, such as copays. This summary doesn’t list amounts, so staff can tell you what applies to you.']] },
+    release: { chips: ['Who will you share it with?', 'Can I limit what’s shared?'], answers: [
+      [/\b(who|share|send|insurance|providers?|see|why)\b/, `${S.clinic.short} can share the health information needed for your care and billing with your insurance and other providers treating you.`]] },
+    any: [[/\b(what is this|what does (this|it) mean|explain|in plain|summary)\b/, null]],   // null: answer with the summary
   };
 
   /* What an answer means in other words (read by the assistant, never shown).
@@ -1015,27 +1075,25 @@ window.CHECKIN = window.CHECKIN || {};
       next: 'consents.agree',
     },
 
-    /* 11 · Four documents, one answer  NEW · TO CONFIRM with the clinic: one signature for several listed documents.
-     * Each document stays readable; the privacy notice is an acknowledgement, not a consent. */
+    /* 11 · Four documents, each reviewed on its own (12/16). No blanket agreement: each one is opened
+     * and gets its own "I agree" (privacy notice: "I've read it", an acknowledgement, not a consent),
+     * or a question. A question the assistant can't answer is saved for staff (before arriving) or
+     * staff are asked to come (at the clinic); that document stays not agreed. TO CONFIRM with the clinic. */
     { id: 'consents.agree', section: 'consents',
       focus: ['consents.privacy', 'consents.treatment', 'consents.financial', 'consents.release'],
       eyebrow: 'Consents and documents',
-      question: 'Do you agree to these documents?',
-      hint: (s) => (s.helper() ? `Only ${S.patient.first} can agree to these. ${S.patient.first}, tap “I agree” or say it. One answer covers all four.`
-        : 'One answer covers all four. Open any of them to read it first. The assistant can explain them, but only you can agree.'),
+      question: 'Please review each document.',
+      hint: (s) => (s.helper() ? `Only ${S.patient.first} can agree to these. ${S.patient.first}, open each one and tap “I agree”.`
+        : 'Open each one to read it, then agree to it or ask a question first. Each document needs its own answer.'),
       docs: [
-        { fid: 'consents.privacy', doc: 'privacy', text: `How ${S.clinic.short} uses and protects your health information. You’re confirming you’ve read it.` },
+        { fid: 'consents.privacy', doc: 'privacy', ack: true, text: `How ${S.clinic.short} uses and protects your health information. You’re confirming you’ve read it.` },
         { fid: 'consents.treatment', doc: 'treatment', text: 'You agree to be examined and treated at today’s visit. You can still say no to any test or treatment.' },
         { fid: 'consents.financial', doc: 'financial', text: 'You agree to pay costs your insurance doesn’t cover, such as copays. Staff can explain your options.' },
         { fid: 'consents.release', doc: 'release', text: `${S.clinic.short} can share the health information needed for your care and billing with your insurance and other providers treating you.` },
       ],
+      // Continue only checks that every document has its own answer; it never agrees to anything
       answers: [
-        { label: 'I agree to all 4', intent: 'yes', do: [{ set: {
-          'consents.privacy': { value: `Read at ${S.visit.privacyTime}`, status: 'confirmed', origin: 'you' },
-          'consents.treatment': { value: 'Agreed', status: 'confirmed', origin: 'you' },
-          'consents.financial': { value: 'Agreed', status: 'confirmed', origin: 'you' },
-          'consents.release': { value: 'Agreed', status: 'confirmed', origin: 'you' } } }] },
-        { label: 'I have a question first', intent: 'staff', do: ['staff'] },
+        { label: 'Continue', intent: 'yes', do: ['docsDone'] },
       ],
       next: 'consents.directive',
     },
@@ -1133,6 +1191,9 @@ window.CHECKIN = window.CHECKIN || {};
         { key: 'voiceInput', label: 'Speak your answers', desc: 'Show or hide the Speak button.', options: [['on', 'On'], ['off', 'Off']] },
         { key: 'liveAI', requires: 'liveUrl', label: 'Live AI (demo)', desc: 'Sends what you type or say to Anthropic’s API so a real model fills in the form. Use the fictional patient only.', options: [['off', 'Off'], ['on', 'On']] },
       ] },
+      { id: 'demo', label: 'Demo', settings: [
+        { key: 'where', label: 'Checking in from (demo)', desc: 'A real system would know this from the device. It changes what happens when you have a question about a document.', options: [['home', 'Before arriving'], ['clinic', 'At the clinic']] },
+      ] },
       { id: 'layout', label: 'Layout and navigation', settings: [
         { key: 'side', pending: true /* not needed now each mode is full screen */, label: 'Assistant side', desc: 'Put the assistant on the side that’s easier to reach.', options: [['right', 'Right'], ['left', 'Left']] },
         { key: 'simplified', label: 'Simplified form', desc: 'Show only the section you’re on.', options: [['off', 'Off'], ['on', 'On']] },
@@ -1156,5 +1217,5 @@ window.CHECKIN = window.CHECKIN || {};
     if (['reason.onset', 'symptoms.daily', 'meds.unit', 'meds.doses', 'contact.ecLast', 'contact.ecWho'].includes(st.id)) st.phase = 'changed';
   }
 
-  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, STEPS, HANDOFF, A11Y };
+  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, STEPS, HANDOFF, A11Y };
 })();

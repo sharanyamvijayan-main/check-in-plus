@@ -416,17 +416,16 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 
 #### 4.25 Consents and documents · `consents.agree`
 
-- **Question:** Do you agree to these documents?
-- **Hint:** One answer covers all four. Open any of them to read it first. The assistant can explain them, but only you can agree.
-  - *If someone is helping:* Only Jordan can agree to these. Jordan, tap “I agree” or say it. One answer covers all four.
+- **Question:** Please review each document.
+- **Hint:** Open each one to read it, then agree to it or ask a question first. Each document needs its own answer.
+  - *If someone is helping:* Only Jordan can agree to these. Jordan, open each one and tap “I agree”.
 - **Documents listed:**
-  - {"fid":"consents.privacy","doc":"privacy","text":"How Riverbend uses and protects your health information. You’re confirming you’ve read it."}
+  - {"fid":"consents.privacy","doc":"privacy","ack":true,"text":"How Riverbend uses and protects your health information. You’re confirming you’ve read it."}
   - {"fid":"consents.treatment","doc":"treatment","text":"You agree to be examined and treated at today’s visit. You can still say no to any test or treatment."}
   - {"fid":"consents.financial","doc":"financial","text":"You agree to pay costs your insurance doesn’t cover, such as copays. Staff can explain your options."}
   - {"fid":"consents.release","doc":"release","text":"Riverbend can share the health information needed for your care and billing with your insurance and other providers treating you."}
 - **Choices:**
-  - I agree to all 4
-  - I have a question first
+  - Continue
 
 #### 4.26 Advance directive · `consents.directive`
 *consent*
@@ -632,7 +631,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 ### 11. Consents and documents `consents`
 - **Caption:** Only you can agree to these.
 - **When finished:** Consents done.
-- **Summary line (review screen):** [number] of 5 answered
+- **Summary line (review screen):** [number] of 4 documents agreed (adds “· [number] not agreed yet” when a question is saved for staff)
 - **Fields:**
   - Notice of privacy practices: (empty)
   - Consent to treatment: (empty)
@@ -777,6 +776,13 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Female
   - Male
   - Prefer not to say
+- `directive`
+  - Has one
+  - Doesn’t have one
+  - Would like information
+- `behavioral`
+  - Agreed
+  - Declined
 - `dobPlaceholder` For example: Mar 14, 1967
 - `dobLists` Or choose the month, day and year
 - `month` Month
@@ -1107,6 +1113,79 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Reason, symptoms · Encounter · Shown to Dr. Ana Ortiz first
   - Consents · Consent · Stored with time agreed
 
+### Reviewing each document and asking questions `DOCQ`
+*Each document is opened and answered on its own. A question gets an answer from the document summary when possible; otherwise a next step that depends on where the patient is (Accessibility > Demo).*
+
+- `progress` [n] of [t] agreed · [w] questions saved, not agreed yet
+- `open` Open and review
+- `reopen` Open again
+- `close` Close
+- `sample` Sample document for this prototype. In a real clinic, the full text would appear here.
+- `summary` In short
+- `agree` I agree
+- `ack` I’ve read it
+- `question` I have a question
+- `agreed` Agreed
+- `read` Read
+- `undo` Change my answer
+- `remaining` Still to review: [list]. Open each one to agree to it or ask a question.
+- `oneEach` Each document needs its own answer. Open one to read it, then tap “I agree”.
+- `openFirst` Open the document you have a question about, then tap “I have a question”.
+- `ask` What’s your question about the [title]?
+- `askHint`
+  - `assistant` Tap a common question, or type yours. You can also tap Speak.
+  - `form` Tap a common question, or type yours.
+- `common` Common questions
+- `askLabel` Your question
+- `askSend` Ask
+- `cancel` Cancel
+- `youAsked` You asked: “[q]”
+- `thinking` Reading the document…
+- `noAnswer` I can’t answer that from this document. Staff can.
+- `formNoAnswer` Staff can answer this one.
+- `by`
+  - `sim` Simulated assistant · from this document’s summary
+  - `live` Live AI (Claude) · from this document’s summary
+  - `liveDown` The live AI didn’t respond, so this is the simulated answer.
+  - `form` From the clinic’s summary of this document
+- `answered` That answers my question
+- `another` Ask something else
+- `back` Back to the documents
+- `staff`
+  - `home`
+    - `btn` Save my question for staff
+    - `next` Staff will go over it with you when you arrive. Until then, this document isn’t agreed. You can keep going with the rest of check-in.
+    - `pill` Question saved
+    - `row` Not agreed yet. Staff will go over your question when you arrive.
+    - `note` Saved for when you arrive.
+  - `clinic`
+    - `btn` Ask staff to come help
+    - `next` Someone from the front desk will come to you. Until then, this document isn’t agreed. You can keep going with the rest of check-in while you wait.
+    - `pill` Staff asked
+    - `row` Not agreed yet. Someone from the front desk is coming to help.
+    - `note` Staff were asked to come help.
+    - `demo` Demo: no one is actually notified.
+- `notAgreed` Not agreed yet
+
+#### Suggested questions and written answers, per document
+*Answers come only from each document’s summary. “Staff” means the answer also offers the staff next step.*
+- **Notice of privacy practices**
+  - Suggested questions: Am I agreeing to anything? · Who can see my information?
+  - Answer: No. This one only asks you to confirm you’ve read it. It doesn’t ask for your permission.
+  - Answer: This notice explains how Riverbend uses and protects your health information. The details are in the full notice, and staff can walk you through it.
+- **Consent to treatment**
+  - Suggested questions: Can I still say no to a test? · What am I agreeing to?
+  - Answer: Yes. Agreeing lets the clinic examine and treat you at today’s visit, and you can still say no to any test or treatment.
+  - Answer: It lets the clinic examine and treat you at today’s visit. You can still say no to any test or treatment.
+- **Financial responsibility**
+  - Suggested questions: What will I have to pay? · What if I can’t afford it?
+  - Answer (staff): Staff can explain your options. This summary doesn’t list them, so it’s a good one to ask staff.
+  - Answer: You agree to pay costs your insurance doesn’t cover, such as copays. This summary doesn’t list amounts, so staff can tell you what applies to you.
+- **Release of health information**
+  - Suggested questions: Who will you share it with? · Can I limit what’s shared?
+  - Answer: Riverbend can share the health information needed for your care and billing with your insurance and other providers treating you.
+  - Any question it can’t answer from the summary: the no-answer message and the staff next step above.
+
 ## 10. Accessibility settings
 
 - `button` Accessibility
@@ -1136,6 +1215,9 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Options: On · Off
 - **Live AI (demo)** — Sends what you type or say to Anthropic’s API so a real model fills in the form. Use the fictional patient only.
   - Options: Off · On
+### Demo
+- **Checking in from (demo)** — A real system would know this from the device. It changes what happens when you have a question about a document.
+  - Options: Before arriving · At the clinic
 ### Layout and navigation
 - **Assistant side** *(not built yet)* — Put the assistant on the side that’s easier to reach.
   - Options: Right · Left
@@ -1161,7 +1243,6 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - Not answered
 - November
 - Proposed
-- Read the full text
 - Ready to submit
 - Save and continue
 - September
