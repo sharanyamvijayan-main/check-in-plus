@@ -451,7 +451,8 @@ CHECKIN.ui = (function () {
         ${F.AD.ask(E.H) ? `<div class="mad" data-fid="consents.directive"><h3 class="adh">${esc(E.STEP['consents.directive'].eyebrow)}</h3>
           <p class="adlead">${esc(F.AD.lead)}</p><p class="adq" id="ad-q">${esc(F.AD.question)}</p>${adHTML(true)}</div>`
           : st.fields['consents.directive'].value != null ? `<div class="fields manual">${fieldHTML('consents.directive')}</div>` : ''}
-        <div class="fields manual">${fieldHTML('consents.behavioral')}</div>
+        <div class="mad mbh" data-fid="consents.behavioral"><h3 class="adh">${esc(E.STEP['consents.behavioral'].eyebrow)}</h3>
+          <p class="adlead">${esc(F.BH.lead)}</p><p class="adq" id="bh-q">${esc(F.BH.question)}</p>${bhHTML(true)}</div>
         <div style="margin:20px 0 0 46px"><div class="mnav"><button class="btn quiet" data-act="back" data-k="mback" ${E.canBack() ? '' : 'disabled'}>${I('back')}${esc(C.back)}</button><button class="btn primary" data-act="manualNext" data-k="mnext">Save and continue</button></div></div>`;
     } else if (sec.id === 'welcome') {
       inner = welcomeHTML();
@@ -668,6 +669,14 @@ CHECKIN.ui = (function () {
     const consent = step.consent ? `<div class="consent"><div class="card"><p>${esc(step.consent.text)}</p></div></div>` : '';
     const note = st.ui.promptNote;
     const all = step.answers || [];
+    if (step.bh && !note) {
+      const f = st.fields['consents.behavioral'];
+      const decided = !st.ui.bh && ['Agreed', 'Declined'].includes(f.value);
+      const btn = (i, cls) => `<button class="btn ${cls}" data-act="answer" data-i="${i}" data-k="ans-${i}">${esc(val(all[i].label))}</button>`;
+      const bar = st.ui.bh ? '' : decided ? `<div class="answers">${btn(5, 'primary')}</div>`
+        : `<div class="answers equal" role="group" aria-labelledby="q">${btn(0, 'eq')}${btn(1, 'eq')}<div class="links"><button class="linkbtn" data-act="answer" data-i="2" data-k="ans-2">${esc(val(all[2].label))}</button></div></div>`;
+      return { top: questionBlock(step.eyebrow, val(step.question), null, bhHTML(false)), bar: st.ui.voice === 'processing' ? '' : bar };
+    }
     if (step.ad && !note) {
       const f = st.fields['consents.directive'];
       const stage = st.ui.ad ? st.ui.ad.stage : f.adReq ? 'saved' : null;
@@ -738,6 +747,45 @@ CHECKIN.ui = (function () {
         <button class="linkbtn" data-act="adUndo" data-k="ad-undo">${esc(A.undo)}</button></div>`;
     }
     return exp + opts + panel + (stage ? '' : note);
+  }
+
+  /* Behavioral health sharing (12/16): optional and privacy-sensitive. A quick first question; "Yes, I do"
+   * shows what would be shared, with whom and why, then a separate approve / decline of equal weight.
+   * Shared by the assistant and the form. */
+  function bhHTML(manual) {
+    const st = E.state;
+    const B = F.BH;
+    const R = B.review;
+    const f = st.fields['consents.behavioral'];
+    const u = st.ui.bh;
+    const decided = !u && ['Agreed', 'Declined'].includes(f.value);
+    const exp = `<div class="consent adexp bhexp"><div class="card"><p class="bhtag">${I('lock')}<span>${esc(B.tag)}</span></p>
+      <p>${esc(B.what)}</p><p class="adwhy">${esc(B.why)}</p></div></div>`;
+    const opts = manual ? `<div class="optpick adopts" id="bh-opts" role="group" aria-labelledby="bh-q">${[['yes', E.STEP['consents.behavioral'].answers[0].label, !!u || decided], ['no', E.STEP['consents.behavioral'].answers[1].label, !u && f.value === B.noValue]].map(([v, l, on]) =>
+      `<button class="btn" data-act="bhGatePick" data-v="${v}" data-k="bhopt-${v}" aria-pressed="${on}">${on ? I('check') : ''}${esc(l)}</button>`).join('')}</div>` : '';
+    const note = st.ui.bhNote ? `<p class="docsnote" id="bh-note" tabindex="-1" role="alert">${I('alert')}<span>${esc(st.ui.bhNote)}</span></p>` : '';
+    let panel = '';
+    if (u) {
+      const named = u.name && !u.editing;
+      const who = named ? `<span id="bh-who" tabindex="-1">${esc(u.name)}</span> <button class="linkbtn inl" data-act="bhEditName" data-k="bh-edit">${esc(R.nameChange)}<span class="sr-only"> ${esc(R.nameLabel)}</span></button>` : esc(R.whoDefault);
+      const rows = R.rows.map(([k, v]) => `<div class="bhrow"><dt>${esc(k)}</dt><dd>${v ? esc(v) : who}</dd></div>`).join('');
+      const nameForm = named ? '' : `<form class="bhname" data-form="bhname"><label class="typelabel" for="bh-name">${esc(R.nameLabel)}</label>
+          <p class="qhint">${esc(R.nameHint[manual ? 'form' : 'assistant'])}</p>
+          <div class="inrow typed"><input id="bh-name" data-k="bh-name" autocomplete="off" placeholder="${esc(R.namePh)}" value="${esc(u.draft || '')}">
+          <button type="submit" class="btn small" data-k="bh-add">${esc(R.nameAdd)}</button></div></form>`;
+      panel = `<div class="adpanel bhpanel" role="region" aria-labelledby="bh-h">
+        <h3 id="bh-h" tabindex="-1">${esc(R.title)}</h3>
+        <dl class="bhdl">${rows}</dl>${nameForm}
+        <div class="dact"><button class="btn" data-act="bhDecide" data-v="yes" data-k="bh-yes">${esc(E.STEP['consents.behavioral'].answers[3].label)}</button>
+          <button class="btn" data-act="bhDecide" data-v="no" data-k="bh-no">${esc(E.STEP['consents.behavioral'].answers[4].label)}</button></div>
+        <p class="dnext">${esc(R.next)}</p>${note}</div>`;
+    } else if (decided) {
+      const yes = f.value === 'Agreed';
+      panel = `<div class="adpanel saved">
+        <p class="dok" id="bh-done" tabindex="-1">${I('check')}<span><b>${esc(yes ? B.approved(f.bhTo || B.whoShort) : B.declined)}</b> ${esc(yes ? B.approvedNext : B.declinedNext)}</span></p>
+        <button class="linkbtn" data-act="bhUndo" data-k="bh-undo">${esc(B.undo)}</button></div>`;
+    }
+    return exp + opts + panel + (u ? '' : note);
   }
 
   function docsHTML(step) {
@@ -816,7 +864,7 @@ CHECKIN.ui = (function () {
     if (st.ui.review) return wrap(`<div class="reviewlist">${E.SEC_ORDER.slice(1, -1).map(sectionRow).join('')}</div>`);
     if (step.id === 'review.submit') return changesHTML();
     if (step.docs) return wrap(docsHTML(step));
-    if (step.ad) return '';   // the saved panel already shows what was recorded
+    if (step.ad || step.bh) return '';   // the panel already shows what was recorded
     const head = `<span>${esc(C.card.fromVisit)}</span>`;
     if (['meds.ask', 'meds.listen', 'meds.confirm'].includes(step.id)) return wrap(medsHTML(step), head);
     if (step.id === 'history.confirm') return wrap(historyHTML(step), head);
@@ -1208,6 +1256,7 @@ CHECKIN.ui = (function () {
     const q = () => root.querySelector('#q');
     let target = null;
     if (st.ui.aboutFocus) { st.ui.aboutFocus = false; target = root.querySelector('#about-ai'); }
+    else if (st.ui.bhFocus) { const id = st.ui.bhFocus; st.ui.bhFocus = null; target = id === 'q' ? q() : id === 'bh-opts' ? root.querySelector('#bh-opts button') : root.querySelector('#' + id); }
     else if (st.ui.adFocus) { const id = st.ui.adFocus; st.ui.adFocus = null; target = id === 'q' ? q() : id === 'ad-opts' ? root.querySelector('#ad-opts button') : root.querySelector('#' + id); }
     else if (st.ui.intro) target = root.querySelector('#intro-title');
     else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
@@ -1327,6 +1376,10 @@ CHECKIN.ui = (function () {
       case 'docAnother': E.docAnother(); break;
       case 'deferDoc': E.deferDoc(); break;
       case 'adPick': E.adPick(id); break;
+      case 'bhGatePick': E.bhGatePick(b.dataset.v); break;
+      case 'bhDecide': E.bhDecide(b.dataset.v); break;
+      case 'bhEditName': E.bhEditName(); break;
+      case 'bhUndo': E.bhUndo(); break;
       case 'adSave': E.adSave(b.dataset.v || ''); break;
       case 'adAskStart': E.adAskStart(); break;
       case 'adAskCancel': E.adAskCancel(); break;
@@ -1377,6 +1430,8 @@ CHECKIN.ui = (function () {
   function onSubmit(ev) {
     const dq = ev.target.closest('[data-form="docq"]');
     if (dq) { ev.preventDefault(); const i = root.querySelector('#doc-q'); E.askDoc(i ? i.value : '', 'type'); return; }
+    const bn = ev.target.closest('[data-form="bhname"]');
+    if (bn) { ev.preventDefault(); const i = root.querySelector('#bh-name'); E.setBhName(i ? i.value : ''); return; }
     const aq = ev.target.closest('[data-form="adq"]');
     if (aq) { ev.preventDefault(); const i = root.querySelector('#ad-qin'); if (i && i.value.trim()) E.adSave(i.value); else if (i) i.focus(); return; }
     const form = ev.target.closest('[data-form="composer"]');
@@ -1390,6 +1445,7 @@ CHECKIN.ui = (function () {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
     if (ev.target.id === 'doc-q') E.setDocDraft(ev.target.value);
     if (ev.target.id === 'ad-qin') E.setAdDraft(ev.target.value);
+    if (ev.target.id === 'bh-name') E.setBhDraft(ev.target.value);
     // Date lists fill the date box (it can still be typed in)
     if (/^dob-[mdy]$/.test(ev.target.id)) {
       const g = (k) => (root.querySelector('#dob-' + k) || {}).value;

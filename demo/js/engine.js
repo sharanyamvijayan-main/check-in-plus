@@ -284,6 +284,9 @@ CHECKIN.engine = (function () {
         st.sectionOutcome = F.COPY.unsure[to];
       } else if (e === 'update') { st.ui.sub = { type: 'chooser' }; result = 'stay'; }
       else if (e === 'staff') { st.ui.notice = { kind: 'staff', text: F.COPY.staff }; result = 'stay'; }
+      else if (e === 'bhGate') { st.ui.bh = { stage: 'review', name: st.fields['consents.behavioral'].bhTo || '' }; st.ui.bhFocus = 'bh-h'; result = 'stay'; }
+      else if (e === 'bhClear') { const f = st.fields['consents.behavioral']; f.bhTo = null; f.note = null; f.flagTitle = null; st.ui.bh = null; st.ui.bhNote = null; }
+      else if (e === 'bhApprove') { bhApproveNow(); }
       else if (e === 'adInfo') { st.ui.ad = { stage: 'info' }; st.ui.adFocus = 'ad-h'; result = 'stay'; }
       else if (e === 'adClear') { const f = st.fields['consents.directive']; f.adReq = null; f.note = null; f.flagTitle = null; st.ui.ad = null; st.ui.adNote = null; }
       else if (e === 'adDone') { if (!st.fields['consents.directive'].adReq) { st.ui.adNote = F.AD.notSaved; st.ui.adFocus = 'ad-note'; result = 'stay'; } }
@@ -388,7 +391,7 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null, ad: null, adNote: null, adMore: false });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null, ad: null, adNote: null, adMore: false, bh: null, bhNote: null });
   }
 
   const cur = () => STEP[st.stepId];
@@ -760,6 +763,16 @@ CHECKIN.engine = (function () {
     if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
     if (st.ui.doc && st.ui.doc.stage === 'ask') { st.ui.composer = false; st.ui.draft = ''; askDoc(t, source); return; }
     if (st.ui.ad && st.ui.ad.stage === 'ask') { st.ui.composer = false; st.ui.draft = ''; adSave(t); return; }
+    // Behavioral health: on the approve step, a yes / no decides; anything else is the provider's name
+    if (st.ui.bh && st.ui.bh.stage === 'review') {
+      st.ui.composer = false; st.ui.draft = '';
+      const lo = ' ' + t.toLowerCase().replace(/[’‘]/g, "'") + ' ';
+      // Unsure or a question: never guess; say what the choices are
+      if (/\?|\b(not sure|don't know|unsure|maybe|what|why|how|who)\b/.test(lo)) { st.ui.bhNote = F.BH.typedUnsure; st.ui.bhFocus = 'bh-note'; emit('bh'); return; }
+      if (/^\s*(no|nope)\b|\b(don't share|do not share|decline|rather not|no thanks|not share)\b/.test(lo)) { bhDecide('no'); return; }
+      if (/^\s*(yes|yeah|yep|ok|okay)\b|\b(approve|share (them|it|my records)|go ahead)\b/.test(lo)) { bhDecide('yes'); return; }
+      setBhName(t); return;
+    }
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
     const how = act && act.how;
@@ -1286,6 +1299,7 @@ CHECKIN.engine = (function () {
     touch();
     const sec = cur().section;
     if (sec === 'consents' && docsLeft().length) { st.ui.docsNote = F.DOCQ.copy.remaining(docsLeft().map((d) => st.fields[d.fid].label).join(', ')); emit('docsNote'); return; }
+    if (sec === 'consents' && st.ui.bh && st.ui.bh.stage === 'review') { st.ui.bhNote = F.BH.notDecided; st.ui.bhFocus = 'bh-note'; emit('bh'); return; }
     if (sec === 'consents' && adPending()) { st.ui.adNote = F.AD.notSaved; st.ui.adFocus = 'ad-note'; emit('ad'); return; }
     const fids = Object.keys(st.fields).filter((fid) => st.fields[fid].sec === sec);
     confirmFields(fids);
@@ -1409,6 +1423,44 @@ CHECKIN.engine = (function () {
     setField(AD_FID, { value: null, status: null, note: null, flagTitle: null });
     st.fields[AD_FID].adReq = null; st.ui.ad = null; st.ui.adNote = null; st.ui.adFocus = st.mode === 'manual' ? 'ad-opts' : 'q';
     emit('ad');
+  });
+
+  /* ── Behavioral health sharing (12/16) ─────────────────────
+   * A quick first question for everyone. "Yes, I do" shows what would be shared, with whom and why,
+   * then a separate approve / decline. An approval is listed for staff to confirm the details. */
+  const BH_FID = 'consents.behavioral';
+  function bhApproveNow() {
+    const who = (st.ui.bh && st.ui.bh.name || '').trim();
+    setField(BH_FID, { value: 'Agreed', status: 'desk', origin: 'you', flagTitle: F.BH.flagTitle, note: F.BH.note(who || F.BH.whoShort) });
+    st.fields[BH_FID].bhTo = who || null;
+    st.ui.bh = null; st.ui.bhNote = null;
+  }
+  // The form's first question: Yes, I do / No
+  const bhGatePick = (v) => tx(() => {
+    touch(); st.ui.bhNote = null;
+    if (v === 'yes') { st.ui.bh = { stage: 'review', name: st.fields[BH_FID].bhTo || '' }; st.ui.bhFocus = 'bh-h'; emit('bh'); return; }
+    setField(BH_FID, { value: F.BH.noValue, status: 'confirmed', origin: 'you', note: null, flagTitle: null });
+    st.fields[BH_FID].bhTo = null; st.ui.bh = null;
+    emit('bh');
+  });
+  // Approve or decline: in the assistant it's an answer (moves on); in the form it stays on the page
+  function bhDecide(v) {
+    if (st.mode !== 'manual') { answer(v === 'yes' ? 3 : 4); return; }
+    tx(() => {
+      touch();
+      if (v === 'yes') bhApproveNow();
+      else { setField(BH_FID, { value: 'Declined', status: 'confirmed', origin: 'you', note: null, flagTitle: null }); st.fields[BH_FID].bhTo = null; st.ui.bh = null; st.ui.bhNote = null; }
+      st.ui.bhFocus = 'bh-done';
+      emit('bh');
+    });
+  }
+  function setBhName(v) { if (!st.ui.bh) return; touch(); st.ui.bh.name = (v || '').trim().slice(0, 80); st.ui.bh.editing = false; st.ui.bh.draft = ''; st.ui.bhFocus = st.ui.bh.name ? 'bh-who' : 'bh-name'; emit('bh'); }
+  function bhEditName() { if (!st.ui.bh) return; st.ui.bh.editing = true; st.ui.bh.draft = st.ui.bh.name || ''; st.ui.bhFocus = 'bh-name'; emit('bh'); }
+  function setBhDraft(v) { if (st.ui.bh) st.ui.bh.draft = v; }
+  const bhUndo = () => tx(() => {
+    setField(BH_FID, { value: null, status: 'optional', note: null, flagTitle: null });
+    st.fields[BH_FID].bhTo = null; st.ui.bh = null; st.ui.bhNote = null; st.ui.bhFocus = st.mode === 'manual' ? 'bh-opts' : 'q';
+    emit('bh');
   });
 
   /* ── Staff, submit, restart ────────────────────────────── */
@@ -1592,6 +1644,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft, saveChoice, parseDate,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
+    bhGatePick, bhDecide, setBhName, bhEditName, setBhDraft, bhUndo,
     adPick, adAskStart, adAskCancel, setAdDraft, adSave, adUndo, adPending,
     openDocRow, closeDocRow, agreeDoc, undoDoc, askDocStart, askDoc, docBackToOpen, docAnother, setDocDraft, deferDoc, docsLeft,
     retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,

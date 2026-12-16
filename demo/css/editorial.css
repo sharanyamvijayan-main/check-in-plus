@@ -420,3 +420,19 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 /* The Simulated / Live badge wraps under the step buttons on narrow screens with large text */
 .sbin { flex-wrap: wrap; }
 .sbin .badge { white-space: normal; }
+
+/* Behavioral health sharing (12/16): optional, privacy-sensitive; same layout as the other questions */
+.bhtag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px !important; padding: 2px 10px; border-radius: 999px; background: var(--wash); font-size: var(--fs-status); font-weight: 600; color: var(--ink); }
+.bhtag svg { width: 16px; height: 16px; }
+.bhdl { margin: 12px 0 0; }
+.bhrow { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.bhrow:first-child { border-top: 0; padding-top: 4px; }
+.bhrow dt { font-weight: 700; color: var(--ink); }
+.bhrow dd { margin: 0; }
+#bh-who { font-weight: 600; }
+#bh-who:focus { outline: none; }
+.linkbtn.inl { min-height: 44px; margin-left: 6px; }
+.bhname { margin-top: 12px; }
+.bhname .qhint { margin: 2px 0 8px; }
+@media (max-width: 600px) { .bhrow { grid-template-columns: 1fr; } }
+:root[data-text="200"] .bhrow, :root[data-text="150"] .bhrow { grid-template-columns: 1fr; }

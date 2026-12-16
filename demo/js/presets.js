@@ -62,6 +62,16 @@ CHECKIN.presets = (function () {
   add('Advance directive', 'a11', 'Form: request saved', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); agreeAll(e); e.adPick('Would like information'); e.adSave(); });
   add('Advance directive', 'a12', 'Already on file: not asked (goes to the next question)', 'consents.agree', (e) => { Object.assign(e.state.fields['consents.directive'], { record: 'Has one', value: 'Has one', status: 'record', origin: 'record' }); agreeAll(e); e.answer(0); });
   add('Advance directive', 'a13', 'Not a yearly checkup: not asked', 'consents.agree', (e) => { e.state.visitType = 'Sick visit'; agreeAll(e); e.answer(0); });
+  /* Behavioral health sharing (12/16): quick first question; explanation and a separate approve / decline */
+  add('Behavioral health', 'b1', 'The question: optional, explained', 'consents.behavioral');
+  add('Behavioral health', 'b2', '“Yes, I do”: what would be shared, with whom, why', 'consents.behavioral', (e) => e.answer(0));
+  add('Behavioral health', 'b3', 'Provider named (optional)', 'consents.behavioral', (e) => { e.answer(0); e.setBhName('Lakeside Counseling'); });
+  add('Behavioral health', 'b4', 'Approved: listed for staff to confirm', 'consents.behavioral', (e) => { e.answer(0); e.setBhName('Lakeside Counseling'); e.bhDecide('yes'); });
+  add('Behavioral health', 'b5', 'Declined', 'consents.behavioral', (e) => { e.answer(0); e.bhDecide('no'); });
+  add('Behavioral health', 'b6', 'Form: the question', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); ['privacy', 'treatment', 'financial', 'release'].forEach((d) => e.agreeDoc(d)); e.adPick('Doesn’t have one'); });
+  add('Behavioral health', 'b7', 'Form: what would be shared, then approve or decline', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); ['privacy', 'treatment', 'financial', 'release'].forEach((d) => e.agreeDoc(d)); e.adPick('Doesn’t have one'); e.bhGatePick('yes'); });
+  add('Behavioral health', 'b8', 'Form: approved', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); ['privacy', 'treatment', 'financial', 'release'].forEach((d) => e.agreeDoc(d)); e.adPick('Doesn’t have one'); e.bhGatePick('yes'); e.setBhName('Lakeside Counseling'); e.bhDecide('yes'); });
+  add('Behavioral health', 'b9', 'Form: Save and continue before deciding', 'welcome.start', (e) => { e.answer(1); e.jumpTo('consents'); ['privacy', 'treatment', 'financial', 'release'].forEach((d) => e.agreeDoc(d)); e.adPick('Doesn’t have one'); e.bhGatePick('yes'); e.manualNext(); });
   add('Main path', 'f18', 'Review: what changed since June', 'review.submit');
   add('Main path', 'f19', 'Done: demo check-in complete', 'done');
   add('Main path', 'f20', 'On my own: the form, full screen', 'welcome.start', (e) => e.answer(1));

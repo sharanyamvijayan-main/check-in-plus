@@ -600,6 +600,43 @@ window.CHECKIN = window.CHECKIN || {};
   const notSure = (label = 'I’m not sure') => ({ label, style: 'link', intent: 'unsure', do: ['unsure'] });
   const askStaff = { label: 'Ask staff a question', style: 'link', intent: 'staff', do: ['staff'] };
 
+  /* Behavioral health sharing (12/16) · TO CONFIRM with the clinic: what is shared, and how approval is confirmed.
+   * Everyone gets a quick first question; only "Yes, I do" leads to the explanation and a separate approve / decline. */
+  const BH = {
+    lead: 'Last question before you review. It’s optional.',
+    tag: 'Optional · Your choice',
+    question: 'Do you see a therapist, counselor or psychiatrist outside Riverbend?',
+    what: 'If you do, Riverbend can share your records from this clinic with them, so your care is coordinated. Nothing is shared unless you approve it.',
+    why: 'Saying no doesn’t affect your care here.',
+    noValue: 'No outside provider',
+    review: {
+      title: 'Before you decide',
+      rows: [
+        ['What would be shared', 'Your records from Riverbend: visit notes, diagnoses, medicines and test results.'],
+        ['With whom', ''],
+        ['Why', 'So they and your Riverbend care team can coordinate your care.'],
+        ['Your choice', 'It’s optional. Saying no doesn’t affect your care here.'],
+      ],
+      whoDefault: 'The therapist, counselor or psychiatrist you see outside Riverbend.',
+      nameLabel: 'Who do you see? (optional)',
+      nameHint: { assistant: 'Type or say their name or practice. Staff will confirm it.', form: 'Their name or practice. Staff will confirm it.' },
+      namePh: 'For example: Lakeside Counseling',
+      nameAdd: 'Add',
+      nameChange: 'Change',
+      next: 'If you approve, staff will confirm the details with you at your visit. Staff can also tell you how to change it later.',
+    },
+    whoShort: 'the therapist, counselor or psychiatrist you see',
+    approved: (who) => `You approved sharing your Riverbend records with ${who}.`,
+    approvedNext: 'Staff will confirm the details with you at your visit.',
+    declined: 'Not shared.',
+    declinedNext: 'Your care here isn’t affected.',
+    undo: 'Change my answer',
+    notDecided: 'Choose whether to share your records, or answer “No” above.',
+    typedUnsure: 'To decide, tap “Yes, share my records” or “No, don’t share”. To add who you see, type their name. Staff can also answer questions at your visit.',
+    flagTitle: 'Behavioral health sharing approved',
+    note: (who) => `With ${who}. Confirm the details with the patient.`,
+  };
+
   /* Advance directive (12/16) · TO CONFIRM with the clinic: who is asked, and what staff do with a request.
    * Asked at yearly checkups, and skipped when the record already says the patient has one. */
   const AD = {
@@ -1177,17 +1214,22 @@ window.CHECKIN = window.CHECKIN || {};
     },
 
     /* 11 · Behavioral health sharing (optional)  NEW · TO CONFIRM wording */
-    { id: 'consents.behavioral', inline: true, section: 'consents',
+    { id: 'consents.behavioral', inline: true, section: 'consents', bh: true,
       focus: ['consents.behavioral'],
-      consent: { count: '', text: 'Optional. Lets your behavioral health providers see records from this clinic. Saying no doesn’t affect your care.' },
+      lead: [BH.lead],
       eyebrow: 'Behavioral health sharing',
-      question: 'Can your behavioral health providers see your records from this clinic?',
-      hint: 'This one is optional. Saying no doesn’t affect your care.',
+      question: BH.question,
       answers: [
-        { label: 'Yes, share them', intent: 'yes', do: [{ set: { 'consents.behavioral': { value: 'Agreed', status: 'confirmed' } } }] },
-        { label: 'No, don’t share', intent: 'no', do: [{ set: { 'consents.behavioral': { value: 'Declined', status: 'confirmed' } } }],
-          means: [/\b(rather not|prefer not|no thanks|don'?t share|keep (it|them) private)\b/] },
+        { label: 'Yes, I do', intent: 'yes', do: ['bhGate'],
+          means: [/\b(i do|i see (one|a|someone)|yes,? i (do|see))\b/] },
+        { label: 'No', intent: 'no', do: [{ set: { 'consents.behavioral': { value: BH.noValue, status: 'said' } } }, 'bhClear'],
+          means: [/\b(i don'?t|no one|nobody|not seeing|don'?t see)\b/] },
         askStaff,
+        // the separate approve / decline step (shown after "Yes, I do")
+        { label: 'Yes, share my records', hidden: true, do: ['bhApprove'], leadAfter: 'Sharing approved. Staff will confirm the details with you at your visit.' },
+        { label: 'No, don’t share', hidden: true, do: [{ set: { 'consents.behavioral': { value: 'Declined', status: 'confirmed' } } }, 'bhClear'], leadAfter: 'Not shared. Your care here isn’t affected.',
+          means: [/\b(rather not|prefer not|don'?t share|keep (it|them|my records) private)\b/] },
+        { label: 'Continue', hidden: true, do: [] },
       ],
       next: 'review.submit',
     },
@@ -1279,5 +1321,5 @@ window.CHECKIN = window.CHECKIN || {};
     if (['reason.onset', 'symptoms.daily', 'meds.unit', 'meds.doses', 'contact.ecLast', 'contact.ecWho'].includes(st.id)) st.phase = 'changed';
   }
 
-  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, AD, STEPS, HANDOFF, A11Y };
+  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, AD, BH, STEPS, HANDOFF, A11Y };
 })();

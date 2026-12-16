@@ -440,13 +440,17 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - I’d like information about it
 
 #### 4.27 Behavioral health sharing · `consents.behavioral`
-*consent*
 
-- **Question:** Can your behavioral health providers see your records from this clinic?
-- **Hint:** This one is optional. Saying no doesn’t affect your care.
+- **Before the question:** Last question before you review. It’s optional.
+- **Question:** Do you see a therapist, counselor or psychiatrist outside Riverbend?
 - **Choices:**
-  - Yes, share them
+  - Yes, I do
+  - No
+  - Yes, share my records
+    - *Then the assistant says:* Sharing approved. Staff will confirm the details with you at your visit.
   - No, don’t share
+    - *Then the assistant says:* Not shared. Your care here isn’t affected.
+  - Continue
 - **Links:**
   - Ask staff a question
 
@@ -1238,6 +1242,42 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `notSaved` Your request isn’t saved yet. Tap “Save my request for staff”, or choose an answer.
 - `note` Asked: “[q]” Give information on arrival.
 
+### Behavioral health sharing `BH`
+*Everyone gets the quick first question. “Yes, I do” shows what would be shared, with whom and why, then a separate approve / decline. Nothing is preselected.*
+
+- `lead` Last question before you review. It’s optional.
+- `tag` Optional · Your choice
+- `question` Do you see a therapist, counselor or psychiatrist outside Riverbend?
+- `what` If you do, Riverbend can share your records from this clinic with them, so your care is coordinated. Nothing is shared unless you approve it.
+- `why` Saying no doesn’t affect your care here.
+- `noValue` No outside provider
+- `review`
+  - `title` Before you decide
+  - `rows`
+    - **What would be shared:** Your records from Riverbend: visit notes, diagnoses, medicines and test results.
+    - **With whom:** [the provider’s name, or whoDefault]
+    - **Why:** So they and your Riverbend care team can coordinate your care.
+    - **Your choice:** It’s optional. Saying no doesn’t affect your care here.
+  - `whoDefault` The therapist, counselor or psychiatrist you see outside Riverbend.
+  - `nameLabel` Who do you see? (optional)
+  - `nameHint`
+    - `assistant` Type or say their name or practice. Staff will confirm it.
+    - `form` Their name or practice. Staff will confirm it.
+  - `namePh` For example: Lakeside Counseling
+  - `nameAdd` Add
+  - `nameChange` Change
+  - `next` If you approve, staff will confirm the details with you at your visit. Staff can also tell you how to change it later.
+- `whoShort` the therapist, counselor or psychiatrist you see
+- `approved` You approved sharing your Riverbend records with [who].
+- `approvedNext` Staff will confirm the details with you at your visit.
+- `declined` Not shared.
+- `declinedNext` Your care here isn’t affected.
+- `undo` Change my answer
+- `notDecided` Choose whether to share your records, or answer “No” above.
+- `typedUnsure` To decide, tap “Yes, share my records” or “No, don’t share”. To add who you see, type their name. Staff can also answer questions at your visit.
+- `flagTitle` Behavioral health sharing approved
+- `note` With [who]. Confirm the details with the patient.
+
 ## 10. Accessibility settings
 
 - `button` Accessibility
@@ -1287,6 +1327,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - Choose a section to change.
 - Close
 - December
+- Declined
 - Demo check-in complete
 - Demo check-in complete.
 - Doesn’t remember
