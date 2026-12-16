@@ -7,5 +7,5 @@
  */
 window.CHECKIN = window.CHECKIN || {};
 CHECKIN.config = {
-  liveUrl: null, // e.g. 'https://your-project.vercel.app/api/intake'
+  liveUrl: 'https://check-in-plus.vercel.app/api/intake',
 };

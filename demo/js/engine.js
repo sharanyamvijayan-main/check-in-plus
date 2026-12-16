@@ -478,13 +478,13 @@ CHECKIN.engine = (function () {
   }
   // Couldn't tell which answer was meant. The words stay on screen; the patient can save them
   // for staff, pick the answer they meant, or say it another way. Nothing is changed yet.
-  function unclear(quote, src) {
+  function unclear(quote, src, opts) {
     pendingApply = null;
     const step = cur();
     const sub = st.ui.sub;
     st.ui.voice = 'confirm';
     st.ui.transcript = quote;
-    st.ui.heard = { quote, lines: [], unclear: true, src: src || 'voice', keep: canKeep(step),
+    st.ui.heard = { quote, lines: [], unclear: true, src: src || 'voice', keep: canKeep(step), liveDown: !!(opts && opts.liveDown),
       to: SEC[step.section].staff || 'desk',
       picks: sub ? [] : (step.answers || []).map((a, i) => ({ i, label: val(a.label) })) };
     emit('voice');
@@ -747,7 +747,7 @@ CHECKIN.engine = (function () {
     if (!t) { st.ui.error = { kind: source === 'voice' ? 'noSpeech' : 'empty' }; emit(); return; }
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
-    if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t); return; }
+    if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t, source); return; }
     const how = act && act.how;
     const apply = () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); });
     // Spoken answers, and typed answers the assistant interpreted about medicines, allergies or
@@ -1331,38 +1331,53 @@ CHECKIN.engine = (function () {
     if (ids.length) return ids;
     return Object.keys(st.fields).filter((fid) => LIVE_SECS.includes(st.fields[fid].sec) && ok(fid)).slice(0, 80);
   }
-  async function liveAsk(t) {
+  /* The model can also say which answer button the reply means, and how sure it is.
+   * Sure: the usual "Does this match what you meant?" check, nothing saved until confirmed.
+   * Not sure, nothing usable, or no response: the unclear sheet, where the words can be saved for staff. */
+  async function liveAsk(t, source) {
     const allowed = liveFields();
+    const step = cur();
+    const stepAt = st.stepId;
+    const offer = st.ui.sub ? [] : (step.answers || []).map((a, i) => ({ i, label: val(a.label) }));
     st.ui.voice = 'processing'; st.ui.transcript = t; st.ui.error = null;
     emit('voice');
+    let data;
     try {
       const res = await fetch(CHECKIN.config.liveUrl, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          question: promptText(), text: t,
+          question: promptText(), text: t, answers: offer,
           fields: allowed.map((fid) => ({ fid, label: st.fields[fid].label, value: st.fields[fid].value == null ? null : String(st.fields[fid].value) })),
           history: st.chat.slice(-6).map((m) => ({ role: m.role === 'u' ? 'user' : 'assistant', text: m.text })),
         }),
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      st.ui.voice = null; st.ui.transcript = '';
-      tx(() => {
-        pushUser(t);
-        const ups = (Array.isArray(data.updates) ? data.updates : [])
-          .filter((u) => u && allowed.includes(u.fid) && typeof u.value === 'string' && u.value.trim())
-          .slice(0, 20);
-        for (const u of ups) setField(u.fid, { value: u.value.trim().slice(0, 200), status: 'said', note: null });
-        const clarify = typeof data.clarify === 'string' && data.clarify.trim() ? data.clarify.trim().slice(0, 300) : null;
-        st.leadOutcome = ups.length ? F.COPY.chat.liveUpdated(ups.length) : clarify ? null : F.COPY.chat.liveNothing;
-        st.ui.promptNote = clarify;
-      });
-      emit('answer');
+      data = await res.json();
     } catch (e) {
       st.ui.voice = null; st.ui.transcript = '';
-      st.ui.error = { kind: 'liveFailed', quote: t };
-      emit();
+      if (st.stepId === stepAt) unclear(t, source, { liveDown: true });
+      return;
     }
+    st.ui.voice = null; st.ui.transcript = '';
+    if (st.stepId !== stepAt) { emit(); return; }   // they moved on while waiting
+    const ups = (Array.isArray(data.updates) ? data.updates : [])
+      .filter((u) => u && allowed.includes(u.fid) && typeof u.value === 'string' && u.value.trim())
+      .slice(0, 20);
+    const clarify = typeof data.clarify === 'string' && data.clarify.trim() ? data.clarify.trim().slice(0, 300) : null;
+    const ai = Number.isInteger(data.answer) && offer.some((o) => o.i === data.answer) ? data.answer : null;
+    if (data.confidence === 'low' || (ai == null && !ups.length && !clarify)) { unclear(t, source); return; }
+    // Only a follow-up question: nothing to save yet, so just ask it
+    if (ai == null && !ups.length) { tx(() => { pushUser(t); st.ui.promptNote = clarify; }); emit('answer'); return; }
+    const apply = () => tx(() => {
+      st.leadQuote = F.COPY.youSaid(t);
+      pushUser(t);
+      for (const u of ups) setField(u.fid, { value: u.value.trim().slice(0, 200), status: 'said', note: null });
+      if (ups.length) st.leadOutcome = F.COPY.chat.liveUpdated(ups.length);
+      if (ai != null) { skipUser = true; try { _answer(ai); } finally { skipUser = false; } }
+      else st.ui.promptNote = clarify;
+      emit('answer');
+    });
+    propose(t, apply, source);
   }
 
   /* ── Start ─────────────────────────────────────────────── */

@@ -31,7 +31,11 @@ The numbers in brackets are a fairer comparison. They assume the form's yes/no a
 
 ## Live AI demo (optional)
 
-The demo is fully simulated unless you set this up. With it, text that the simulated assistant doesn't recognize is sent to Claude (Anthropic's API), which fills in fields and can ask a follow-up question. Every value still appears as "You said" and needs the patient's confirmation.
+The demo is fully simulated unless you set this up. With it, a reply that the simulated assistant doesn't recognize is sent to Claude (Anthropic's API). Claude can pick the answer the patient meant, fill in fields, or ask one follow-up question, and it says whether it is confident.
+
+- **Confident:** the patient sees "Does this match what you meant?" and nothing is saved until they confirm.
+- **Not confident, or no response:** the patient's exact words can be saved with the question for staff to go over. Record values are never replaced.
+- Replies the simulated assistant already understands never leave the browser.
 
 **Use the fictional patient only.** When live AI is on, what you type or say is sent to Anthropic's API.
 

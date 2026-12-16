@@ -745,6 +745,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `unclear` Did you mean one of these? You can also say it another way.
 - `youWrote` You wrote
 - `retype` Change what I wrote
+- `liveDown` The live AI didn’t respond, so I couldn’t read this answer.
 - `keepNote` I can save your exact words with this question. [Your nurse / The front desk] will go over it with you. Nothing on your record changes.
 - `keep` Save my answer for staff
 - `orPick` Did you mean one of these?

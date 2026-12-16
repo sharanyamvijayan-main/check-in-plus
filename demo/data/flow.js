@@ -152,6 +152,7 @@ window.CHECKIN = window.CHECKIN || {};
       unclear: 'Did you mean one of these? You can also say it another way.',
       youWrote: 'You wrote',
       retype: 'Change what I wrote',
+      liveDown: 'The live AI didn’t respond, so I couldn’t read this answer.',
       /* Unclear answers are kept, not thrown away  NEW 12/16 */
       keepNote: (to) => `I can save your exact words with this question. ${to === 'nurse' ? 'Your nurse' : 'The front desk'} will go over it with you. Nothing on your record changes.`,
       keep: 'Save my answer for staff',

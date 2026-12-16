@@ -4,8 +4,11 @@
  * It reads ANTHROPIC_API_KEY from the environment; the key never reaches the browser.
  * ALLOWED_ORIGIN (comma-separated) limits which sites may call it.
  *
- * Request  { question, text, fields: [{ fid, label, value }], history: [{ role, text }] }
- * Response { updates: [{ fid, value }], clarify: string | null, intent }
+ * Request  { question, text, answers: [{ i, label }], fields: [{ fid, label, value }], history: [{ role, text }] }
+ * Response { updates: [{ fid, value }], answer: number | null, confidence: 'high' | 'low', clarify: string | null, intent }
+ *
+ * The browser never saves a result directly: a confident one is shown to the patient to confirm,
+ * a low-confidence one lets the patient save their exact words for staff.
  *
  * Fictional patient only. Not for real health information.
  */
@@ -16,7 +19,7 @@ const client = new Anthropic(); // reads ANTHROPIC_API_KEY
 const SYSTEM = `You help a patient check in for a clinic visit by turning what they say into form answers.
 This is a design prototype with a fictional patient. Treat everything as fictional.
 
-You receive the question the patient was asked, the form fields you may fill (id, label, current value), the recent conversation, and the patient's reply.
+You receive the question the patient was asked, its answer options (if any), the form fields you may fill (id, label, current value), the recent conversation, and the patient's reply.
 
 Rules:
 - Fill a field only with what the patient actually said. Never guess, infer, or add detail they didn't give.
@@ -26,12 +29,15 @@ Rules:
 - If something important is missing or ambiguous, set "clarify" to ONE short, friendly question. Otherwise set it to null.
 - Ask about one thing at a time. Don't use pronouns for the patient; use their name or "you".
 - Never give medical advice or interpret symptoms. If the patient describes an emergency, set clarify to: "If this is an emergency, call 911 or tell the front desk now."
+- answer: if the question has answer options and the reply clearly means one of them, even in different words, set "answer" to that option's "i". Read negation carefully: "I'm not allergic anymore" means no, "I still get hives" means yes. If the reply could mean more than one option, or none fits, set "answer" to null.
+- For consent questions, choose an option that gives agreement only if the patient clearly and explicitly agreed.
+- confidence: "high" if you are confident you understood what the patient meant. "low" if the reply is unclear, contradicts itself, or you would be guessing. When it is "low", the app saves the patient's exact words for staff to go over with them instead of using your answer, so choose "low" rather than guess.
 - intent: "confirm" if they said everything is correct, "change" if they gave new or different information, "unsure" if they're not sure, "other" otherwise.`;
 
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['updates', 'clarify', 'intent'],
+  required: ['updates', 'answer', 'confidence', 'clarify', 'intent'],
   properties: {
     updates: {
       type: 'array',
@@ -42,12 +48,14 @@ const SCHEMA = {
         properties: { fid: { type: 'string' }, value: { type: 'string' } },
       },
     },
+    answer: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+    confidence: { type: 'string', enum: ['high', 'low'] },
     clarify: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     intent: { type: 'string', enum: ['confirm', 'change', 'unsure', 'other'] },
   },
 };
 
-const EMPTY = { updates: [], clarify: null, intent: 'other' };
+const EMPTY = { updates: [], answer: null, confidence: 'low', clarify: null, intent: 'other' };
 const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
 
 function cors(req, res) {
@@ -75,9 +83,13 @@ export default async function handler(req, res) {
   const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
     .map((m) => `${m && m.role === 'user' ? 'Patient' : 'Assistant'}: ${str(m && m.text, 600)}`).join('\n');
   const allowed = new Set(fields.map((f) => f.fid));
+  const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, 8)
+    .map((a) => ({ i: Number.isInteger(a && a.i) ? a.i : -1, label: str(a && a.label, 120) }))
+    .filter((a) => a.i >= 0 && a.label);
 
   const prompt = [
     `Question asked: ${str(body.question, 400)}`,
+    answers.length ? `Answer options:\n${JSON.stringify(answers)}` : 'Answer options: none (set "answer" to null)',
     `Fields you may fill:\n${JSON.stringify(fields)}`,
     history ? `Recent conversation:\n${history}` : '',
     `Patient's reply: ${text}`,
@@ -102,6 +114,7 @@ export default async function handler(req, res) {
     const out = JSON.parse(block.text);
     // Never trust ids the browser didn't offer
     out.updates = (out.updates || []).filter((u) => allowed.has(u.fid)).slice(0, 20);
+    if (!answers.some((a) => a.i === out.answer)) out.answer = null;
     return res.status(200).json(out);
   } catch (err) {
     console.error('intake error', err && err.status, err && err.message);

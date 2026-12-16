@@ -805,7 +805,8 @@ CHECKIN.ui = (function () {
     // Unclear: the words stay. Save them for staff, or pick the answer that was meant.
     const picks = h.unclear && h.picks && h.picks.length ? `<p class="vlabel">${esc(h.keep ? H.orPick : H.unclear)}</p>
       <div class="vpicks">${h.picks.map((p) => `<button class="btn" data-act="heardPick" data-i="${p.i}" data-k="hpick-${p.i}">${esc(p.label)}</button>`).join('')}</div>` : '';
-    const unclearBody = h.keep ? `<p class="vnote">${esc(H.keepNote(h.to))}</p>` : (picks ? '' : `<p class="vnote">${esc(H.unclear)}</p>`);
+    const unclearBody = (h.liveDown ? `<p class="vnote">${esc(H.liveDown)}</p>` : '') +
+      (h.keep ? `<p class="vnote">${esc(H.keepNote(h.to))}</p>` : (picks ? '' : `<p class="vnote">${esc(H.unclear)}</p>`));
     const again = typed
       ? `<button class="btn" data-act="heardRetype" data-k="hretype">${I('keyboard')}${esc(H.retype)}</button>`
       : `<button class="btn${h.unclear && !h.keep && !picks ? ' primary' : ''}" data-act="heardAgain" data-k="hagain">${I('mic')}${esc(H.again)}</button>`;
