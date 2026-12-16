@@ -92,7 +92,14 @@ CHECKIN.presets = (function () {
   add('Voice and typing', 'v6', 'Check before saving: one answer', 'symptoms.falls', heard('No, I haven’t fallen this year.'));
   add('Voice and typing', 'v7', 'Check before saving: record still right', 'record.details', heard('Yes, that’s all still right.'));
   add('Voice and typing', 'v8', 'Check before saving: several changes', 'chat.open', heard((e) => e.STEP['chat.open'].samples[0].text));
-  add('Voice and typing', 'v9', 'Didn’t catch that', 'record.details', heard('Blue banana on Tuesday.'));
+  add('Voice and typing', 'v9', 'Not sure what you meant: save for staff', 'record.details', heard('Blue banana on Tuesday.'));
+  // Understanding by meaning, not exact button words (12/16)
+  add('Voice and typing', 'v10', 'Understood by meaning: “not allergic anymore”', 'allergies.conflict', heard('I’m not allergic anymore.'));
+  add('Voice and typing', 'v11', 'Understood by meaning: “still allergic”', 'allergies.conflict', heard('I’m still allergic.'));
+  add('Voice and typing', 'v12', 'Unclear allergy answer: save words or pick', 'allergies.conflict', heard('My mom says I was allergic as a kid.'));
+  add('Voice and typing', 'v13', 'After saving: words kept for the nurse', 'allergies.conflict', (e) => { heard('My mom says I was allergic as a kid.')(e); e.keepHeard(); });
+  add('Voice and typing', 'v14', 'Typed allergy answer: confirm first', 'allergies.conflict', (e) => { e.setInstant(false); e.submitText('I don’t think I’m allergic anymore', 'type'); });
+  add('Voice and typing', 'v15', 'Who is answering: unclear, pick one', 'chat.who', heard('Well, sort of both.'));
   add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = 'My daughter Maya is my emergency contact now.'; e.emit('composer'); });
 
   /* Errors and recovery */

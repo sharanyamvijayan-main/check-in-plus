@@ -741,8 +741,13 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `title` Does this match what you meant?
 - `iHeard` I heard
 - `willPut` Proposed answer
-- `unclearTitle` I didn’t catch that
-- `unclear` I’m not sure what to put down for that. Say it again, or type it.
+- `unclearTitle` I’m not sure which answer you meant
+- `unclear` Did you mean one of these? You can also say it another way.
+- `youWrote` You wrote
+- `retype` Change what I wrote
+- `keepNote` I can save your exact words with this question. [Your nurse / The front desk] will go over it with you. Nothing on your record changes.
+- `keep` Save my answer for staff
+- `orPick` Did you mean one of these?
 - `note` I’ll include this as your reported answer after you select “That’s right.”
 - `still` Still right
 - `staff` Staff will check
@@ -754,6 +759,14 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `again` Say it again
 - `type` Type it instead
 - `cancel` Cancel
+
+### `kept`
+- `value` “[q]”
+- `inWords` In your own words. Staff will go over it with you.
+- `note` You said: “[q]” Staff will go over it with you. Nothing on your record changed.
+- `outcome`
+  - `desk` I saved your answer for the front desk to go over with you.
+  - `nurse` I saved your answer for your nurse to go over with you.
 
 ### `update`
 - `eyebrow` Update

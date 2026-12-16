@@ -452,32 +452,41 @@ CHECKIN.engine = (function () {
       const a = r.fields[fid], b = r.before[fid];
       if (JSON.stringify(a) === JSON.stringify(b)) continue;
       const label = a.label || fid;
+      // Rows labeled "On your record" are named by what they are (e.g. "Penicillin allergy")
+      const named = a.label === 'On your record' ? (FLAG_TITLES[fid] || a.record || label) : label;
       if (!b || a.value !== b.value) {
         if (a.value && !lines.some((l) => l.label === label && l.value === a.value)) lines.push({ label, value: a.value, was: b && b.value && b.value !== a.value ? b.value : null });
         else if (['nurse', 'desk'].includes(a.status)) staff.push(label);
-      } else if (a.status === 'confirmed') still.push(label);
-      else if (['nurse', 'desk', 'check', 'conflict'].includes(a.status)) staff.push(label);
+      } else if (a.status === 'confirmed') still.push(named);
+      else if (['nurse', 'desk', 'check', 'conflict'].includes(a.status)) staff.push(named);
     }
     if (still.length) lines.push({ label: C.still, value: still.length > 3 ? C.andMore(still.slice(0, 3), still.length - 3) : still.join(', ') });
     if (staff.length) lines.push({ label: C.staff, value: staff.join(', ') });
-    if (!lines.length && r.ans) lines.push({ label: C.answer, value: r.ans });
+    // The answer it matched comes first, so the patient sees how their words were read
+    if (r.ans) lines.unshift({ label: C.answer, value: r.ans });
     if (!lines.length && r.sub === 'chooser') lines.push({ label: C.answer, value: C.somethingChanged });
     return lines;
   }
-  function propose(quote, fn) {
+  function propose(quote, fn, src) {
     const r = dryRun(fn);
     if (r.failed) { fn(); return; }    // e.g. a phone number that isn't valid: show the usual error, nothing saved
     pendingApply = fn;
     st.ui.voice = 'confirm';
     st.ui.transcript = quote;
-    st.ui.heard = { quote, lines: heardLines(r) };
+    st.ui.heard = { quote, lines: heardLines(r), src: src || 'voice' };
     emit('voice');
   }
-  function unclear(quote) {
+  // Couldn't tell which answer was meant. The words stay on screen; the patient can save them
+  // for staff, pick the answer they meant, or say it another way. Nothing is changed yet.
+  function unclear(quote, src) {
     pendingApply = null;
+    const step = cur();
+    const sub = st.ui.sub;
     st.ui.voice = 'confirm';
     st.ui.transcript = quote;
-    st.ui.heard = { quote, lines: [], unclear: true };
+    st.ui.heard = { quote, lines: [], unclear: true, src: src || 'voice', keep: canKeep(step),
+      to: SEC[step.section].staff || 'desk',
+      picks: sub ? [] : (step.answers || []).map((a, i) => ({ i, label: val(a.label) })) };
     emit('voice');
   }
   function confirmHeard() {
@@ -540,105 +549,198 @@ CHECKIN.engine = (function () {
   }
   function skipVoice() { if (hearSkip) hearSkip(); }
 
-  /* ── Understanding typed or spoken text (simulated) ────── */
-  const INTENTS = [
-    ['about', /\b(what can|what is|what does|how does|explain|privacy|tell me more)\b/i],
-    ['no', /\b(on my own|myself|manual|without)\b/i],
-    ['unsure', /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|maybe|idk|not certain)\b/i],
-    ['staff', /\b(staff|help me|person|human|someone|question)\b/i],
-    ['change', /\b(change|changed|update|different|wrong|edit|fix|new)\b/i],
-    ['no', /\b(no|nope|nah|not anymore|not really|none|neither|nothing|never|don'?t|haven'?t)\b/i],
-    ['yes', /\b(yes|yeah|yep|yup|correct|right|sure|ok|okay|agree|still|all good|that'?s it|done|good|fine|same|accurate|perfect|all set|looks good)\b/i],
-  ];
+  /* ── Understanding typed or spoken text (simulated) ──────
+   * Each reply is read against the CURRENT question: what each answer means (flow.js `means`),
+   * yes / no with negation ("I'm not allergic anymore" is a no), "nothing changed", "not sure".
+   * Every answer gets a score; only a clear winner is used. Anything else is "unclear": the
+   * words are kept, never thrown away, and can be saved with the question for staff (keep). */
+  const normT = (t) => ' ' + String(t).toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, '').replace(/[^a-z0-9'\s-]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  const UNSURE = /\b(not sure|unsure|don'?t know|do not know|no idea|don'?t remember|can'?t remember|cannot remember|idk|not certain|i forget|i forgot|rather not( say)?|prefer not( to say)?|talk to (my|a|the) (nurse|doctor))\b/;
+  const STAFF = /\b(staff|front desk|a person|real person|human|someone|have a question|ask a question|questions?)\b/;
+  const ABOUT = /\b(what can|what is|what does|how does|explain|privacy|tell me more)\b/;
+  const CHANGE = /\b(change|changed|changes|update|updated|different|wrong|incorrect|out of date|outdated|moved|switched|new|fix|edit|missing|not right|isn'?t right)\b/;
+  const LEAD_YES = /^ (yes|yeah|yep|yup|ya|yes please|correct|that'?s right|right|i think so|i believe so|sure|of course|definitely|absolutely|uh huh|ok|okay)\b/;
+  const LEAD_NO = /^ (no|nope|nah|not really|negative)\b|\b(i don'?t think so|i don'?t believe so|not that i (know|remember|recall|know of))\b/;
+  const POS = /\b(yes|yeah|yep|yup|correct|still|true|definitely|absolutely|certainly|i do|i am|it does|it is|i think so)\b/;
+  const NEG = /\b(no|not|never|nope|nah|none|isn'?t|aren'?t|wasn'?t|weren'?t|don'?t|doesn'?t|didn'?t|haven'?t|hasn'?t|hadn'?t|won'?t|can'?t|cannot|anymore|any more|no longer|outgrew|grew out)\b/;
+  const NOCHANGE = /\b(nothing|no|not|none|haven'?t|hasn'?t|didn'?t|same)\b[\w\s']*\b(change|changed|changes|new|different)\b|\b(all|everything)\b[\w\s']*\b(same|good|right|correct|fine)\b/;
+  const BUT = /\b(but|except|although|however|though|apart from|other than)\b/;
   // Short natural answers for questions whose buttons have no yes/no meaning (index = answer position).
   const ALIASES = {
-    'chat.who': [[0, /\b(me|myself|i am|i'?m|jordan|self|mine)\b/i], [1, /\b(help|helping|for (my|her|him|them)|daughter|son|spouse|wife|husband|caregiver|someone else|family)\b/i]],
-    'chat.helper': [[0, /\b(son|daughter|child|kid)\b/i], [1, /\b(spouse|wife|husband|partner)\b/i], [2, /\b(caregiver|carer|aide|nurse)\b/i], [3, /\b(friend|sister|brother|niece|nephew|cousin|aunt|uncle|grand\w*|family|other)\b/i]],
-    'chat.open': [[0, /\b(nothing|no|none|same|checkup|check-up|check up|annual|physical|routine|yearly)\b/i]],
-    'reason.onset': [[0, /\b(week|weeks|days?|recently|recent)\b/i], [1, /\b(month|months|year|years|long time|a while)\b/i]],
-    'symptoms.daily': [[2, /\b(a lot|lots|every day|always|constantly|severe|bad|really)\b/i], [1, /\b(some|most days|moderate|often)\b/i], [0, /\b(little|now and then|sometimes|rarely|mild|bit|not much)\b/i]],
-    'symptoms.mood': [[3, /\b(nearly every|every day|always|all the time|daily)\b/i], [2, /\b(more than half|often|most days|a lot)\b/i], [1, /\b(several|some days|sometimes|few days|a few|occasionally)\b/i], [0, /\b(not at all|no|never|none|fine|good|not really|nope)\b/i]],
-    'symptoms.falls': [[0, /\b(no|never|haven'?t|not|none)\b/i], [1, /\b(fell|fallen|fall|falls|tripped|yes)\b/i]],
-    'history.hospital': [[0, /\b(no|never|haven'?t|none)\b/i], [1, /\b(yes|once|twice|stayed|was in)\b/i]],
-    'history.confirm': [[0, /^\s*(no|nope|nah|no,? nothing( new)?|nothing new)\.?\s*$/i]],
-    'family.siblings': [[1, /\b(no siblings|only child|don'?t have)\b/i]],
-    'consents.directive': [[2, /\b(info|information|what is|tell me|learn)\b/i]],
+    'welcome.start': [[0, /\b(assistant|with (the )?(ai|help))\b/], [1, /\b(on my own|myself|manual|without|the form|by myself)\b/]],
+    'chat.who': [[0, /^ (it'?s )?(just )?(me|myself)\b|\bjordan\b|\bi'?m the patient\b|\bfor myself\b/], [1, /\b(help|helping|for (my|her|him|them)|daughter|son|spouse|wife|husband|partner|caregiver|someone else|family|friend)\b/]],
+    'chat.helper': [[0, /\b(son|daughter|child|kid)\b/], [1, /\b(spouse|wife|husband|partner)\b/], [2, /\b(caregiver|carer|aide|nurse)\b/], [3, /\b(friend|sister|brother|niece|nephew|cousin|aunt|uncle|grand\w*|neighbou?r|other)\b/]],
+    'chat.open': [[0, /\b(nothing|no|none|same|checkup|check-up|check up|annual|physical|routine|yearly)\b/]],
+    'reason.onset': [[0, /\b(week|weeks|days?|recently|recent)\b/], [1, /\b(month|months|year|years|long time|a while)\b/]],
+    'symptoms.daily': [[2, /\b(a lot|lots|every day|always|constantly|severe|bad|really)\b/], [1, /\b(some|most days|moderate|often)\b/], [0, /\b(little|now and then|sometimes|rarely|mild|bit|not much)\b/]],
+    'symptoms.mood': [[3, /\b(nearly every|every day|always|all the time|daily)\b/], [2, /\b(more than half|often|most days|a lot)\b/], [1, /\b(several|some days|sometimes|few days|a few|couple|occasionally)\b/], [0, /\b(not at all|no|never|none|fine|good|not really|nope)\b/]],
+    'symptoms.falls': [[0, /\b(no|never|haven'?t|not|none)\b/], [1, /\b(fell|fallen|fall|falls|tripped|slipped|yes)\b/]],
+    'history.hospital': [[0, /\b(no|never|haven'?t|none)\b/], [1, /\b(yes|once|twice|stayed|was in|admitted)\b/]],
+    'history.confirm': [[0, /^ (no|nope|nah|no,? nothing( new)?|nothing new) $/]],
+    'family.siblings': [[1, /\b(no siblings|only child|don'?t have)\b/]],
+    'consents.directive': [[2, /\b(info|information|what is|tell me|learn)\b/]],
   };
-  const NOCHANGE = /\b(nothing|no|not|none|haven'?t|hasn'?t|didn'?t|same)\b[\w\s']*\b(change|changed|changes|new|different)\b|\b(all|everything)\b[\w\s']*\b(same|good|right|correct|fine)\b/i;
-  const STOP = new Set(['the', 'and', 'that', 'this', 'with', 'have', 'just', 'what', 'from', 'your', 'they', 'them', 'yes', 'not', 'for', 'are', 'its', "it's", 'all']);
+  const STOP = new Set(['the', 'and', 'that', 'this', 'with', 'have', 'just', 'what', 'from', 'your', 'they', 'them', 'yes', 'not', 'for', 'are', 'its', "it's", 'all', "i'm", "i've", "i'd", "don't", 'one', 'you', 'can', 'any']);
   const words = (t) => (t.toLowerCase().match(/[a-z0-9']+/g) || []).filter((w) => w.length > 3);
 
+  // Which answer is "yes" and which is "no" for this question (flow.js `yesNo` overrides)
+  function yesNoOf(step, answers) {
+    if (step.yesNo) return { y: step.yesNo.yes ?? -1, n: step.yesNo.no ?? -1 };
+    const lab = answers.map((a) => normT(val(a.label)));
+    let y = lab.findIndex((l) => /^ yes\b/.test(l)), n = lab.findIndex((l) => /^ no\b/.test(l));
+    if (y < 0) y = answers.findIndex((a) => a.intent === 'yes');
+    if (n < 0) n = answers.findIndex((a) => a.intent === 'no');
+    if (y === n) y = -1;
+    return { y, n };
+  }
+
+  /* Scores every answer of the current question. Returns { i, scores } or { i: -1 } when unclear. */
+  function interpret(text, step) {
+    step = step || cur();
+    const answers = step.answers || [];
+    const t = normT(text);
+    const nw = t.trim().split(' ').length;
+    const long = step.freeText && nw > 8;
+    const sc = answers.map(() => 0);
+    const add = (i, n) => { if (i >= 0 && i < sc.length) sc[i] += n; };
+    const lab = answers.map((a) => normT(val(a.label)));
+    // 1 · Said the button's own words, or "the first one"
+    lab.forEach((l, i) => {
+      if (t === l) add(i, 20);
+      else if (l.trim().length > 4 && t.includes(l)) add(i, 10);
+      else if (!long && nw >= 2 && t.trim().length >= 6 && l.includes(t)) add(i, 10);
+    });
+    const ord = t.match(/^ (?:the |option |number )?(1|2|3|4|one|two|three|four|first|second|third|fourth)(?: one| option)? $/);
+    if (ord) add({ 1: 0, one: 0, first: 0, 2: 1, two: 1, second: 1, 3: 2, three: 2, third: 2, 4: 3, four: 3, fourth: 3 }[ord[1]], 20);
+    // 2 · What each answer means, in other words (flow.js) and short replies (ALIASES)
+    answers.forEach((a, i) => { if ((a.means || []).some((re) => re.test(t))) add(i, 6); });
+    if (!long) for (const [i, re] of (ALIASES[step.id] || [])) if (re.test(t)) add(i, 6);
+    // 3 · Not sure / ask staff / something changed / what is this
+    const unsure = UNSURE.test(t);
+    answers.forEach((a, i) => {
+      if (a.intent === 'unsure' && unsure) add(i, 8);
+      if (a.intent === 'staff' && STAFF.test(t)) add(i, 5);
+      if (a.intent === 'about' && ABOUT.test(t)) add(i, 8);
+    });
+    const hasChange = answers.some((a) => a.intent === 'change');
+    const nothing = NOCHANGE.test(t) && !BUT.test(t);
+    if (nothing) {
+      let k = hasChange ? answers.findIndex((a) => a.intent === 'yes') : answers.findIndex((a) => a.intent === 'no');
+      if (k < 0) k = answers.findIndex((a) => a.intent === 'yes');
+      add(k, 8);
+      answers.forEach((a, i) => { if (a.intent === 'change') add(i, -8); });
+    } else if (CHANGE.test(t)) answers.forEach((a, i) => { if (a.intent === 'change') add(i, 5); });
+    // 4 · Yes or no, with negation. "Not sure" is taken out first so its "not" isn't a no.
+    const pen = new Set();
+    const { y, n } = yesNoOf(step, answers);
+    if (!long && (y >= 0 || n >= 0)) {
+      const p = t.replace(UNSURE, ' ');
+      const lead = LEAD_NO.test(p) ? 'no' : LEAD_YES.test(p) ? 'yes' : null;
+      const pos = POS.test(p), neg = NEG.test(p);
+      const pol = lead || (pos && !neg ? 'yes' : neg && !pos ? 'no' : null);
+      const [hit, miss] = pol === 'yes' ? [y, n] : pol === 'no' ? [n, y] : [-1, -1];
+      if (pol) {
+        add(hit, lead ? 8 : 3);
+        if (hit >= 0 && miss >= 0) { add(miss, lead ? -6 : -5); pen.add(miss); }
+      }
+    }
+    // 5 · A word only one answer uses ("retake", "siblings"), unless that answer was just ruled out
+    if (!long) {
+      const tw = new Set((t.match(/[a-z']+/g) || []).filter((w) => w.length > 2 && !STOP.has(w)));
+      const sets = lab.map((l) => new Set((l.match(/[a-z']+/g) || []).filter((w) => w.length > 2 && !STOP.has(w))));
+      sets.forEach((s, i) => {
+        if (pen.has(i)) return;
+        const own = [...s].filter((w) => tw.has(w) && sets.every((o, j) => j === i || !o.has(w)));
+        add(i, Math.min(4, own.length * 2));
+      });
+    }
+    const order = sc.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]);
+    const best = order[0], second = order[1] || [-99, -1];
+    const ok = best && best[0] >= 6 && best[0] - second[0] >= 3;
+    return { i: ok ? best[1] : -1, scores: sc };
+  }
+
+  const tag = (fn, how) => { fn.how = how; return fn; };
   function understand(text) {
     const step = cur();
     const t = text.trim();
     if (!t) return null;
     const sub = st.ui.sub;
-    if (sub && sub.type === 'edit') return () => saveEdit(t);
+    if (sub && sub.type === 'edit') return tag(() => saveEdit(t), 'edit');
     if (sub && sub.type === 'chooser') {
       const fid = (step.focus || []).find((id) => t.toLowerCase().includes(st.fields[id].label.toLowerCase()));
-      return fid ? () => chooseField(fid) : null;
+      return fid ? tag(() => chooseField(fid), 'label') : null;
     }
-    if (/^(go )?back\.?$/i.test(t) || /^previous( question)?\.?$/i.test(t)) return () => back();
-    if (step.understandsLastName && /^[A-Za-zÀ-ÿ'’-]{2,}$/.test(t)) {
-      return () => { run(step.answers[0].do, step, step.answers[0]); saveEdit(t); };
+    if (/^(go )?back\.?$/i.test(t) || /^previous( question)?\.?$/i.test(t)) return tag(() => back(), 'back');
+    if (step.understandsLastName) {
+      const m = t.match(/^(?:(?:it'?s|it is|her last name is|the last name is|last name is|she'?s|maya)\s+)?([A-Za-zÀ-ÿ'’-]{2,})\.?$/i);
+      if (m && !/^(yes|no|nope|yeah|okay|ok|sure|later|staff)$/i.test(m[1])) return tag(() => { run(step.answers[0].do, step, step.answers[0]); saveEdit(m[1].charAt(0).toUpperCase() + m[1].slice(1)); }, 'interpreted');
     }
     // Matches a sample reply? (keyword overlap)
     if (step.samples) {
       const tw = new Set(words(t));
       for (const sm of step.samples) {
+        if (sm.when && !sm.when(H)) continue;
         const sw = [...new Set(words(sm.text))];
         const hit = sw.filter((w) => tw.has(w)).length;
-        if (hit >= 3 || (sw.length && hit / sw.length >= 0.4)) return () => applySample(sm, t);
+        if (hit >= 3 || (sw.length && hit / sw.length >= 0.4)) return tag(() => applySample(sm, t), 'interpreted');
       }
     }
-    // Matches an answer label?
     const answers = step.answers || [];
-    const byLabel = answers.findIndex((a) => {
-      const l = val(a.label).toLowerCase().replace(/[’]/g, "'");
-      const tt = t.toLowerCase().replace(/[’]/g, "'");
-      return tt === l || (tt.length > 6 && l.includes(tt)) || tt.includes(l);
-    });
-    if (byLabel >= 0) return () => answer(byLabel);
+    // Exactly a button's words
+    const exact = answers.findIndex((a) => normT(val(a.label)) === normT(t));
+    if (exact >= 0) return tag(() => answer(exact), 'label');
     // Consent needs a clear yes; never read agreement into anything else
     if (step.id === 'consents.agree') {
-      if (/\b(question|ask|staff)\b/i.test(t)) return () => answer(1);
-      if (/\b(agree|yes|yeah|yep|accept|i do|okay|ok)\b/i.test(t) && !/\b(not|don'?t|no|disagree)\b/i.test(t)) return () => answer(0);
-      if (/\b(no|not|don'?t|disagree)\b/i.test(t)) return () => answer(1);
+      if (/\b(question|ask|staff)\b/i.test(t)) return tag(() => answer(1), 'interpreted');
+      if (/\b(agree|yes|yeah|yep|accept|i do|okay|ok)\b/i.test(t) && !/\b(not|don'?t|no|disagree)\b/i.test(t)) return tag(() => answer(0), 'interpreted');
+      if (/\b(no|not|don'?t|disagree)\b/i.test(t)) return tag(() => answer(1), 'interpreted');
       return null;
     }
     // Family list: a plain yes means 'let me pick'
-    if (/^family\.(ask|habits|siblings)$/.test(step.id) && /^\s*(yes|yeah|yep|some|a few)\b/i.test(t)) return () => { st.ui.promptNote = 'Tap each one below that applies, then tap Done.'; emit(); };
-    // "the first one", "2", "option two"
-    const ord = t.toLowerCase().match(/^(?:the |option |number )?(1|2|3|4|one|two|three|four|first|second|third|fourth)(?: one| option)?\.?$/);
-    if (ord) {
-      const n = { 1: 0, one: 0, first: 0, 2: 1, two: 1, second: 1, 3: 2, three: 2, third: 2, 4: 3, four: 3, fourth: 3 }[ord[1]];
-      if (answers[n]) return () => answer(n);
-    }
-    const unsureIdx = answers.findIndex((a) => a.intent === 'unsure');
-    if (unsureIdx >= 0 && INTENTS[2][1].test(t)) return () => answer(unsureIdx);
-    // Step-specific short answers
-    for (const [i, re] of (ALIASES[step.id] || [])) if (answers[i] && re.test(t)) return () => answer(i);
-    // "Nothing changed" / "all the same" means confirm, not change
-    if (NOCHANGE.test(t)) {
-      const idx = answers.findIndex((a) => a.intent === 'no');
-      const idy = answers.findIndex((a) => a.intent === 'yes');
-      if (step.id !== 'chat.open' && idy >= 0 && ['record.details', 'history.confirm', 'meds.ask', 'meds.confirm'].includes(step.id)) return () => answer(idy);
-      if (idx >= 0) return () => answer(idx);
-      if (idy >= 0) return () => answer(idy);
-    }
-    // Shares a distinctive word with exactly one answer
-    const tw = new Set((t.toLowerCase().replace(/[’]/g, "'").match(/[a-z']+/g) || []).filter((w) => w.length > 2 && !STOP.has(w)));
-    const scores = answers.map((a) => (val(a.label).toLowerCase().replace(/[’]/g, "'").match(/[a-z']+/g) || []).filter((w) => w.length > 2 && !STOP.has(w) && tw.has(w)).length);
-    const best = Math.max(0, ...scores);
-    if (best > 0 && scores.filter((x) => x === best).length === 1) { const i = scores.indexOf(best); return () => answer(i); }
-    for (const [intent, re] of INTENTS) {
-      if (!re.test(t)) continue;
-      const idx = answers.findIndex((a) => a.intent === intent);
-      if (idx >= 0) return () => answer(idx);
-    }
+    if (/^family\.(ask|habits|siblings)$/.test(step.id) && /^\s*(yes|yeah|yep|some|a few)\b/i.test(t)) return tag(() => { st.ui.promptNote = 'Tap each one below that applies, then tap Done.'; emit(); }, 'interpreted');
+    const r = interpret(t, step);
+    if (r.i >= 0) { const i = r.i; return tag(() => answer(i), 'interpreted'); }
     return null;
   }
 
+  /* Unclear: the words are kept with the question. Saving them flags the question for staff;
+   * a field with nothing on record can hold the patient's own words. A record value is never replaced. */
+  const canKeep = (step) => !!step && !step.noKeep && !step.final && st.mode !== 'manual';
+  const keep = (...a) => tx(() => _keep(...a));
+  function _keep(quote) {
+    const step = cur();
+    const C = F.COPY.kept;
+    const to = SEC[step.section].staff || 'desk';
+    st.ui.error = null; st.ui.notice = null;
+    pushUser(quote);
+    const own = [].concat(step.keepAs || []).filter((fid) => st.fields[fid] && st.fields[fid].record == null);
+    if (own.length) for (const fid of own) setField(fid, { value: C.value(quote), status: to, note: C.inWords, flagGroup: step.id, flagTitle: step.eyebrow, kept: quote });
+    else {
+      const fids = (step.focus || []).filter((fid) => st.fields[fid]);
+      fids.forEach((fid, k) => setField(fid, { status: to, flagGroup: step.id, flagTitle: step.eyebrow, note: k === 0 ? C.note(quote) : null, kept: quote }));
+    }
+    st.sectionOutcome = C.outcome[to];
+    st.leadQuote = F.COPY.youSaid(quote);
+    advance(step.next || (step.answers && step.answers[0] && step.answers[0].next));
+    st.leadQuote = F.COPY.youSaid(quote);
+    emit('answer');
+  }
+  function keepHeard() {
+    touch();
+    const h = st.ui.heard;
+    if (!h || !h.keep) return;
+    dropHeard();
+    keep(h.quote);
+  }
+  // From the unclear sheet: the answer they meant
+  function pickHeard(i) {
+    touch();
+    dropHeard();
+    answer(i);
+  }
+
+  const SENSITIVE = new Set(['meds', 'allergies', 'history']);
   function submitText(text, source) {
     touch();
     const t = (text || '').trim();
@@ -646,12 +748,14 @@ CHECKIN.engine = (function () {
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
     if (!act && liveOn() && st.mode !== 'manual') { liveAsk(t); return; }
-    const isBack = /^(go )?back\.?$/i.test(t) || /^previous( question)?\.?$/i.test(t);
-    if (source === 'voice' && !instant && !isBack) {
-      if (!act) { unclear(t); return; }
-      propose(t, () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); }));
-      return;
-    }
+    const how = act && act.how;
+    const apply = () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); });
+    // Spoken answers, and typed answers the assistant interpreted about medicines, allergies or
+    // health history, are checked with the patient before anything is saved.
+    const check = !instant && how !== 'back' && st.mode !== 'manual' &&
+      (source === 'voice' || (how === 'interpreted' && SENSITIVE.has(cur().section)));
+    if (!act && !instant && st.mode !== 'manual') { unclear(t, source); return; }
+    if (act && check) { propose(t, apply, source); return; }
     if (!act) {
       st.ui.voice = null;
       if (source === 'type') st.ui.composer = true;   // keep the box open so they can try again
@@ -1303,7 +1407,7 @@ CHECKIN.engine = (function () {
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
-    retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, setSetting,
+    retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };
 })();

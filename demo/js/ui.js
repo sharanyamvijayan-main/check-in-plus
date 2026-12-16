@@ -801,16 +801,27 @@ CHECKIN.ui = (function () {
     const H = F.COPY.heard;
     const put = !h.unclear && h.lines.length ? `<p class="vlabel">${esc(H.willPut)}</p>
       <dl class="vput">${h.lines.map((l) => `<div><dt>${esc(l.label)}</dt><dd>${esc(l.value)}${l.was ? `<span class="was">${esc(H.was(l.was))}</span>` : ''}</dd></div>`).join('')}</dl>` : '';
+    const typed = h.src === 'type';
+    // Unclear: the words stay. Save them for staff, or pick the answer that was meant.
+    const picks = h.unclear && h.picks && h.picks.length ? `<p class="vlabel">${esc(h.keep ? H.orPick : H.unclear)}</p>
+      <div class="vpicks">${h.picks.map((p) => `<button class="btn" data-act="heardPick" data-i="${p.i}" data-k="hpick-${p.i}">${esc(p.label)}</button>`).join('')}</div>` : '';
+    const unclearBody = h.keep ? `<p class="vnote">${esc(H.keepNote(h.to))}</p>` : (picks ? '' : `<p class="vnote">${esc(H.unclear)}</p>`);
+    const again = typed
+      ? `<button class="btn" data-act="heardRetype" data-k="hretype">${I('keyboard')}${esc(H.retype)}</button>`
+      : `<button class="btn${h.unclear && !h.keep && !picks ? ' primary' : ''}" data-act="heardAgain" data-k="hagain">${I('mic')}${esc(H.again)}</button>`;
+    const first = h.unclear
+      ? (h.keep ? `<button class="btn primary" data-act="heardKeep" data-k="hkeep">${I('check')}${esc(H.keep)}</button>` : '')
+      : `<button class="btn primary" data-act="heardYes" data-k="hyes">${I('check')}${esc(H.yes)}</button>`;
+    const links = [typed ? '' : `<button class="linkbtn" data-act="heardType" data-k="htype">${esc(H.type)}</button>`,
+      h.unclear && h.keep ? '' : `<button class="linkbtn" data-act="voiceCancel" data-k="vcancel">${esc(H.cancel)}</button>`].join('');
     return `<div class="voverlay"><div class="vsheet vconfirm" role="dialog" aria-modal="true" aria-labelledby="v-title" aria-describedby="v-said">
       <div class="vtop" id="v-title">${esc(h.unclear ? H.unclearTitle : H.title)}</div>
-      <p class="vlabel">${esc(H.iHeard)}</p>
+      <p class="vlabel">${esc(typed ? H.youWrote : H.iHeard)}</p>
       <p class="vtx heard" id="v-said">“${esc(h.quote)}”</p>
-      ${h.unclear ? `<p class="vnote">${esc(H.unclear)}</p>` : put}
-      <div class="vact"><div class="vbtns">
-        ${h.unclear ? '' : `<button class="btn primary" data-act="heardYes" data-k="hyes">${I('check')}${esc(H.yes)}</button>`}
-        <button class="btn${h.unclear ? ' primary' : ''}" data-act="heardAgain" data-k="hagain">${I('mic')}${esc(H.again)}</button>
-      </div>
-      <div class="vlinks"><button class="linkbtn" data-act="heardType" data-k="htype">${esc(H.type)}</button><button class="linkbtn" data-act="voiceCancel" data-k="vcancel">${esc(H.cancel)}</button></div>
+      ${h.unclear ? unclearBody : put}
+      ${picks}
+      <div class="vact"><div class="vbtns">${first}${again}</div>
+      ${links ? `<div class="vlinks">${links}</div>` : ''}
       ${h.unclear ? '' : `<p class="vfine">${esc(H.note)}</p>`}</div>
     </div></div>`;
   }
@@ -1041,7 +1052,7 @@ CHECKIN.ui = (function () {
     else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
     else if (reason === 'voice' && st.ui.voice === 'listening' && !(active && /^v(done|cancel)$/.test(active))) target = root.querySelector('[data-k="vdone"]');
-    else if (reason === 'voice' && st.ui.voice === 'confirm') target = root.querySelector('[data-k="hyes"]') || root.querySelector('[data-k="hagain"]');
+    else if (reason === 'voice' && st.ui.voice === 'confirm') target = root.querySelector('[data-k="hyes"]') || root.querySelector('[data-k="hkeep"]') || root.querySelector('[data-k="hpick-0"]') || root.querySelector('[data-k="hagain"]');
     else if (st.ui.pickFocus) { st.ui.pickFocus = false; target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip'); }
     else if (st.ui.focusPick) { const fp = st.ui.focusPick; st.ui.focusPick = null; const row = root.querySelector(`[data-fp="${fp}"]`) || root.querySelector(`[data-fid="${fp}"]`); target = (row && row.closest('.medrow') && row.closest('.medrow').querySelector('.chip, [role=radio]')) || row; }
     else if (reason === 'addMed' && st.ui.adding && st.ui.adding.kind) target = root.querySelector('#pick-q') || root.querySelector('.addpanel .chip');
@@ -1144,6 +1155,9 @@ CHECKIN.ui = (function () {
       case 'voiceCancel': V.cancel(); break;
       case 'heardYes': E.confirmHeard(); break;
       case 'heardAgain': V.cancel(); V.listen(); break;
+      case 'heardKeep': E.keepHeard(); break;
+      case 'heardRetype': { const q = (E.state.ui.heard || {}).quote || ''; V.cancel(); E.state.ui.draft = q; E.openComposer(); break; }
+      case 'heardPick': E.pickHeard(+b.dataset.i); break;
       case 'heardType': V.cancel(); E.openComposer(); break;
       case 'openComposer': E.openComposer(); break;
       case 'closeComposer': E.state.ui.draft = ''; E.closeComposer(); break;

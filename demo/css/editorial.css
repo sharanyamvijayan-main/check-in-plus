@@ -290,3 +290,8 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 :root[data-text="200"] .srow2 .ss { white-space: normal; }
 .sic { width: 1.5em; } .sic svg { width: 1.375em; height: 1.375em; }
 .sdot { width: 1.75em; height: 1.75em; font-size: .8125em; } .sdot svg { width: 1.1em; height: 1.1em; }
+
+/* Unclear answer (12/16): the answers it could mean, as full-width choices */
+.vpicks { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.vpicks .btn { min-height: 56px; width: 100%; justify-content: flex-start; text-align: left; }
+.vpicks { margin-bottom: 20px; }
