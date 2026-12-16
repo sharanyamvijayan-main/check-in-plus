@@ -772,6 +772,26 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - `desk` I saved your answer for the front desk to go over with you.
   - `nurse` I saved your answer for your nurse to go over with you.
 
+### `pick`
+- `sex`
+  - Female
+  - Male
+  - Prefer not to say
+- `dobPlaceholder` For example: Mar 14, 1967
+- `dobLists` Or choose the month, day and year
+- `month` Month
+- `day` Day
+- `year` Year
+- `dobError` Enter a date like Mar 14, 1967, or choose the month, day and year.
+- `sexError` Choose Female, Male or Prefer not to say, or type one of them.
+- `orType` Or type it
+- `hint`
+  - `personal.dob` Type the date, choose the month, day and year, or say it.
+  - `personal.sex` Choose one, type it, or say it.
+- `question`
+  - `personal.dob` What is your correct date of birth?
+  - `personal.sex` What should your sex assigned at birth say?
+
 ### `update`
 - `eyebrow` Update
 - `question` What would you like to update?
@@ -1106,15 +1126,19 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - Assistant on
 - Choose a section to change.
 - Close
+- December
 - Demo check-in complete
 - Demo check-in complete.
 - Doesn’t remember
+- February
 - No new allergies
 - Not answered
+- November
 - Proposed
 - Read the full text
 - Ready to submit
 - Save and continue
+- September
 - Start check-in
 - The front desk will check
 - Use the insurance on file

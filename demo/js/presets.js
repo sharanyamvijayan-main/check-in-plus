@@ -21,6 +21,8 @@ CHECKIN.presets = (function () {
   add('Main path', 'f07', 'Clarifying: never assume the unit', 'meds.unit');
   add('Main path', 'f08', 'Clarifying: vitamin D dose', 'meds.doses');
   add('Main path', 'f09', 'Personal information', 'record.details');
+  add('Main path', 'f09d', 'Personal information: date of birth, typed or chosen from lists', 'record.details', (e) => { e.answer(1); e.chooseField('personal.dob'); });
+  add('Main path', 'f09e', 'Personal information: sex assigned at birth, 3 choices', 'record.details', (e) => { e.answer(1); e.chooseField('personal.sex'); });
   add('Main path', 'f09b', 'Contact, with the new emergency contact', 'contact.check');
   add('Main path', 'f09c', 'Insurance', 'insurance.check');
   add('Main path', 'f10', 'Insurance: group number unreadable', 'insurance.group');

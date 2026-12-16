@@ -49,14 +49,29 @@ CHECKIN.ui = (function () {
         <span class="chg">${I('pencil')}<span>${esc(C.chat.change)}</span></span></button>`;
     }
     let body;
-    if (editing) {
+    if (editing && CHOICE[fid]) {
+      // Set choices: one tap saves. Or type it in the box under them.
       const err = sub.error;
+      body = `
+        <div class="editwrap">
+          <div class="optpick" role="group" aria-label="${esc(f.label)}">${CHOICE[fid]().map((o, k) => `<button class="btn" data-act="saveChoice" data-id="${esc(o)}" data-k="opt-${k}" aria-pressed="${f.value === o}">${f.value === o ? I('check') : ''}${esc(o)}</button>`).join('')}</div>
+          <label class="typelabel" for="edit-input">${esc(C.pick.orType)}</label>
+          <div class="inrow typed"><input id="edit-input" data-k="edit-input" autocomplete="off" value="${esc(sub.draft || '')}" ${err ? 'aria-invalid="true" aria-describedby="edit-err"' : ''}>
+            <button class="btn primary small" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button></div>
+          ${err ? `<div class="err" id="edit-err">${I('alert')}<span>${esc(err)}</span></div>` : ''}
+          ${opts && opts.noPencil ? '' : `<div class="btns"><button class="btn small quiet" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button></div>
+          ${f.record != null ? `<button class="linkbtn wrong" data-act="flagWrong" data-id="${fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}`}
+        </div>`;
+    } else if (editing) {
+      const err = sub.error;
+      const isDate = fid === 'personal.dob';
       body = `
         <div class="editwrap">
           <label class="sr-only" for="edit-input">${esc(f.label)}</label>
           <div class="inrow">${sub.prefix ? `<span class="prefix">${esc(sub.prefix.trim())}</span>` : ''}
             <input id="edit-input" data-k="edit-input" autocomplete="off" value="${esc(sub.draft || '')}"
-              placeholder="${esc(sub.placeholder || '')}" ${err ? 'aria-invalid="true" aria-describedby="edit-err"' : ''}></div>
+              placeholder="${esc(sub.placeholder || (isDate ? C.pick.dobPlaceholder : ''))}" ${err ? 'aria-invalid="true" aria-describedby="edit-err"' : ''}></div>
+          ${isDate ? datePickHTML(sub.draft || f.value) : ''}
           ${err ? `<div class="err" id="edit-err">${I('alert')}<span>${esc(err)}</span></div>` : ''}
           ${f.record != null && !sub.prefix ? `<div class="note">${esc(C.onRecord(f.record))}</div>` : ''}
           ${opts && opts.noPencil ? '' : `<div class="btns">
@@ -75,6 +90,21 @@ CHECKIN.ui = (function () {
         ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${provHTML(f)}`;
     }
     return `<div class="field ${f.half && !editing ? 'half' : ''}" data-fid="${fid}"><div class="lab"><span>${esc(label)}</span>${editing ? '' : pill(f.status)}</div>${body}</div>`;
+  }
+
+  /* Answers with set choices, and the date lists (12/16) */
+  const CHOICE = { 'personal.sex': () => C.pick.sex };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function datePickHTML(cur) {
+    const p = E.parseDate(cur) || {};
+    const now = new Date().getFullYear();
+    const sel = (id, label, opts, v) => `<div class="dp"><label for="${id}">${esc(label)}</label>
+      <select id="${id}" data-k="${id}"><option value="">${esc(label)}</option>${opts.map(([val, txt]) => `<option value="${val}"${+val === v ? ' selected' : ''}>${esc(txt)}</option>`).join('')}</select></div>`;
+    return `<div class="datepick" role="group" aria-labelledby="dp-label"><p class="dplabel" id="dp-label">${esc(C.pick.dobLists)}</p><div class="dprow">
+      ${sel('dob-m', C.pick.month, MONTHS.map((m, i) => [i + 1, m]), p.m)}
+      ${sel('dob-d', C.pick.day, Array.from({ length: 31 }, (_, i) => [i + 1, String(i + 1)]), p.d)}
+      ${sel('dob-y', C.pick.year, Array.from({ length: now - 1900 + 1 }, (_, i) => [now - i, String(now - i)]), p.y)}
+    </div></div>`;
   }
 
   function sectionFieldIds(sec) {
@@ -616,7 +646,7 @@ CHECKIN.ui = (function () {
     }
     if (sub && sub.type === 'edit') {
       const f = st.fields[sub.fid];
-      return { top: questionBlock(f.label, sub.prefix ? val(step.question) : C.update.editQuestion(f.label), C.update.editHint),
+      return { top: questionBlock(f.label, sub.prefix ? val(step.question) : (C.pick.question[sub.fid] || C.update.editQuestion(f.label)), C.pick.hint[sub.fid] || C.update.editHint),
         bar: `<div class="answers"><button class="btn primary" data-act="saveEdit" data-k="save">${esc(C.update.save)}</button>
           <div class="links"><button class="linkbtn" data-act="cancelEdit" data-k="cancel">${esc(C.update.cancelEdit)}</button>${f.record != null ? `<button class="linkbtn" data-act="flagWrong" data-id="${sub.fid}" data-k="wrong">${esc(C.card.wrong)}</button>` : ''}</div></div>` };
     }
@@ -1051,7 +1081,8 @@ CHECKIN.ui = (function () {
     else if (st.ui.agree && (reason === 'agree' || reason === 'modal')) target = root.querySelector('#agree-title');
     else if (reason === 'agreeClose') target = root.querySelector('[data-k="ans-0"]');
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
-    else if (reason === 'edit' || reason === 'editError') target = root.querySelector('#edit-input') || q();
+    else if (reason === 'edit') target = root.querySelector('.optpick [aria-pressed="true"]') || root.querySelector('.optpick button') || root.querySelector('#edit-input') || q();
+    else if (reason === 'editError') target = root.querySelector('#edit-input') || q();
     else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
     else if (reason === 'voice' && st.ui.voice === 'listening' && !(active && /^v(done|cancel)$/.test(active))) target = root.querySelector('[data-k="vdone"]');
     else if (reason === 'voice' && st.ui.voice === 'confirm') target = root.querySelector('[data-k="hyes"]') || root.querySelector('[data-k="hkeep"]') || root.querySelector('[data-k="hpick-0"]') || root.querySelector('[data-k="hagain"]');
@@ -1110,6 +1141,7 @@ CHECKIN.ui = (function () {
         break;
       }
       case 'cancelEdit': E.cancelEdit(); break;
+      case 'saveChoice': E.saveChoice(id); break;
       case 'moreDone': E.moreDone(); break;
       case 'moreAnother': E.moreAnother(); break;
       case 'editSection': case 'jump': E.jumpTo(id); break;
@@ -1183,6 +1215,15 @@ CHECKIN.ui = (function () {
 
   function onInput(ev) {
     if (ev.target.id === 'edit-input') E.setDraft(ev.target.value);
+    // Date lists fill the date box (it can still be typed in)
+    if (/^dob-[mdy]$/.test(ev.target.id)) {
+      const g = (k) => (root.querySelector('#dob-' + k) || {}).value;
+      const inp = root.querySelector('#edit-input');
+      if (g('m') && g('d') && g('y') && inp) {
+        inp.value = `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][g('m') - 1]} ${g('d')}, ${g('y')}`;
+        E.setDraft(inp.value);
+      }
+    }
     if (ev.target.id === 'med-q') { E.setMedQuery(ev.target.value); const r = root.querySelector('#med-results'); if (r) r.innerHTML = medResultsHTML(ev.target.value); }
     if (ev.target.id === 'pick-q') { E.setMedQuery(ev.target.value); const r = root.querySelector('#pick-results'); if (r) r.innerHTML = pickResultsHTML(E.state.ui.adding.kind, ev.target.value); }
     if (ev.target.id === 'composer-input') E.state.ui.draft = ev.target.value;

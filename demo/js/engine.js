@@ -159,7 +159,7 @@ CHECKIN.engine = (function () {
     const sub = u.sub;
     if (u.camera) return F.COPY.camera.question;
     if (sub && sub.type === 'chooser') return F.COPY.update.question;
-    if (sub && sub.type === 'edit') return sub.prefix ? val(step.question) : F.COPY.update.editQuestion(st.fields[sub.fid].label);
+    if (sub && sub.type === 'edit') return sub.prefix ? val(step.question) : (F.COPY.pick.question[sub.fid] || F.COPY.update.editQuestion(st.fields[sub.fid].label));
     if (sub && sub.type === 'more') return F.COPY.update.anythingElse(SEC[step.section].title);
     if (u.promptNote) return u.promptNote;
     return val(step.question);
@@ -824,9 +824,35 @@ CHECKIN.engine = (function () {
   const PHONE = new Set(['contact.phone', 'contact.ecPhone']);
   const NAME = new Set(['personal.legalFirst', 'personal.legalLast', 'personal.preferred', 'contact.ecName']);
 
+  /* Dates: "Mar 14, 1967", "March 14 1967", "14 March 1967", "03/14/1967", "1967-03-14" → "Mar 14, 1967" */
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function parseDate(raw) {
+    const t = String(raw || '').trim();
+    const mi = (s) => MON.findIndex((m) => m.toLowerCase() === s.slice(0, 3).toLowerCase()) + 1;
+    let m, d, y, x;
+    if ((x = t.match(/^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/))) [m, d, y] = [+x[1], +x[2], +x[3]];
+    else if ((x = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, m, d] = [+x[1], +x[2], +x[3]];
+    else if ((x = t.match(/^([A-Za-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/))) [m, d, y] = [mi(x[1]), +x[2], +x[3]];
+    else if ((x = t.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,})\.?,?\s+(\d{4})$/))) [d, m, y] = [+x[1], mi(x[2]), +x[3]];
+    else return null;
+    const dt = new Date(y, m - 1, d);
+    if (!m || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d || y < 1900 || dt > new Date()) return null;
+    return { m, d, y, text: `${MON[m - 1]} ${d}, ${y}` };
+  }
+  // "female" before "male": the word contains it
+  function parseSex(t) {
+    const s = t.toLowerCase();
+    if (/\b(prefer not|rather not|not say|skip|don'?t want to say)\b/.test(s)) return 'Prefer not to say';
+    if (/\b(female|woman|girl)\b/.test(s) || /^\s*f\.?\s*$/.test(s)) return 'Female';
+    if (/\b(male|man|boy)\b/.test(s) || /^\s*m\.?\s*$/.test(s)) return 'Male';
+    return null;
+  }
+
   function validate(fid, raw) {
     const t = raw.trim();
     if (!t) return { error: 'Enter an answer, or choose Cancel.' };
+    if (fid === 'personal.dob') { const p = parseDate(t); return p ? { value: p.text } : { error: F.COPY.pick.dobError }; }
+    if (fid === 'personal.sex') { const v = parseSex(t); return v ? { value: v } : { error: F.COPY.pick.sexError }; }
     if (PHONE.has(fid)) {
       const d = t.replace(/\D/g, '');
       if (d.length !== 10) return { error: 'Enter a 10-digit phone number, like (541) 555-0110.' };
@@ -872,6 +898,8 @@ CHECKIN.engine = (function () {
     emit('edit');
   }
   function setDraft(text) { if (st.ui.sub) st.ui.sub.draft = text; }
+  // One tap on a set choice (e.g. Female / Male / Prefer not to say) saves it as the patient's own answer
+  function saveChoice(v) { if (!st.ui.sub || st.ui.sub.type !== 'edit') return; st.ui.sub.draft = v; saveEdit(); }
   const cancelChooser = (...a) => tx(() => _cancelChooser(...a));
   function _cancelChooser() { // "Never mind, it's correct"
     const step = cur();
@@ -1435,7 +1463,7 @@ CHECKIN.engine = (function () {
   return {
     init, start, subscribe, liveOn, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
     cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
-    searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft,
+    searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft, saveChoice, parseDate,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     retrySubmit, restart, setError, dismiss, closeModal, openAgree, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
     resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,

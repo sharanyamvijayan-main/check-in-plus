@@ -297,3 +297,24 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 .vpicks { margin-bottom: 20px; }
 
 .vsrc { margin: 6px 0 0; font-size: var(--fs-status); color: var(--muted); }
+
+/* Personal information: date lists and set choices (12/16) */
+.datepick { margin-top: 12px; }
+.datepick .dplabel { margin: 0 0 6px; font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+.datepick .dprow { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr; gap: 10px; }
+.datepick .dp label { display: block; font-size: var(--fs-status); color: var(--muted); margin-bottom: 4px; }
+.datepick select {
+  font: inherit; font-size: var(--fs-value); width: 100%; min-height: 56px; padding: 8px 12px; color: var(--ink);
+  border: 1px solid var(--line-strong, #8a94a6); border-radius: var(--radius-sm); background: var(--page);
+}
+.datepick select:focus-visible { outline: 3px solid var(--focus, var(--action)); outline-offset: 2px; }
+:root[data-text="150"] .datepick .dprow, :root[data-text="200"] .datepick .dprow { grid-template-columns: 1fr; }
+@media (max-width: 600px) { .datepick .dprow { grid-template-columns: 1fr; } }
+.optpick { display: flex; flex-wrap: wrap; gap: 10px; }
+.optpick .btn { min-height: 56px; flex: 1 1 160px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.optpick .btn[aria-pressed="true"] { border-width: 2px; font-weight: 700; }
+.optpick .btn svg { width: 20px; height: 20px; }
+.typelabel { display: block; margin: 14px 0 0; font-size: var(--fs-status); font-weight: 600; color: var(--muted); }
+.inrow.typed { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; margin-top: 6px; }
+.inrow.typed input { flex: 1 1 200px; min-width: 0; min-height: 56px; }
+.inrow.typed .btn { min-height: 56px; flex: 0 0 auto; }

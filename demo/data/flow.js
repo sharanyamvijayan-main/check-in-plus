@@ -184,6 +184,18 @@ window.CHECKIN = window.CHECKIN || {};
     staffUpdates: 'Staff will update your record after check-in.',
 
     /* Generic "I need to update something" path  NEW */
+    /* Personal information: answers with set choices  NEW 12/16 */
+    pick: {
+      sex: ['Female', 'Male', 'Prefer not to say'],
+      dobPlaceholder: 'For example: Mar 14, 1967',
+      dobLists: 'Or choose the month, day and year',
+      month: 'Month', day: 'Day', year: 'Year',
+      dobError: 'Enter a date like Mar 14, 1967, or choose the month, day and year.',
+      sexError: 'Choose Female, Male or Prefer not to say, or type one of them.',
+      orType: 'Or type it',
+      hint: { 'personal.dob': 'Type the date, choose the month, day and year, or say it.', 'personal.sex': 'Choose one, type it, or say it.' },
+      question: { 'personal.dob': 'What is your correct date of birth?', 'personal.sex': 'What should your sex assigned at birth say?' },
+    },
     update: {
       eyebrow: 'Update',
       question: 'What would you like to update?',
