@@ -11,8 +11,8 @@ This is a design prototype. The patient, clinic and medical record are fictional
 
 The first screen offers two equal choices. Whichever you pick takes the whole screen.
 
-- **With the assistant:** a conversation. It asks what's changed since your last visit. You answer in your own words, by talking, typing or tapping. One answer can fill many fields. The assistant asks short follow-up questions only about what's unclear or missing. It shows your record as cards that you confirm, change, or hand to staff ("This isn't right. Staff can fix it."). You finish with a summary of what changed since your last visit.
-- **On my own:** the same questions on a form, with no AI.
+- **With the Check-in assistant:** a conversation. It asks what's changed since your last visit. You answer in your own words, by talking, typing or tapping. One answer can fill many fields. The assistant asks short follow-up questions only about what's unclear or missing. It shows your record as cards that you confirm, change, or hand to staff ("This isn't right. Staff can fix it."). You finish with a summary of what changed since your last visit.
+- **Traditional form:** the same questions on a form, section by section, with no AI.
 
 Someone helping the patient can answer for them. The assistant notes who said what, and only the patient can agree to the consent documents.
 

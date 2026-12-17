@@ -32,6 +32,13 @@
   --conflict-tint: #FDECEB;
   --staff: #0A6F6A;
   --staff-tint: #E2F3F2;
+  --staff-hover: #085752;
+
+  /* Form identity (12/16): muted purple marks the traditional form option only.
+   * Never a status colour. White text 7.4:1; 6.2:1 on its tint. Assistant identity = action blue. */
+  --form: #5E4B8B;
+  --form-hover: #4B3C70;
+  --form-tint: #EEEAF6;
 
   /* Type */
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
@@ -63,4 +70,7 @@
   --check: #7A4505;
   --conflict: #8F1B12;
   --staff: #075450;
+  --staff-hover: #053F3C;
+  --form: #47386D;
+  --form-hover: #382B57;
 }

@@ -19,11 +19,12 @@ CHECKIN.ui = (function () {
   const val = E.val;
 
   /* ── Small pieces ──────────────────────────────────────── */
+  /* Field state label: design-system words + icon (never colour alone) */
+  const PILL_ICON = { confirmed: 'check', card: 'check', said: 'plus', check: 'alert', unreadable: 'help', conflict: 'notEqual', nurse: 'user', desk: 'user', empty: 'minus', optional: 'minus' };
   function pill(status) {
     if (!status || status === 'record') return '';
     const label = F.STATUS[status];
-    const icon = status === 'confirmed' || status === 'card' ? I('check') : '';
-    return `<span class="pill ${status}">${icon}${esc(label)}</span>`;
+    return `<span class="pill ${status}">${PILL_ICON[status] ? I(PILL_ICON[status]) : ''}<span>${esc(label)}</span></span>`;
   }
 
   /* Where an answer came from, once the label no longer says so (D19).
@@ -31,7 +32,7 @@ CHECKIN.ui = (function () {
   function provHTML(f) {
     if (f.value == null) return '';
     const changed = f.record != null && f.value !== f.record && (f.medState === 'changed' || !/on (your )?record/i.test(f.note || ''));
-    const showSource = !['said', 'card', 'unreadable', 'record', 'check', 'conflict'].includes(f.status);
+    const showSource = !['card', 'record', 'conflict'].includes(f.status);
     const src = showSource && f.origin && f.origin !== 'record' ? (f.origin === 'assistant' && f.saidBy != null ? C.prov.helper(f.saidBy) : C.prov[f.origin]) : '';
     if (!src && !changed) return '';
     return `${changed ? `<div class="amend"><span class="sr-only">${esc(C.prov.was(''))}</span><s>${esc(f.record)}</s></div>` : ''}${src ? `<div class="prov">${esc(src)}</div>` : ''}`;
@@ -45,7 +46,7 @@ CHECKIN.ui = (function () {
     const label = f.group || f.label;
     if (opts && opts.choose && !editing) {
       return `<button class="field choose ${f.half ? 'half' : ''}" data-act="chooseField" data-id="${fid}" data-k="ch-${fid}" data-fid="${fid}">
-        <span class="lab"><span>${esc(label)}</span></span><span class="val ${f.value == null ? 'empty' : ''}">${esc(f.value == null ? 'Not answered' : f.value)}</span>
+        <span class="lab"><span>${esc(label)}</span></span><span class="val ${f.value == null ? 'empty' : ''}">${f.value == null ? pill(f.status === 'optional' ? 'optional' : 'empty') : esc(f.value)}</span>
         <span class="chg">${I('pencil')}<span>${esc(C.chat.change)}</span></span></button>`;
     }
     let body;
@@ -84,12 +85,12 @@ CHECKIN.ui = (function () {
       const empty = f.value == null;
       body = `
         <div class="valrow">
-          <div class="val ${empty ? 'empty' : ''}">${empty ? 'Not answered' : esc(f.value)}</div>
+          <div class="val ${empty ? 'empty' : ''}">${empty ? (!f.status || f.status === 'optional' ? pill(f.status === 'optional' ? 'optional' : 'empty') : esc(C.notAnswered || 'Not answered')) : esc(f.value)}</div>
           ${opts && opts.noPencil ? '' : `<button class="pencil ${f.status === 'confirmed' ? 'done' : ''}" data-act="editField" data-id="${fid}" data-k="pen-${fid}" aria-label="Edit ${esc(f.label)}">${I('pencil')}</button>`}
         </div>
         ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${provHTML(f)}`;
     }
-    return `<div class="field ${f.half && !editing ? 'half' : ''}" data-fid="${fid}"><div class="lab"><span>${esc(label)}</span>${editing ? '' : pill(f.status)}</div>${body}</div>`;
+    return `<div class="field ${f.half && !editing ? 'half' : ''}" data-fid="${fid}"><div class="lab"><span>${esc(label)}</span>${editing || (f.value == null && (!f.status || f.status === 'optional')) ? '' : pill(f.status)}</div>${body}</div>`;
   }
 
   /* Answers with set choices, and the date lists (12/16) */
@@ -408,7 +409,7 @@ CHECKIN.ui = (function () {
     const focus = new Set(manual ? [] : step.focus || []);
     const expanded = (fid) => st.ui.open[fid] || ((focus.has(fid) || manual) && st.fields[fid].value == null);
     const head = (fid, f) => `<div class="medhead"><div class="medtxt"><span class="medname" data-fp="${fid}" tabindex="-1">${esc(f.label)}</span>
-        ${!expanded(fid) ? `<span class="medhow ${f.value == null ? 'empty' : ''}">${esc(f.value == null ? H.notAnswered : f.value)}</span>` : ''}</div>
+        ${!expanded(fid) ? `<span class="medhow ${f.value == null ? 'empty' : ''}">${f.value == null ? pill('empty') : esc(f.value)}</span>` : ''}</div>
         <div class="medside">${f.status && f.status !== 'confirmed' ? pill(f.status) : ''}${!expanded(fid) ? `<button class="linkbtn" data-act="openRow" data-id="${fid}" data-k="open-${fid}">${esc(f.value == null ? H.choose : H.change)}</button>` : ''}</div></div>`;
     const multi = (fid) => {
       const f = st.fields[fid];
@@ -611,18 +612,22 @@ CHECKIN.ui = (function () {
   function chooseHTML() {
     const W = F.WELCOME;
     const CH = F.CHOOSE;
-    const card = (k, i) => `<button class="mode" data-act="answer" data-i="${i}" data-k="ans-${i}"${i === 0 ? ' aria-haspopup="dialog"' : ''}>
+    /* The whole card is the button. Both cards share one structure, size and button weight;
+     * each uses its own identity colour for the icon tile, the bold line and the button. */
+    const card = (k, i, icon) => `<button class="mode ${k}" data-act="answer" data-i="${i}" data-k="ans-${i}">
+        <span class="mtop"><span class="mico" aria-hidden="true">${I(icon)}</span>${CH[k].tag ? `<span class="mtag">${esc(CH[k].tag)}</span>` : ''}</span>
         <span class="mt">${esc(CH[k].title)}</span>
-        <span class="mpoints">${CH[k].points.map((p) => `<span class="mp"><span>${esc(p)}</span></span>`).join('')}</span>
-        <span class="mb">${esc(CH[k].button)}</span></button>`;
+        <span class="mlead">${esc(CH[k].lead)}</span>
+        <span class="mdesc">${esc(CH[k].desc)}</span>
+        <span class="mb">${esc(CH[k].button)}${I('chev')}</span></button>`;
     return `<div class="choosev">
       ${topbarHTML('choose')}
       <div class="scroll" data-scroll="choose"><div class="cwrap">
-        <p class="proto"><span class="tag">${esc(W.prototype.tag)}</span>${esc(W.prototype.text)}</p>
+        <p class="proto"><span class="tag">${esc(W.prototype.tag)}</span><span>${esc(W.prototype.text)}</span></p>
         <h1 class="ctitle" id="q" tabindex="-1">${esc(CH.title)}</h1>
         <p class="clead">${esc(CH.lead)}</p>
         ${noticeHTML()}
-        <div class="modes" role="group" aria-labelledby="q">${card('assist', 0)}${card('manual', 1)}</div>
+        <div class="modes" role="group" aria-labelledby="q">${card('assist', 0, 'spark')}${card('manual', 1, 'listcheck')}</div>
       </div></div>
     </div>`;
   }
@@ -909,7 +914,7 @@ CHECKIN.ui = (function () {
     </div>`;
   }
 
-  function aiWho() { return `<div class="who ai"><span>${esc(C.chat.assistant)}</span><span class="aitag">(${esc(C.chat.ai)})</span></div>`; }
+  function aiWho() { return `<div class="who ai"><span class="aispark" aria-hidden="true">${I('spark')}</span><span>${esc(C.chat.assistant)}</span><span class="aitag">(${esc(C.chat.ai)})</span></div>`; }
 
   function currentMsgHTML(step, entry) {
     const parts = chatParts(step);
@@ -1148,7 +1153,7 @@ CHECKIN.ui = (function () {
         const L = F.LABELS;
         return `<div class="scrim"><div class="dialog keydlg" role="dialog" aria-modal="true" aria-labelledby="doc-title">
           <h2 id="doc-title" tabindex="-1">${esc(L.title)}</h2>
-          ${L.groups.map((g) => `<h3>${esc(g.h)}</h3><dl>${g.rows.map(([k, t]) => `<div><dt><span class="pill ${k}">${k === 'confirmed' || k === 'card' ? I('check') : ''}${esc(F.STATUS[k])}</span></dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('')}
+          ${L.groups.map((g) => `<h3>${esc(g.h)}</h3><dl>${g.rows.map(([k, t]) => `<div><dt>${k === 'record' ? `<span class="pill record">${esc(F.STATUS[k])}</span>` : pill(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('')}
           <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
       }
       const d = F.DOCS[st.ui.modal.doc];
@@ -1159,73 +1164,64 @@ CHECKIN.ui = (function () {
     return '';
   }
 
-  /* Before you use the assistant (12/16): a full-screen page, not a pop-up. Three short sections
-   * (how it helps, your control, your privacy); the full disclosure text sits in two expandable
-   * sections. "Proposed" protections and what this prototype actually does are labelled differently. */
+  /* Before you use the assistant (12/16, refined): a full page, read down then decide.
+   * DOM/reading order: heading → the example (focal point) → three short rows → buttons → more.
+   * On wide screens the example fills the right column; the left column ends with the decision.
+   * "Proposed" protections and what this prototype actually does are labelled differently. */
   function onboardHTML() {
     const st = E.state;
     const W = F.WELCOME;
     const O = W.onboard;
     const ex = W.example;
-    const P = O.privacy;
+    const P = O.data;
     const how = !!st.ui.agreeHow;
     const det = !!st.ui.agreeDetails;
     const tog = (id, label, open) => `<button class="treetoggle obtog" data-act="toggleTree" data-id="${id}" aria-expanded="${open}" aria-controls="${id}-body" data-k="tg-${id}">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(label)}</span></button>`;
+    const row = (cls, icon, r, extra = '') => `<section class="obrow ${cls}" aria-labelledby="ob-${cls}">
+        <span class="obic" aria-hidden="true">${I(icon)}</span>
+        <div><h2 class="obh" id="ob-${cls}">${esc(r.h)}${cls === 'data' ? ` <span class="obchip proposed">${esc(P.proposed)}</span>` : ''}</h2>
+        <p>${r.lead ? `<strong>${esc(r.lead)}</strong> ` : ''}${esc(r.p)}</p>${extra}</div>
+      </section>`;
     return `<div class="choosev onboardv">
       ${topbarHTML('choose')}
       <div class="scroll" data-scroll="onboard"><div class="obwrap">
         <div class="obgrid">
-          <div class="obhero obhead">
-            <p class="obkick"><span class="obspark">${I('spark')}</span><span>${esc(O.kicker)}</span><span class="obai">${esc(O.ai)}</span></p>
+          <div class="obhead">
+            <div class="obtop"><p class="obkick"><span class="obspark">${I('spark')}</span><span>${esc(O.kicker)}</span><span class="obai">${esc(O.ai)}</span></p>
+            <button class="linkbtn obback" data-act="agreeBack" data-k="agree-back">${I('back')}<span>${esc(O.back)}</span></button></div>
             <h1 class="obtitle" id="agree-title" tabindex="-1">${O.title.map(esc).join('<br>')}</h1>
             <p class="oblead" id="agree-lead">${esc(O.lead)}</p>
           </div>
-          <div class="obcards">
-            <section class="obcard helps" aria-labelledby="ob-helps">
-              <h2 class="obh" id="ob-helps"><span class="obic">${I('chat')}</span><span>${esc(O.helps.h)}</span></h2>
-              <p class="obt">${esc(O.helps.title)}</p>
-              <figure class="obex">
-                <blockquote class="obsay"><span class="who">${esc(F.COPY.chat.you)}</span>“${esc(ex.quote)}”</blockquote>
-                <figcaption class="obfills">${I('chevDown')}<span>${esc(O.helps.fills)}</span></figcaption>
-                <ul class="obfields">${ex.fields.map(([k, v]) => `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`).join('')}</ul>
-              </figure>
-              <p class="obsmall">${esc(O.helps.uses)}</p>
-              <p class="obnot">${I('info')}<span>${esc(O.helps.not)}</span></p>
-            </section>
-            <section class="obcard control" aria-labelledby="ob-control">
-              <h2 class="obh" id="ob-control"><span class="obic">${I('listcheck')}</span><span>${esc(O.control.h)}</span></h2>
-              <ul class="obchecks">${O.control.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
-            </section>
-            <section class="obcard privacy" aria-labelledby="ob-privacy">
-              <h2 class="obh" id="ob-privacy"><span class="obic">${I('lock')}</span><span>${esc(P.h)}</span></h2>
-              <div class="obgroup">
-                <p class="obglabel"><span class="obchip proposed">${esc(P.proposed)}</span><span>${esc(P.proposedFor)}</span></p>
-                <p class="obcommit">${esc(W.commitment.title)}</p>
-                <ul class="obnever">${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
-                <p class="obkd"><b>${esc(P.kept)}</b> ${esc(P.keptText)} <b>${esc(P.deleted)}</b> ${esc(P.deletedText)}</p>
-              </div>
-            </section>
+          <section class="obexample" aria-labelledby="ob-example">
+            <div class="obexmain"><h2 class="obexh" id="ob-example">${esc(O.example.h)}</h2>
+            <figure class="obex">
+              <blockquote class="obsay"><span class="who">${esc(F.COPY.chat.you)}</span>“${esc(ex.quote)}”</blockquote>
+              <figcaption class="obfills"><span class="ln" aria-hidden="true"></span><span class="obwho"><span class="obspark">${I('spark')}</span><span>${esc(O.example.fills)}</span></span><span class="ln arrow" aria-hidden="true"></span></figcaption>
+              <div class="obsuggest"><p class="obconfirm">${esc(O.example.confirm)}</p><dl class="obfields">${ex.fields.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
+            </figure></div>
+            <p class="obnot">${I('info')}<span>${esc(O.example.not)}</span></p>
+          </section>
+          <div class="obrows">
+            ${row('uses', 'clipboard', O.uses)}
+            ${row('control', 'pencil', O.control)}
+            ${row('data', 'lock', P, `<p class="obproto"><span class="obchip actual">${esc(P.actual)}</span> ${esc(E.liveOn() ? P.actualLive : P.actualText)}</p>`)}
           </div>
-          <div class="obhero obside">
-            <div class="obact">
-              <button class="btn primary" data-act="agreeYes" data-k="agree-yes">${esc(O.yes)}</button>
-              <button class="btn" data-act="agreeForm" data-k="agree-form">${esc(O.form)}</button>
-            </div>
+          <div class="obact">
+            <button class="btn primary" data-act="agreeYes" data-k="agree-yes">${esc(O.yes)}</button>
+            <button class="btn" data-act="agreeForm" data-k="agree-form">${esc(O.form)}</button>
             <p class="obfine">${esc(O.fine)}</p>
-            <div class="obproto"><span class="obchip actual">${esc(P.actual)}</span><p>${esc(E.liveOn() ? C.liveNote : P.actualText)}</p></div>
-            <div class="obmore">
-              ${tog('agreeHow', O.howLabel, how)}
-              ${how ? `<div class="obbody" id="agreeHow-body"><dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-                <p class="obsmall">${esc(ex.caption)}</p></div>` : ''}
-              ${tog('agreeDetails', W.detailsLabel, det)}
-              ${det ? `<div class="obbody" id="agreeDetails-body">
-                <div class="pd"><h3>${esc(W.commitment.title)} <span class="obchip proposed">${esc(W.commitment.tag)}</span></h3><p>${esc(W.commitment.note)}</p></div>
-                <div class="pd"><h3>${esc(W.dataKinds.title)} <span class="obchip proposed">${esc(W.dataKinds.tag)}</span></h3>
-                  ${[W.dataKinds.kept, W.dataKinds.temp].map((k) => `<p><b>${esc(k.h)}.</b> ${esc(k.p)}</p>`).join('')}</div>
-                ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="obchip proposed">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
-              </div>` : ''}
-            </div>
-            <button class="linkbtn obback" data-act="agreeBack" data-k="agree-back">${I('back')}<span>${esc(O.back)}</span></button>
+          </div>
+          <div class="obmore">
+            <div class="obtogs">${tog('agreeHow', O.howLabel, how)}${tog('agreeDetails', W.detailsLabel, det)}</div>
+            ${how ? `<div class="obbody" id="agreeHow-body"><dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+              <p class="obsmall">${esc(ex.caption)}</p></div>` : ''}
+            ${det ? `<div class="obbody" id="agreeDetails-body">
+              <div class="pd"><h3>${esc(W.commitment.title)} <span class="obchip proposed">${esc(W.commitment.tag)}</span></h3><p>${esc(W.commitment.note)}</p>
+                <ul class="obnever">${W.commitment.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+              <div class="pd"><h3>${esc(W.dataKinds.title)} <span class="obchip proposed">${esc(W.dataKinds.tag)}</span></h3>
+                ${[W.dataKinds.kept, W.dataKinds.temp].map((k) => `<p><b>${esc(k.h)}.</b> ${esc(k.p)}</p>`).join('')}</div>
+              ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="obchip proposed">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
+            </div>` : ''}
           </div>
         </div>
       </div></div>

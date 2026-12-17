@@ -37,28 +37,37 @@ window.CHECKIN = window.CHECKIN || {};
   const S = CHECKIN.scenario;
 
   /* ── Status words (final list) ───────────────────────────────── */
+  /* Field states (design system StatusLabel, applied 12/16): fixed words, each with its own icon,
+   * so no state relies on colour alone. 'said' = Just added (suggested by the assistant or just entered);
+   * 'unreadable' = Unclear (the assistant or the card photo couldn't read it). Where an answer came
+   * from is shown on the line under it. */
   const STATUS = {
     record:     'On your record',
-    said:       'You said',
+    said:       'Just added',
     card:       'Matches card',
-    unreadable: 'Couldn’t read on card',
+    unreadable: 'Unclear',
     check:      'Please check',
     conflict:   'Doesn’t match record',
     desk:       'Front desk will check',
     nurse:      'Nurse will review',
     confirmed:  'Confirmed',
     optional:   'Optional',
+    empty:      'Not answered',
   };
 
   /* ── Copy used by the engine for shared states ───────────────── */
   /* Full-screen choice: assistant or form  NEW (replaces the split welcome) */
   const CHOOSE = {
     title: 'How would you like to check in today?',
-    lead: `Hi, ${S.patient.first}. Choose how you’d like to complete your check-in. Both options cover the same information, and you can switch at any time.`,
-    assist: { title: 'With the assistant', button: 'Use the assistant',
-      points: ['I’ll guide you through information already on file. You can confirm it, make changes, or ask for help using touch, typing, or voice.', 'It’s an AI tool, not a person. Nothing is sent until you check it.'] },
-    manual: { title: 'On my own', button: 'Fill in the form myself',
-      points: ['The same questions on one form.', 'Tap and type your answers.', 'No AI is used.'] },
+    lead: `Hi, ${S.patient.first}. Both ways cover the same questions, and you can switch at any time.`,
+    /* Two equal cards (12/16, refined): title, one bold line on effort, one plain line on how.
+     * Assistant = action blue; traditional form = muted purple (teal stays for staff states). */
+    assist: { title: 'Check-in assistant', tag: 'AI', button: 'Use the Check-in assistant',
+      lead: 'Guided, with fewer taps and less typing',
+      desc: 'Tap, speak, or type. You confirm every change.' },
+    manual: { title: 'Traditional form', button: 'Use the traditional form',
+      lead: 'The same check-in, section by section',
+      desc: 'Fill in each answer yourself, without AI.' },
     /* Pop-up shown only after choosing the assistant: the AI disclosure you agree to  NEW 12/16 */
     agree: {
       title: 'Before you use the assistant',
@@ -72,7 +81,7 @@ window.CHECKIN = window.CHECKIN || {};
   const COPY = {
     product: 'Check-in+',
     chat: {
-      assistant: 'Assistant',
+      assistant: 'Check-in assistant',
       ai: 'AI',
       you: 'You',
       helperName: (h) => (h.name ? `${h.name} (helping)` : 'Helper'),
@@ -111,7 +120,7 @@ window.CHECKIN = window.CHECKIN || {};
       wrong: 'This information isn’t correct',
       wrongNote: 'You said this isn’t right. Staff will update it with you.',
       chooseHint: 'Tap what changed',
-      useAssistant: 'Use the assistant instead',
+      useAssistant: 'Use the Check-in assistant instead',
       useForm: 'Switch to the form',
       sections: 'All sections',
       closeSections: 'Close',
@@ -288,8 +297,8 @@ window.CHECKIN = window.CHECKIN || {};
 
     /* Where an answer came from, shown under confirmed answers (D19)  NEW */
     prov: {
-      assistant: 'Added by the assistant from what you said',
-      helper: (n) => `Added by the assistant from what ${n || 'your helper'} said`,
+      assistant: 'Added by the Check-in assistant from what you said',
+      helper: (n) => `Added by the Check-in assistant from what ${n || 'your helper'} said`,
       you: 'You entered this',
       card: 'Read from your card',
       was: (v) => `Was: ${v}`,
@@ -423,42 +432,33 @@ window.CHECKIN = window.CHECKIN || {};
       tag: 'Proposed commitment',
       note: 'Check-in+ proposes this as a rule for any clinic that uses it. This prototype isn’t run by a clinic, so it can’t promise it yet.',
     },
-    /* The page you agree to before using the assistant (12/16): three short sections; the full
-     * text below (layer1, dataKinds, details) moves into "How the assistant works" and "Privacy details". */
+    /* The page you agree to before using the assistant (12/16, refined): read down, then decide.
+     * Heading → the example (the focal point) → three short rows → the buttons. The full text below
+     * (layer1, dataKinds, details) sits in "How the assistant works" and "Privacy details". */
     onboard: {
       back: 'Back to choices',
       kicker: 'Check-in assistant',
       ai: 'AI',
-      title: ['Before you start', 'with the assistant'],
-      lead: 'Three things to know. You only agree once.',
+      title: ['Check in using', 'your own words'],
+      lead: 'Tell the assistant what’s changed since your last visit, and it drafts your check-in for you.',
       yes: 'I agree, use the assistant',
       form: 'Use the form instead',
       fine: 'You can switch to the form at any time, even after you agree.',
-      helps: {
-        h: 'How it helps',
-        title: 'Answer in your own words',
-        fills: 'It fills in',
-        uses: 'It works from your Riverbend record and what you tell it.',
+      example: {
+        h: 'For example',
+        fills: 'Check-in assistant suggests',
+        confirm: 'You confirm each answer before it’s saved',
         not: 'It’s an AI tool, not a doctor, nurse or staff member. It doesn’t give medical advice.',
       },
-      control: {
-        h: 'You’re in control',
-        points: [
-          'You review every answer before it’s sent.',
-          'It can misunderstand. Change anything, or ask staff.',
-          'Switch to the form at any time. Your visit is the same.',
-        ],
-      },
-      privacy: {
-        h: 'Your privacy',
+      uses: { h: 'What it looks at', p: 'Your Riverbend record and what you tell it.' },
+      control: { h: 'You stay in control', lead: 'Nothing is sent until you’ve checked every answer.', p: 'It can get things wrong, so change anything or ask staff.' },
+      data: {
+        h: 'Your information',
         proposed: 'Proposed',
-        proposedFor: 'for clinics that use Check-in+',
-        kept: 'Kept:',
-        keptText: 'the answers you submit.',
-        deleted: 'Deleted after you submit:',
-        deletedText: 'this conversation and any voice recordings.',
-        actual: 'In this prototype',
-        actualText: 'Fictional data only. Nothing leaves your browser, except speech-to-text if you use voice.',
+        p: 'Never sold or used to train AI. Only the answers you submit are kept.',
+        actual: 'In this demo',
+        actualText: 'Made-up patient only. What you type stays on this device. If you speak, your browser’s speech service turns it into text. Live AI is off.',
+        actualLive: 'Live AI is on: what you type or say is sent to Anthropic, the company behind Claude, to suggest answers. Use the made-up patient only.',
       },
       howLabel: 'How the assistant works',
     },
@@ -493,7 +493,7 @@ window.CHECKIN = window.CHECKIN || {};
       { h: 'If you use voice',
         p: 'Your browser turns speech into text with its own online speech service (in Chrome, Google’s). In a real clinic, that service would need a contract with Riverbend that requires deleting recordings after use. You can type or tap instead.' }, // D17
       { h: 'What this prototype actually does',
-        p: 'It runs only in your browser. Nothing is saved or sent to a server, except speech-to-text if you use voice. Closing or refreshing the page clears everything. Submitting is simulated, and no health record system is connected.' }, // D14 D21
+        p: 'It runs only in your browser. Nothing is saved or sent to a server, except speech-to-text if you use voice, and what you type or say if Live AI is turned on in Accessibility settings (it then goes to Anthropic, the company behind Claude). Closing or refreshing the page clears everything. Submitting is simulated, and no health record system is connected.' }, // D14 D21
       { h: 'What this choice is not',
         p: 'Choosing the assistant is not consent to treatment, and it doesn’t replace Riverbend’s Notice of Privacy Practices. You’ll see both in section 11.',
         link: { label: 'Read the Notice of Privacy Practices', doc: 'privacy' } },                                                             // D12
@@ -509,12 +509,12 @@ window.CHECKIN = window.CHECKIN || {};
       { h: 'Where it came from', rows: [
         ['record', 'From your record at your last visit. These answers have no label until you confirm them.'],
         ['card', 'Read from the photo of your insurance card.'],
-        ['said', 'The assistant filled this in from what you said or typed.'],
+        ['said', 'New since your last visit: suggested by the Check-in assistant from what you said or typed, or just entered by you. A line under it says which.'],
       ] },
       { h: 'Needs your check', rows: [
         ['check', 'Look at this before you confirm it.'],
+        ['unreadable', 'The Check-in assistant couldn’t read or understand this clearly. Check it or say it another way.'],
         ['conflict', 'What you said is different from your record.'],
-        ['unreadable', 'The photo wasn’t clear enough to read this.'],
       ] },
       { h: 'Confirmed', rows: [
         ['confirmed', 'You approved this. If the assistant added or changed it, a line under the answer says so.'],
@@ -522,6 +522,9 @@ window.CHECKIN = window.CHECKIN || {};
       { h: 'For staff', rows: [
         ['desk', 'You weren’t sure. The front desk will go over it with you.'],
         ['nurse', 'Your nurse will go over it with you.'],
+      ] },
+      { h: 'Still to do', rows: [
+        ['empty', 'There’s no answer yet.'],
       ] },
     ],
   };

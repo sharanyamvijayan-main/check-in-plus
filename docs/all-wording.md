@@ -32,20 +32,18 @@ Written for: Sharanya, to review and edit the wording. Generated from the demo i
 
 ### Choice screen `CHOOSE`
 - *Title:* How would you like to check in today?
-- *Intro:* Hi, Jordan. Choose how you’d like to complete your check-in. Both options cover the same information, and you can switch at any time.
+- *Intro:* Hi, Jordan. Both ways cover the same questions, and you can switch at any time.
 - *Assistant card:*
-  - *Title:* With the assistant
-  - *Button:* Use the assistant
-  - *Bullet points:*
-    - I’ll guide you through information already on file. You can confirm it, make changes, or ask for help using touch, typing, or voice.
-    - It’s an AI tool, not a person. Nothing is sent until you check it.
+  - *Title:* Check-in assistant
+  - *Tag:* AI
+  - *Button:* Use the Check-in assistant
+  - *Intro:* Guided, with fewer taps and less typing
+  - `desc` Tap, speak, or type. You confirm every change.
 - *Form card:*
-  - *Title:* On my own
-  - *Button:* Fill in the form myself
-  - *Bullet points:*
-    - The same questions on one form.
-    - Tap and type your answers.
-    - No AI is used.
+  - *Title:* Traditional form
+  - *Button:* Use the traditional form
+  - *Intro:* The same check-in, section by section
+  - `desc` Fill in each answer yourself, without AI.
 - `agree`
   - *Title:* Before you use the assistant
   - *Intro:* Please read how the assistant works and handles your information. You only agree once.
@@ -71,34 +69,31 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - `kicker` Check-in assistant
   - `ai` AI
   - *Title:*
-    - Before you start
-    - with the assistant
-  - *Intro:* Three things to know. You only agree once.
+    - Check in using
+    - your own words
+  - *Intro:* Tell the assistant what’s changed since your last visit, and it drafts your check-in for you.
   - `yes` I agree, use the assistant
   - `form` Use the form instead
   - `fine` You can switch to the form at any time, even after you agree.
-  - `helps`
-    - *Heading:* How it helps
-    - *Title:* Answer in your own words
-    - `fills` It fills in
-    - `uses` It works from your Riverbend record and what you tell it.
+  - *Example:*
+    - *Heading:* For example
+    - `fills` Check-in assistant suggests
+    - `confirm` You confirm each answer before it’s saved
     - `not` It’s an AI tool, not a doctor, nurse or staff member. It doesn’t give medical advice.
+  - `uses`
+    - *Heading:* What it looks at
+    - *Text:* Your Riverbend record and what you tell it.
   - `control`
-    - *Heading:* You’re in control
-    - *Bullet points:*
-      - You review every answer before it’s sent.
-      - It can misunderstand. Change anything, or ask staff.
-      - Switch to the form at any time. Your visit is the same.
-  - `privacy`
-    - *Heading:* Your privacy
+    - *Heading:* You stay in control
+    - *Intro:* Nothing is sent until you’ve checked every answer.
+    - *Text:* It can get things wrong, so change anything or ask staff.
+  - `data`
+    - *Heading:* Your information
     - `proposed` Proposed
-    - `proposedFor` for clinics that use Check-in+
-    - *Kept:* Kept:
-    - `keptText` the answers you submit.
-    - `deleted` Deleted after you submit:
-    - `deletedText` this conversation and any voice recordings.
-    - `actual` In this prototype
-    - `actualText` Fictional data only. Nothing leaves your browser, except speech-to-text if you use voice.
+    - *Text:* Never sold or used to train AI. Only the answers you submit are kept.
+    - `actual` In this demo
+    - `actualText` Made-up patient only. What you type stays on this device. If you speak, your browser’s speech service turns it into text. Live AI is off.
+    - `actualLive` Live AI is on: what you type or say is sent to Anthropic, the company behind Claude, to suggest answers. Use the made-up patient only.
   - `howLabel` How the assistant works
 - *Title:* About the check-in assistant
 - *Main points:*
@@ -135,7 +130,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - **If you use voice**
     - *Text:* Your browser turns speech into text with its own online speech service (in Chrome, Google’s). In a real clinic, that service would need a contract with Riverbend that requires deleting recordings after use. You can type or tap instead.
   - **What this prototype actually does**
-    - *Text:* It runs only in your browser. Nothing is saved or sent to a server, except speech-to-text if you use voice. Closing or refreshing the page clears everything. Submitting is simulated, and no health record system is connected.
+    - *Text:* It runs only in your browser. Nothing is saved or sent to a server, except speech-to-text if you use voice, and what you type or say if Live AI is turned on in Accessibility settings (it then goes to Anthropic, the company behind Claude). Closing or refreshing the page clears everything. Submitting is simulated, and no health record system is connected.
   - **What this choice is not**
     - *Text:* Choosing the assistant is not consent to treatment, and it doesn’t replace Riverbend’s Notice of Privacy Practices. You’ll see both in section 11.
     - *Link:*
@@ -707,7 +702,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 *Shared wording: errors, confirmations, the Speak panel, edit prompts, the review screen and so on. Grouped as they are in the code.*
 
 ### `chat`
-- `assistant` Assistant
+- `assistant` Check-in assistant
 - `ai` AI
 - `you` You
 - `helperName` Helper
@@ -746,7 +741,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `wrong` This information isn’t correct
 - `wrongNote` You said this isn’t right. Staff will update it with you.
 - `chooseHint` Tap what changed
-- `useAssistant` Use the assistant instead
+- `useAssistant` Use the Check-in assistant instead
 - `useForm` Switch to the form
 - `sections` All sections
 - `closeSections` Close
@@ -919,8 +914,8 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `status` Assistant off
 
 ### `prov`
-- `assistant` Added by the assistant from what you said
-- `helper` Added by the assistant from what [n] said
+- `assistant` Added by the Check-in assistant from what you said
+- `helper` Added by the Check-in assistant from what [n] said
 - `you` You entered this
 - `card` Read from your card
 - `was` Was: [v]
@@ -1111,30 +1106,33 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 
 ### Status words `STATUS`
 - `record` On your record
-- `said` You said
+- `said` Just added
 - `card` Matches card
-- `unreadable` Couldn’t read on card
+- `unreadable` Unclear
 - `check` Please check
 - `conflict` Doesn’t match record
 - `desk` Front desk will check
 - `nurse` Nurse will review
 - `confirmed` Confirmed
 - `optional` Optional
+- `empty` Not answered
 
 ### What the labels mean `LABELS`
 - **Where it came from**
   - On your record: From your record at your last visit. These answers have no label until you confirm them.
   - Matches card: Read from the photo of your insurance card.
-  - You said: The assistant filled this in from what you said or typed.
+  - Just added: New since your last visit: suggested by the Check-in assistant from what you said or typed, or just entered by you. A line under it says which.
 - **Needs your check**
   - Please check: Look at this before you confirm it.
+  - Unclear: The Check-in assistant couldn’t read or understand this clearly. Check it or say it another way.
   - Doesn’t match record: What you said is different from your record.
-  - Couldn’t read on card: The photo wasn’t clear enough to read this.
 - **Confirmed**
   - Confirmed: You approved this. If the assistant added or changed it, a line under the answer says so.
 - **For staff**
   - Front desk will check: You weren’t sure. The front desk will go over it with you.
   - Nurse will review: Your nurse will go over it with you.
+- **Still to do**
+  - Not answered: There’s no answer yet.
 
 ## 9. Documents and what the clinic receives
 
