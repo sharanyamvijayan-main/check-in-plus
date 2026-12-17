@@ -100,7 +100,7 @@ CHECKIN.presets = (function () {
   /* Medicines: answered row by row */
   add('Medicines', 'md1', 'Medicines in the form: nothing answered yet', 'welcome.start', (e) => { e.answer(1); e.jumpTo('meds'); });
   add('Medicines', 'md2', 'Medicines: dose changed, details open', 'meds.ask', (e) => { e.answer(1); e.setMed('meds.lisinopril', 'listed'); e.setMed('meds.metformin', 'listed'); e.setMed('meds.propranolol', 'changed'); e.setMedChange('meds.propranolol', 'dose', '40 mg'); e.setMedChange('meds.propranolol', 'often', 'Twice a day'); e.setMedChange('meds.propranolol', 'since', 'About 2 weeks ago'); e.emit('med'); });
-  add('Medicines', 'md3', 'Medicines: describe the changes out loud', 'meds.ask', (e) => { e.answer(1); e.sample(0); });
+  add('Medicines', 'md3', 'Medicines: describe the changes out loud', 'meds.ask', (e) => { e.answer(1); });
   add('Medicines', 'md4', 'Add a medicine: search by first letters', 'meds.ask', (e) => { e.answer(1); e.addMed(); e.setMedQuery('ator'); e.emit('addMed'); });
   add('Medicines', 'md5', 'Add a medicine: tap form, strength, how often', 'meds.ask', (e) => { e.answer(1); e.addMed(); e.pickMed('drug', 'atorvastatin'); e.pickMed('strength', '20 mg'); e.pickMed('often', 'At bedtime'); });
 
@@ -143,7 +143,7 @@ CHECKIN.presets = (function () {
   add('Voice and typing', 'v13', 'After saving: words kept for the nurse', 'allergies.conflict', (e) => { heard('My mom says I was allergic as a kid.')(e); e.keepHeard(); });
   add('Voice and typing', 'v14', 'Typed allergy answer: confirm first', 'allergies.conflict', (e) => { e.setInstant(false); e.submitText('I don’t think I’m allergic anymore', 'type'); });
   add('Voice and typing', 'v15', 'Who is answering: unclear, pick one', 'chat.who', heard('Well, sort of both.'));
-  add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = 'My daughter Molene is my emergency contact now.'; e.emit('composer'); });
+  add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = `My daughter, ${CHECKIN.scenario.newContact.first} ${CHECKIN.scenario.newContact.last}, is my new emergency contact.`; e.emit('composer'); });
 
   /* Errors and recovery */
   add('Errors and recovery', 'e1', 'Didn’t understand the answer', 'record.details', (e) => e.setError('notUnderstood', { quote: 'The blue one, I think' }));

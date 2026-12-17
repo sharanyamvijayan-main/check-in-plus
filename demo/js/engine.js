@@ -63,6 +63,7 @@ CHECKIN.engine = (function () {
       answeredBy: null,         // { who: 'self' } or { who: 'helper', name, rel }
       returnTo: null,
       leadOutcome: null, leadQuote: null, leadExtra: null, sectionOutcome: null,
+      leadUpdates: null,      // what the last reply added, shown once as “Added to your check-in”
       sectionDone: null,      // { sec, at }: the section just finished, shown above the next one
       history: [], future: [],   // Back / Forward
       submitted: false,
@@ -123,7 +124,7 @@ CHECKIN.engine = (function () {
     if (ec.length > 1) {
       const F_ = (k) => st.fields['contact.' + k] || {};
       const now = (f) => String(f.value || '').replace(/\s+·\s+last name\?/, ' (last name to come)');
-      const line = (n, r, p) => [n, r ? ` (${String(r).toLowerCase()})` : '', p ? `, ${p}` : ''].filter(Boolean).join('');
+      const line = (n, r, p) => [n, r ? ` (${String(r).toLowerCase()})` : '', p === F.NO_PHONE ? ', phone number not given yet' : p ? `, ${p}` : ''].filter(Boolean).join('');
       const merged = { fid: 'contact.ecName', text: `Emergency contact: ${line(now(F_('ecName')), F_('ecRel').value, F_('ecPhone').value)}`,
         was: line(F_('ecName').record, F_('ecRel').record, F_('ecPhone').record) };
       const at = updated.indexOf(ec[0]);
@@ -179,14 +180,21 @@ CHECKIN.engine = (function () {
   function syncChat() {
     if (!st || st.mode === 'manual' || st.stepId === 'welcome.start' || st.ui.intro) return;
     const key = promptKey();
-    if (key === st.chatKey) return;
+    const ups = st.leadUpdates;
+    st.leadUpdates = null;
+    if (key === st.chatKey) {
+      // Same question still showing: what was just added goes on its message
+      if (ups) { const last = [...st.chat].reverse().find((e) => e.role === 'a'); if (last) Object.assign(last, { updates: ups, outcome: null, extra: null }); }
+      return;
+    }
     st.chatKey = key;
-    st.chat.push({ role: 'a', id: st.stepId, text: promptText(), outcome: st.leadOutcome || null, extra: st.leadExtra || null });
+    st.chat.push({ role: 'a', id: st.stepId, text: promptText(), outcome: ups ? null : st.leadOutcome || null, extra: st.leadExtra || null, updates: ups || null });
   }
   function pushUser(text) {
     if (!text || st.mode === 'manual' || st.stepId === 'welcome.start') return;
     const h = H.helper();
     st.chat.push({ role: 'u', text, by: h ? { name: h.name || null, rel: h.rel } : null });
+    st.ui.replied = true;   // the sample answer folds away once they've answered in their own words
   }
   let skipUser = false;
   function subscribe(fn) { listeners.push(fn); }
@@ -195,7 +203,7 @@ CHECKIN.engine = (function () {
    * Every change to the step or the answers is saved, so Back restores the previous
    * question AND undoes what the answer changed. Forward returns to where you were,
    * until you answer something differently. */
-  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "sectionDone", "leadAge", "mode", "chat", "chatKey", "answeredBy", "returnTo"];
+  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "leadUpdates", "sectionDone", "leadAge", "mode", "chat", "chatKey", "answeredBy", "returnTo"];
   const snap = () => JSON.parse(JSON.stringify(Object.fromEntries(SNAP_KEYS.map((k) => [k, st[k]]))));
   const keyOf = () => JSON.stringify([st.stepId, st.fields, st.done, st.mode]);
   function restore(s) { for (const k of SNAP_KEYS) st[k] = s[k]; clearTransient(); st.chatKey = promptKey(); }
@@ -263,7 +271,7 @@ CHECKIN.engine = (function () {
     // Where the value came from (D19): record, card, the assistant (from what you said), or you (typed on the form)
     if (patch.value !== undefined && !patch.origin) f.origin = patch.value == null ? null : ['card', 'unreadable'].includes(patch.status) ? 'card' : patch.status === 'record' ? 'record' : 'assistant';
     if (patch.value !== undefined && patch.value != null) f.hidden = false;
-    // Who said it, when someone is helping (shown as “from what Alex said”)
+    // Who said it, when someone is helping (shown as “from what Molene said”)
     if (patch.value !== undefined) f.saidBy = f.origin === 'assistant' && st.answeredBy && st.answeredBy.who === 'helper' ? (st.answeredBy.name || '') : null;
     st.flash.push(fid);
   }
@@ -407,18 +415,90 @@ CHECKIN.engine = (function () {
   }
 
   function clearTransient() {
-    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null, ad: null, adNote: null, adMore: false, bh: null, bhNote: null });
+    Object.assign(st.ui, { sub: null, voice: null, transcript: '', composer: false, draft: '', notice: null, error: null, camera: null, review: false, adding: null, open: {}, focusPick: null, secMenu: false, promptNote: null, unlocked: false, doc: null, docsNote: null, ad: null, adNote: null, adMore: false, bh: null, bhNote: null, reported: null, replied: false, samplesOpen: false });
   }
 
   const cur = () => STEP[st.stepId];
+
+  /* ── What a reply added (12/17) ─────────────────────────
+   * After the assistant reads a reply, it lists what went on the check-in, each with its field
+   * state (Just added, Please check…). A value it still needs something for is marked Please check.
+   * These are what the patient reported; the medical record itself changes only after staff review. */
+  function receiptRows(before) {
+    const R = F.COPY.receipt;
+    const rows = [], seen = new Set();
+    for (const fid of Object.keys(st.fields)) {
+      const f = st.fields[fid], b = before[fid] || {};
+      if (f.value == null || f.value === b.value || f.hidden) continue;
+      let value = String(f.value), status = f.status || 'said', note = null;
+      const m = value.match(/\s*\(([^)]*?) needed\)\s*$/);
+      if (m) { value = value.slice(0, m.index); status = 'check'; note = R.missing(m[1]); }
+      if (seen.has(value)) continue;    // e.g. a symptom that's also the reason for the visit
+      seen.add(value);
+      // Medicines are labeled by what kind of change it is; a record row ("On your record") by nothing else
+      const label = f.group ? (f.group === 'New' ? R.added : R.changed) : f.label === 'On your record' ? R.changed : f.label;
+      rows.push({ fid, sec: f.sec, label, value, status,
+        was: b.value != null && f.record != null && b.value !== f.value ? String(b.value) : null, note });
+    }
+    return rows;
+  }
+  // Runs a reply's changes and keeps the list of what it added. If the question stays on screen
+  // (a follow-up), the step is marked as "reported" so the answer buttons can change to match.
+  function withReceipt(fn) {
+    const before = JSON.parse(JSON.stringify(st.fields));
+    const at = st.stepId;
+    const out = fn();
+    const rows = receiptRows(before);
+    if (rows.length) {
+      st.leadUpdates = rows;
+      if (st.stepId === at && st.mode !== 'manual' && !st.ui.sub) st.ui.reported = { step: at, fids: rows.map((r) => r.fid) };
+    }
+    return out;
+  }
+  const reportedHere = () => !!(st.ui.reported && st.ui.reported.step === st.stepId);
+  /* Answer buttons that fit what was just said. Once a change is reported, "Nothing's changed"
+   * and "I'm not sure what's changed" no longer make sense: they become "That's everything for now",
+   * "Yes, everything else is correct" or "Something else changed", or are hidden. */
+  function ansFor(step, i) {
+    const a = step.answers && step.answers[i];
+    if (!a || !reportedHere()) return a;
+    if (a.reported === false) return Object.assign({}, a, { hidden: true });
+    if (a.reported) return Object.assign({}, a, a.reported);
+    const R = F.COPY.reported;
+    if (step.yesNo && i === step.yesNo.yes) return Object.assign({}, a, { label: R.rest });
+    if (step.yesNo && i === step.yesNo.no) return Object.assign({}, a, { label: R.more });
+    return a;
+  }
+  // "I can't say more": what they said is kept as they said it, and staff go over it with them.
+  function reportStaff() {
+    touch();
+    if (!reportedHere()) return;
+    tx(() => {
+      const step = cur();
+      const to = SEC[step.section].staff || 'desk';
+      for (const fid of st.ui.reported.fids) {
+        const f = st.fields[fid];
+        if (!f) continue;
+        if (!['nurse', 'desk'].includes(f.status)) f.status = to;
+        f.note = F.COPY.reported.staffNote;
+        f.flagTitle = FLAG_TITLES[fid] || f.flagTitle || null;
+      }
+      pushUser(F.COPY.reported.staff);
+      st.leadQuote = null;
+      st.sectionOutcome = F.COPY.reported.staffDone(to);
+      advance(step.next);
+    });
+    emit('answer');
+  }
+  function showSamples() { st.ui.samplesOpen = true; emit('samples'); }
 
   /* ── Actions: answering ────────────────────────────────── */
   const answer = (...a) => tx(() => _answer(...a));
   function _answer(i) {
     touch();
     const step = cur();
-    const ans = step.answers[i];
-    if (!ans) return;
+    const ans = ansFor(step, i);
+    if (!ans || (ans.hidden && ans !== step.answers[i])) return;   // hidden because a change was just reported
     // Choosing the assistant first shows the disclosure pop-up; it goes ahead only after "I agree"
     if (step.id === 'welcome.start' && ans.intent === 'yes' && !agreeing && !instant) {   // preset replays (instant) skip the pop-up
       // a typed or spoken "yes" already added a reply bubble; drop it until they agree
@@ -528,10 +608,11 @@ CHECKIN.engine = (function () {
     const step = cur();
     st.leadQuote = F.COPY.youSaid(quote);
     if (!skipUser) pushUser(quote);
-    run(sm.do, step, sm);
+    withReceipt(() => run(sm.do, step, sm));
     if (sm.outcome) st.sectionOutcome = sm.outcome;
     st.leadExtra = sm.leadAfter || null;
-    if (sm.next) advance(sm.next);
+    if (sm.next === 'stay') { /* the question stays, with what was just added (e.g. Contact after the new emergency contact) */ }
+    else if (sm.next) advance(sm.next);
     else if (!step.listening) advance(step.next);
     else { st.ui.voice = 'heard'; }
     emit('answer');
@@ -706,15 +787,25 @@ CHECKIN.engine = (function () {
     }
     // Said (nearly) the demo's scripted sample? Only a close copy counts, and every number in
     // the sample must be there: "about a year ago" is not the sample "About two months ago".
+    // A sample marked `byParts` is understood only through its `part` samples, so a reply gets
+    // exactly the changes it mentioned (one, two or all three), never one it didn't (12/17).
+    // `preset` samples exist only for the state gallery and are never matched.
     if (step.samples) {
       const tw = new Set(sampleWords(t));
+      const parts = [];
       for (const sm of step.samples) {
-        if (sm.when && !sm.when(H)) continue;
+        if (sm.preset || sm.byParts || (sm.when && !sm.when(H))) continue;
         const sw = [...new Set(sampleWords(sm.text))];
         if (!sw.length) continue;
         const hit = sw.filter((w) => tw.has(w)).length;
         const nums = sw.filter((w) => NUMW.test(w)).every((w) => tw.has(w));
-        if (nums && hit / sw.length >= (sw.length < 6 ? 0.75 : 0.5)) return tag(() => applySample(sm, t), 'interpreted');
+        if (!(nums && hit / sw.length >= (sw.length < 6 ? 0.75 : 0.5))) continue;
+        if (!sm.part) return tag(() => applySample(sm, t), 'interpreted');
+        parts.push(sm);
+      }
+      if (parts.length) {
+        const sm = parts.length === 1 ? parts[0] : { do: parts.flatMap((p) => p.do), leadAfter: parts[0].leadAfter, next: parts[0].next };
+        return tag(() => applySample(sm, t), 'interpreted');
       }
     }
     const answers = step.answers || [];
@@ -792,7 +883,7 @@ CHECKIN.engine = (function () {
     const act = understand(t);
     st.ui.composer = false; st.ui.draft = '';
     const how = act && act.how;
-    const apply = () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); });
+    const apply = () => tx(() => { st.leadQuote = F.COPY.youSaid(t); pushUser(t); skipUser = true; try { (how === 'back' ? act() : withReceipt(act)); } finally { skipUser = false; } if (!st.leadQuote && !st.ui.error) st.leadQuote = F.COPY.youSaid(t); emit('answer'); });
     // Live AI on: the model reads everything except a button's exact words (and Back / typed edits).
     // The simulated reading is kept only as a fallback if the live AI doesn't respond.
     if (liveOn() && st.mode !== 'manual' && (!act || how === 'interpreted')) { liveAsk(t, source, act ? apply : null); return; }
@@ -809,13 +900,13 @@ CHECKIN.engine = (function () {
       emit();
       return;
     }
-    if (instant || (st.ui.sub && st.ui.sub.type === 'edit')) { tx(() => { pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } }); return; }
+    if (instant || (st.ui.sub && st.ui.sub.type === 'edit')) { tx(() => { pushUser(t); skipUser = true; try { (st.ui.sub || how === 'back' ? act() : withReceipt(act)); } finally { skipUser = false; } }); return; }
     st.ui.voice = 'processing'; st.ui.transcript = t; st.ui.error = null;
     emit('voice');
     setTimeout(() => {
       st.ui.voice = null;
       st.leadQuote = F.COPY.youSaid(t);
-      tx(() => { pushUser(t); skipUser = true; try { act(); } finally { skipUser = false; } });
+      tx(() => { pushUser(t); skipUser = true; try { (how === 'back' ? act() : withReceipt(act)); } finally { skipUser = false; } });
       if (!st.leadQuote && !st.ui.error) { st.leadQuote = F.COPY.youSaid(t); emit(); }
     }, st.settings.motion === 'reduce' ? 200 : 700);
   }
@@ -1606,15 +1697,24 @@ CHECKIN.engine = (function () {
     const apply = () => tx(() => {
       st.leadQuote = F.COPY.youSaid(t);
       pushUser(t);
+      withReceipt(() => {
       for (const u of ups) setField(u.fid, { value: u.value.trim().slice(0, 200), status: 'said', note: null });
       // When it started is shown in two sections
       const on = ups.find((u) => u.fid === 'reason.onset');
       if (on && st.fields['symptoms.onset']) setField('symptoms.onset', { value: on.value.trim().slice(0, 200), status: 'said', note: null });
-      if (ups.length) st.leadOutcome = F.COPY.chat.liveUpdated(ups.length);
       if (ai != null) { skipUser = true; try { _answer(ai); } finally { skipUser = false; } }
       else if (clarify) st.ui.promptNote = clarify;
       // A one-question step whose answer is now filled in (e.g. "About a year ago"): move on
       else if ((step.focus || []).length <= 2 && (step.focus || []).every((fid) => st.fields[fid] && st.fields[fid].value != null)) advance(step.next);
+      });
+      // The item the follow-up asks about is marked Please check, not Just added
+      if (clarify && st.leadUpdates) {
+        const q = clarify.toLowerCase();
+        for (const r of st.leadUpdates) {
+          const words = r.value.toLowerCase().match(/[a-z]{5,}/g) || [];
+          if (words.some((w) => q.includes(w))) { r.status = 'check'; r.note = r.note || F.COPY.receipt.asked; }
+        }
+      }
       emit('answer');
     });
     propose(t, apply, source, 'live');
@@ -1636,7 +1736,7 @@ CHECKIN.engine = (function () {
     'welcome.start': 0, 'chat.who': 0, 'chat.helper': 0, 'chat.open': 's', 'contact.ecLast': ['edit', 'Jainav'], 'contact.ecWho': 0,
     'reason.onset': 's', 'symptoms.daily': 1, 'meds.unit': 0, 'meds.doses': 's', 'record.details': 0, 'contact.check': 0, 'insurance.check': 2, 'insurance.group': 0, 'allergies.check': 0,
     'history.confirm': 's', 'history.hospital': 0, 'allergies.conflict': 2, 'meds.ask': 0, 'meds.listen': ['s', 0], 'meds.unitB': 0, 'meds.dosesB': 's', 'meds.confirm': 0,
-    'symptoms.falls': 0, 'symptoms.mood': 0, 'family.ask': 's', 'family.habits': 0, 'family.siblings': 0,
+    'symptoms.falls': 0, 'symptoms.mood': 0, 'family.ask': 1, 'family.habits': 0, 'family.siblings': 0,
     'consents.agree': 'docs', 'consents.directive': 1, 'consents.behavioral': 1, 'review.submit': 0,
   };
   function goTo(target) {
@@ -1644,12 +1744,16 @@ CHECKIN.engine = (function () {
     st.ui.intro = false;
     let guard = 0;
     while (st.stepId !== target && guard++ < 80) {
-      const how = GOLDEN[st.stepId];
+      // A clarifying question that Shruthi's own answers never lead to (e.g. the last-name question)
+      // is reached through a preset-only sample made for it (flow.js `presetFor`)
+      const detour = (STEP[st.stepId].samples || []).findIndex((sm) => (sm.presetFor || []).includes(target));
+      const how = detour >= 0 ? ['s', detour] : GOLDEN[st.stepId];
       const before = st.stepId;
       if (how === undefined) break;
-      const steps = Array.isArray(how) && how[0] === 's' ? ['s', how[1]] : [how];
+      const steps = detour >= 0 ? [['sample', detour]] : Array.isArray(how) && how[0] === 's' ? ['s', how[1]] : [how];
       for (const h of steps) {
         if (h === 'docs') { for (const d of STEP['consents.agree'].docs) agreeDoc(d.doc); answer(0); }
+        else if (Array.isArray(h) && h[0] === 'sample') sample(h[1]);
         else if (h === 's') sample(0);
         else if (Array.isArray(h) && h[0] === 'edit') { answer(0); saveEdit(h[1]); }
         else answer(h);
@@ -1662,7 +1766,7 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, liveOn, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, sectionState, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
+    cur, flagged, sectionFlags, sectionState, ansFor, reportStaff, showSamples, reportedHere, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft, saveChoice, parseDate,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     bhGatePick, bhDecide, setBhName, bhEditName, setBhDraft, bhUndo,

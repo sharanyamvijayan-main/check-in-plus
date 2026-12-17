@@ -23,6 +23,9 @@ CHECKIN.scenario = {
     first: 'Shruthi',
     last: 'Jainav',
   },
+  // The new emergency contact named on the scenario page. Her phone number is NOT part of the
+  // scenario, so sample answers never give one: it's left for the front desk (12/17).
+  newContact: { first: 'Molene', last: 'Jainav', rel: 'Daughter' },
 
   /* What the participant is told before they start: the intro page, and the "Patient scenario"
    * link in the top bar, which reopens it at any time (12/17). */

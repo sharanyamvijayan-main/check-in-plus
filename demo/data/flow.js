@@ -96,6 +96,8 @@ window.CHECKIN = window.CHECKIN || {};
       voiceReading: 'Reading what you said…',
       voiceEmpty: 'Start talking. Your words will show here.',
       sayLabel: 'You could say',   // example phrasings in the listening box  NEW 12/17
+      // Shown with the examples when Shruthi's scenario doesn't say what the answer is  NEW 12/17
+      sayOpen: (first) => `${first}’s scenario doesn’t cover this. Answer any way you like, or say you’re not sure.`,
       voiceDone: 'Done',
       voiceCancel: 'Cancel',
       focusPick: 'Tap what’s new or different below, or tell me.',
@@ -113,7 +115,6 @@ window.CHECKIN = window.CHECKIN || {};
       helpedBy: (h) => `Answered with help from ${h.name ? `${h.name} (${h.rel.toLowerCase()})` : `a ${h.rel.toLowerCase()}`}.`,
       cleared: 'This conversation was cleared from the device when you submitted.',
       stageNext: (n, of) => `Step ${n} of ${of}`,
-      liveUpdated: (n) => `I found ${n} possible ${n === 1 ? 'update' : 'updates'}. Please review ${n === 1 ? 'it' : 'each one'} before confirming.`,
       liveNothing: 'Live AI didn’t find anything to fill in. You can say it another way or choose an answer.',
     },
     card: {
@@ -156,6 +157,27 @@ window.CHECKIN = window.CHECKIN || {};
     speak: 'Speak your response',
     type: 'Type your response',
     sampleLabel: 'Sample answer',             // demo chip, marked simulated
+    seeExample: 'See an example answer',       // once they've answered, the sample folds into this link
+    /* What a reply added (12/17): shown after every reply the assistant reads */
+    receipt: {
+      title: (n) => `Added to your check-in: ${n} ${n === 1 ? 'item' : 'items'}`,
+      check: (n) => `${n === 1 ? '1 needs' : `${n} need`} a closer look. I’ll ask about ${n === 1 ? 'it' : 'them'} as we go.`,
+      record: 'You reported these today. Your medical record changes only after staff review them.',
+      was: 'Was',
+      added: 'New',
+      changed: 'Changed',
+      missing: (what) => `Still needed: ${what}`,
+      asked: 'I’m asking about this below.',
+    },
+    /* Answer buttons once something was reported on the question that's still showing */
+    reported: {
+      rest: 'Yes, everything else is correct',
+      more: 'Something else changed',
+      done: 'That’s everything for now',
+      staff: 'I can’t say more. Ask staff',
+      staffNote: 'You couldn’t give more detail. Your words are saved for staff to go over with you.',
+      staffDone: (to) => `Saved as you said it. ${to === 'nurse' ? 'Your nurse' : 'The front desk'} will go over the details with you.`,
+    },
     progressLabel: 'Check-In',
     lastVisitCaption: `From your ${S.visit.lastVisit} visit.`,
     fromLastVisit: 'From your last visit',
@@ -494,9 +516,10 @@ window.CHECKIN = window.CHECKIN || {};
     },
     example: {
       title: 'How it helps',
-      quote: 'My daughter Molene is my emergency contact now. Her number is 541-555-0110.',
-      fields: [['Emergency contact', 'Molene'], ['Relationship', 'Daughter'], ['Their phone', '(541) 555-0110']],
-      caption: 'One answer fills three fields. Later questions build on it, so you don’t repeat yourself or tap into each box.',
+      // Shruthi's own scenario (12/17): no phone number is given for Molene, so none is filled in
+      quote: `My daughter, ${S.newContact.first} ${S.newContact.last}, is my new emergency contact.`,
+      fields: [['Emergency contact', `${S.newContact.first} ${S.newContact.last}`], ['Relationship', S.newContact.rel], ['Their phone', 'Not given yet. Staff will ask']],
+      caption: 'One answer fills two fields and notes what’s still needed. Later questions build on it, so you don’t repeat yourself or tap into each box.',
     },
     detailsLabel: 'Privacy details',
     details: [
@@ -652,6 +675,48 @@ window.CHECKIN = window.CHECKIN || {};
   const ALLRIGHT = /\b(that'?s (all )?(right|correct)|looks? (right|good|correct|fine)|it'?s (all )?(right|correct|good|fine|accurate)|all (good|set|right|correct)|still (right|correct|good|accurate|the same)|up to date|accurate|perfect|it matches|matches)\b/;
   const CHANGED = /\b(changed|change|different|wrong|incorrect|out of date|outdated|moved|switched|update|fix|not right|isn'?t right|misspelled|typo)\b/;
 
+  /* ── Shruthi's story: what the sample answers may say  NEW 12/17 ──
+   * Only what the "Meet Shruthi Jainav" page and her record establish: her hand tremors are
+   * getting worse; her daughter Molene Jainav is her new emergency contact; propranolol went
+   * from 20 to 40, and she started vitamin D and ibuprofen. Anything the scenario doesn't give
+   * (Molene's phone number, the new doses, falls, mood, family history…) is never invented:
+   * the samples say she isn't sure, and it goes to staff. Each piece is written once and reused,
+   * so a sample never contradicts what she already said. */
+  const NC = S.newContact;
+  const NO_PHONE = 'Not given yet';
+  const STORY = {
+    tremor: {
+      text: 'My hand tremors have been getting worse.',
+      set: {
+        'reason.inWords':    { value: 'Yearly checkup. Hand tremors getting worse.', status: 'said' },
+        'reason.symptom1':   { value: 'Hand tremor, getting worse', status: 'said' },
+        'symptoms.symptom1': { value: 'Hand tremor, getting worse', status: 'said' },
+      },
+    },
+    meds: {
+      text: 'I take 40 of propranolol now instead of 20, and I’ve started vitamin D and ibuprofen.',
+      set: {
+        'meds.propranolol': { value: 'Propranolol 40', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg, twice a day. You said “40.”', medState: 'changed', change: { dose: '40', often: '', since: '' } },
+        'meds.vitaminD':    { value: 'Vitamin D', status: 'said', group: 'New' },
+        'meds.ibuprofen':   { value: 'Ibuprofen', status: 'said', group: 'New' },
+      },
+    },
+    contact: {
+      text: `My daughter, ${NC.first} ${NC.last}, is my new emergency contact.`,
+      set: {
+        'contact.ecName':  { value: `${NC.first} ${NC.last}`, status: 'said', note: 'On record: Sam Jainav (spouse). Staff will update your record after check-in.' },
+        'contact.ecRel':   { value: NC.rel, status: 'said' },
+        'contact.ecPhone': { value: NO_PHONE, status: 'desk', note: `You didn’t give ${NC.first}’s phone number. The front desk will ask for it.` },
+      },
+    },
+  };
+  const said = (...parts) => [{ set: Object.assign({}, ...parts.map((p) => p.set)) }];
+  const VISIT = { fill: { 'reason.inWords': 'Annual checkup' } };   // no symptom given: the visit is the checkup
+  const OPEN_AFTER = 'Next, let’s go through your record. Each update is marked where it belongs.';
+  // Steps where the scenario doesn't say what the answer is (the listening box says so)
+  const SAY_OPEN = ['symptoms.daily', 'symptoms.falls', 'symptoms.mood', 'history.hospital',
+    'family.ask', 'family.habits', 'family.siblings', 'consents.directive', 'consents.behavioral'];
+
   /* Reusable answers */
   const notSure = (label = 'I’m not sure') => ({ label, style: 'link', intent: 'unsure', do: ['unsure'] });
   const askStaff = { label: 'Ask staff a question', style: 'link', intent: 'staff', do: ['staff'] };
@@ -773,11 +838,10 @@ window.CHECKIN = window.CHECKIN || {};
     question: 'How much vitamin D and ibuprofen do you take?',
     hint: 'Check the bottles if you have them with you.',
     answers: [notSure()],
+    // The scenario gives no doses for the new medicines: the sample says so, and the nurse checks (12/17)
     samples: [
-      { text: 'A thousand units of vitamin D. The ibuprofen is 200, I think.',
-        do: [{ set: {
-          'meds.vitaminD':  { value: 'Vitamin D 1,000 units, every morning', status: 'said' },
-          'meds.ibuprofen': { value: 'Ibuprofen 200 mg, when needed', status: 'nurse', note: 'You said “I think 200.”' } } }] },
+      { text: 'I’m not sure of the doses. I don’t have the bottles with me.',
+        do: [{ flag: ['meds.vitaminD', 'meds.ibuprofen'], to: 'nurse', note: 'Dose not given yet. Your nurse will check it with you.' }] },
     ],
     next,
   });
@@ -823,7 +887,7 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Caregiver', do: [{ helper: { rel: 'Caregiver' } }] },
         { label: 'Other family or friend', do: [{ helper: { rel: 'Family or friend' } }] },
       ],
-      samples: [{ text: `I’m Alex, ${S.patient.first}’s son.`, do: [{ helper: { name: 'Alex', rel: 'Son' } }] }],
+      samples: [{ text: `I’m ${NC.first}, ${S.patient.first}’s daughter.`, do: [{ helper: { name: NC.first, rel: NC.rel } }] }],
       next: 'chat.open',
     },
 
@@ -834,28 +898,28 @@ window.CHECKIN = window.CHECKIN || {};
         : `What’s changed since your last visit on ${S.visit.lastVisit}, and what brings you in today?`),
       hint: 'Say it in your own words, all at once if you like. I’ll fill in the form and only ask about what isn’t clear.',
       answers: [
-        { label: 'Nothing’s changed. Just my checkup', intent: 'no', do: [{ set: { 'reason.inWords': { value: 'Annual checkup', status: 'said' } } }] },
+        // After they've told me what changed, these become "That's everything for now" (and the link is hidden)
+        { label: 'Nothing’s changed. Just my checkup', intent: 'no', do: [{ set: { 'reason.inWords': { value: 'Annual checkup', status: 'said' } } }],
+          reported: { label: 'That’s everything for now', do: [] } },
         { label: 'I’m not sure what’s changed', style: 'link', intent: 'unsure', do: [{ set: { 'reason.inWords': { value: 'Annual checkup', status: 'said' } } }],
-          leadAfter: 'No problem. I’ll show you your record so you can check it.' },
+          leadAfter: 'No problem. I’ll show you your record so you can check it.', reported: false },
       ],
+      // One chip with all three scenario changes (12/17). The `part` samples are never shown as chips:
+      // they let the simulated assistant understand one or two of the changes said on their own.
+      // The whole sample is understood by its parts, so a reply never gets a change it didn't mention.
       samples: [
-        { text: 'My hands have been shaking more, mostly in the mornings, and it’s harder to button my shirts. I’m taking 40 of propranolol now, not 20, and I started vitamin D and sometimes ibuprofen for my wrist. Oh, and my daughter Molene is my emergency contact now. Her number is 541-555-0110.',
-          stream: true,
-          do: [{ set: {
-            'reason.inWords':  { value: 'Yearly checkup. Hands shaking more, mostly in the mornings; harder to button shirts.', status: 'said' },
-            'reason.symptom1': { value: 'Hand tremor, worse in the mornings', status: 'said' },
-            'reason.symptom2': { value: 'Trouble with buttons and small tasks', status: 'said' },
-            'symptoms.symptom1': { value: 'Hand tremor, worse in the mornings', status: 'said' },
-            'symptoms.symptom2': { value: 'Trouble with buttons and small tasks', status: 'said' },
-            'meds.propranolol': { value: 'Propranolol 40', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg, twice a day. You said “40.”', medState: 'changed', change: { dose: '40', often: '', since: '' } },
-            'meds.vitaminD':    { value: 'Vitamin D, every morning', status: 'said', group: 'New' },
-            'meds.ibuprofen':   { value: 'Ibuprofen, when needed', status: 'said', group: 'New' },
-            'contact.ecName':  { value: 'Molene (last name needed)', status: 'said', note: 'On record: Sam Jainav (spouse). Staff will update your record after check-in.' },
-            'contact.ecRel':   { value: 'Daughter', status: 'said' },
-            'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
-          } }],
-          outcome: 'I found several possible updates from what you shared: reason for visit, 2 symptoms, 3 medicine changes, new emergency contact.',
-          leadAfter: 'Let’s review them to make sure I understood correctly.' },
+        { text: `${STORY.tremor.text} ${STORY.meds.text} And ${STORY.contact.text.charAt(0).toLowerCase()}${STORY.contact.text.slice(1)}`,
+          stream: true, byParts: true,
+          do: said(STORY.tremor, STORY.meds, STORY.contact),
+          leadAfter: OPEN_AFTER },
+        { part: true, text: STORY.tremor.text, do: said(STORY.tremor), leadAfter: OPEN_AFTER },
+        { part: true, text: STORY.meds.text, do: [...said(STORY.meds), VISIT], leadAfter: OPEN_AFTER },
+        { part: true, text: STORY.contact.text, do: [...said(STORY.contact), VISIT], leadAfter: OPEN_AFTER },
+        // Never shown or matched: lets the state gallery reach the last-name question (no surname given)
+        { preset: true, presetFor: ['contact.ecLast'], text: `${STORY.tremor.text} And ${NC.first} is my new emergency contact.`,
+          do: [...said(STORY.tremor), { set: { 'contact.ecName': Object.assign({}, STORY.contact.set['contact.ecName'], { value: `${NC.first} (last name needed)` }),
+            'contact.ecRel': STORY.contact.set['contact.ecRel'], 'contact.ecPhone': STORY.contact.set['contact.ecPhone'] } }],
+          leadAfter: OPEN_AFTER },
       ],
       next: 'record.details',
     },
@@ -870,13 +934,7 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'Keep my current contact', style: 'link', intent: 'no', do: ['confirm'], next: 'insurance.check', means: [/\b(keep|same|sam|current|no change)\b/] },
       ],
       samples: [
-        { text: 'My daughter Molene. Her number is 541-555-0110.',
-          do: [{ set: {
-            'contact.ecName':  { value: 'Molene (last name needed)', status: 'said', note: 'On record: Sam Jainav (spouse). Staff will update your record after check-in.' },
-            'contact.ecRel':   { value: 'Daughter', status: 'said' },
-            'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
-          } }],
-          next: 'contact.ecLast' },
+        { text: STORY.contact.text, do: said(STORY.contact), next: 'contact.ecLast' },
       ],
       next: 'contact.ecLast',
     },
@@ -890,7 +948,7 @@ window.CHECKIN = window.CHECKIN || {};
       hint: 'I just need her last name before you review the change.',
       answers: [
         { label: 'Enter her last name', intent: 'change', do: [{ edit: 'contact.ecName', prefix: 'Molene ', placeholder: 'Last name' }] },
-        { label: 'Confirm with staff later', intent: 'unsure',
+        { label: 'Confirm with staff later', intent: 'unsure', means: [/\b(staff|front desk)\b/],
           do: [{ flag: ['contact.ecName'], to: 'desk', note: 'Last name still needed. The front desk will ask.' }] },
       ],
       // Typing a single word here is treated as the last name.
@@ -930,8 +988,9 @@ window.CHECKIN = window.CHECKIN || {};
           do: [{ set: { 'reason.onset': { value: 'Not sure', status: 'said' }, 'symptoms.onset': { value: 'Not sure', status: 'said' } } }] },
       ],
       samples: [
-        { text: 'About two months ago.',
-          do: [{ set: { 'reason.onset': { value: 'About 2 months ago', status: 'said' }, 'symptoms.onset': { value: 'About 2 months ago', status: 'said' } } }] },
+        // The scenario says only that it got worse since the last visit: no invented date (12/17)
+        { text: `Sometime since my last visit in June. I’m not sure exactly when.`,
+          do: [{ set: { 'reason.onset': { value: `Since the last visit (${S.visit.lastVisit}), not sure exactly when`, status: 'said' }, 'symptoms.onset': { value: `Since the last visit (${S.visit.lastVisit}), not sure exactly when`, status: 'said' } } }] },
       ],
       next: 'symptoms.daily',
     },
@@ -996,12 +1055,17 @@ window.CHECKIN = window.CHECKIN || {};
         notSure(),
       ],
       samples: [
-        { text: 'Nothing new, but I had carpal tunnel surgery on my right wrist in 2019. And I don’t have any allergies.',
+        { text: 'Yes, that’s all still right. Nothing new since my last visit.',
+          do: ['confirm', { fill: { 'history.surgery': 'None', 'history.hospital': 'None' } }] },
+        // Not shown as a chip, and not in Shruthi's story: used only by the f13 preset, to show what
+        // happens when an answer doesn't match the record (12/17)
+        { preset: true, presetFor: ['allergies.conflict'], text: 'Nothing new. And I don’t have any allergies.',
           do: ['confirm', { set: {
-            'history.surgery': { value: 'Carpal tunnel release, right wrist (2019)', status: 'said', kind: 'surgery' },
             'allergies.other': { value: 'None', status: 'said' },
             'allergies.penicillin': { status: 'conflict', note: 'You said “no allergies,” but your record lists this one.' } } }],
           next: 'history.hospital' },
+        // Preset only (f12): the conditions confirmed, hospital stays not answered yet
+        { preset: true, presetFor: ['history.hospital'], text: 'Yes, my conditions are still right.', do: ['confirm'], next: 'history.hospital' },
       ],
       next: 'history.hospital',
     },
@@ -1069,6 +1133,10 @@ window.CHECKIN = window.CHECKIN || {};
           means: [CHANGED, /\b(stopped|quit|started|no longer take|don'?t take|missing|forgot|also take|i take)\b/] },
         notSure(),
       ],
+      // Only while the medicine changes haven't been reported yet (12/17); then the follow-ups ask what's unclear
+      samples: [
+        { text: STORY.meds.text, when: (s) => !s.v('meds.vitaminD'), do: said(STORY.meds), next: 'meds.unit' },
+      ],
       next: 'family.ask',
     },
 
@@ -1084,13 +1152,9 @@ window.CHECKIN = window.CHECKIN || {};
         { label: 'I’m done', intent: 'yes', next: 'meds.unitB' },
       ],
       samples: [
-        { text: 'I’m taking 40 of propranolol now, not 20. And I take vitamin D every morning, and ibuprofen sometimes for my wrist.',
+        { text: STORY.meds.text,
           stream: true, // words appear one by one; fields fill in as they're heard
-          do: [{ set: {
-            'meds.propranolol': { value: 'Propranolol 40', status: 'check', group: 'Change you reported', note: 'On your record: 20 mg, twice a day. You said “40.”', medState: 'changed', change: { dose: '40', often: '', since: '' } },
-            'meds.vitaminD':    { value: 'Vitamin D, every morning', status: 'said', group: 'New' },
-            'meds.ibuprofen':   { value: 'Ibuprofen, when needed', status: 'said', group: 'New' },
-          } }] },
+          do: said(STORY.meds) },
       ],
     },
 
@@ -1129,13 +1193,12 @@ window.CHECKIN = window.CHECKIN || {};
       ],
       updateRoutes: { 'contact.ecName': 'contact.ecWho' },
       samples: [
-        { text: 'My daughter Molene is my emergency contact now. Her number is 541-555-0110.', when: (s) => s.v('contact.ecRel') !== 'Daughter',
-          do: ['confirm', { set: {
-            'contact.ecName':  { value: 'Molene (last name needed)', status: 'said', note: 'On record: Sam Jainav (spouse). Staff will update your record after check-in.' },
-            'contact.ecRel':   { value: 'Daughter', status: 'said' },
-            'contact.ecPhone': { value: '(541) 555-0110', status: 'said' },
-          } }],
-          next: 'contact.ecLast' },
+        // Not reported yet: the new contact. Already reported: everything else is right; the phone is for the desk.
+        { text: STORY.contact.text, when: (s) => s.v('contact.ecRel') !== NC.rel,
+          do: ['confirm', ...said(STORY.contact)], next: 'stay' },
+        { text: `Yes, that’s all right now. I don’t have ${NC.first}’s phone number with me.`,
+          when: (s) => s.v('contact.ecRel') === NC.rel && s.v('contact.ecPhone') === NO_PHONE,
+          do: ['confirm'] },
       ],
       next: 'insurance.check',
     },
@@ -1182,18 +1245,12 @@ window.CHECKIN = window.CHECKIN || {};
           do: (s) => (s.touched(['family.mother', 'family.father', 'family.tobacco', 'family.alcohol']) ? ['confirm']
             : [{ set: { 'family.mother': { value: 'None known', status: 'said', picks: ['none'] }, 'family.father': { value: 'None known', status: 'said', picks: ['none'] }, 'family.siblings': { value: 'None known', status: 'said', picks: ['none'] } } }]),
           next: 'family.habits' },
-        notSure(),
+        // Not sure: only the family history goes to the nurse; smoking and alcohol are still asked (12/17)
+        { label: 'I’m not sure', style: 'link', intent: 'unsure',
+          do: [{ flag: ['family.mother', 'family.father', 'family.siblings'], to: 'nurse', note: 'You weren’t sure of your family’s health history. Your nurse will go over it with you.' }],
+          next: 'family.habits' },
       ],
-      samples: [
-        { text: 'My mom had type 2 diabetes and my dad had a heart attack at 60. I quit smoking about 15 years ago, and I have a glass of wine on weekends.',
-          do: [{ set: {
-            'family.mother':  { value: 'Type 2 diabetes', status: 'said', picks: ['diabetes2'] },
-            'family.father':  { value: 'Heart attack at 60', status: 'said', picks: ['heartattack'], detail: 'at 60' },
-            'family.tobacco': { value: 'Former smoker, quit about 15 years ago', status: 'said', habit: { use: 'Used to', quit: 'More than 10 years ago' } },
-            'family.alcohol': { value: 'A glass of wine on weekends', status: 'said', habit: { use: 'Weekends only' } } } }],
-          leadAfter: '4 answers added from one reply.',
-          next: 'family.siblings' },
-      ],
+      // No sample answer: Shruthi's scenario doesn't give her family history (12/17)
       next: 'family.siblings',
     },
 
@@ -1215,7 +1272,7 @@ window.CHECKIN = window.CHECKIN || {};
 
     /* 10 · Siblings (F-11). Doesn't assume Shruthi has any. */
     { id: 'family.siblings', section: 'family', clarify: true,
-      when: (s) => !s.v('family.siblings'),
+      when: (s) => !s.v('family.siblings') && s.status('family.siblings') !== 'nurse',
       focus: ['family.siblings'],
       eyebrow: 'Brothers or sisters',
       question: 'Do any of your brothers or sisters have health conditions?',
@@ -1223,6 +1280,7 @@ window.CHECKIN = window.CHECKIN || {};
         { label: (s) => (s.touched(['family.siblings']) ? 'Done' : 'None that I know of'), intent: 'no',
           do: (s) => (s.touched(['family.siblings']) ? ['confirm'] : [{ set: { 'family.siblings': { value: 'None known', status: 'said', picks: ['none'] } } }]) },
         { label: 'I don’t have siblings', style: 'link', do: [{ set: { 'family.siblings': { value: 'No siblings', status: 'said', picks: ['nosib'] } } }] },
+        notSure(),
       ],
       next: 'consents.agree',
     },
@@ -1378,45 +1436,50 @@ window.CHECKIN = window.CHECKIN || {};
   }
 
   /* Example phrasings shown in the listening box, so people know how to word an answer.  NEW 12/17
-   * Short, in the patient's own voice. Each one is understood by the simulated assistant
-   * (checked by saytest.js); free-text steps show the pattern, and the live AI reads anything. */
+   * In Shruthi's voice and true to her scenario (STORY above): nothing invented, nothing that
+   * contradicts what she already said. A function gets the state, so the examples follow what's
+   * already been reported. Steps the scenario doesn't cover (SAY_OPEN) say so and offer "not sure".
+   * Each one is understood by the simulated assistant (checked by saytest.js); the live AI reads anything. */
   const SAY = {
-    'chat.who':           [`It’s me, ${S.patient.first}.`, 'I’m helping my mom.'],
-    'chat.helper':        [`I’m Alex, ${S.patient.first}’s son.`, 'I’m her caregiver.'],
-    'chat.open':          ['Nothing’s changed. Just my yearly checkup.', 'My hands shake more, and my medicine changed.', 'I have a new emergency contact.'],
-    'contact.ecWho':      ['My daughter Molene. Her number is 541-555-0110.', 'Keep my current contact.'],
-    'contact.ecLast':     ['It’s Jainav.', 'Confirm with staff later.'],
-    'insurance.group':    ['Yes, that’s correct.', 'No, it changed.', 'I’ll retake the photo.'],
-    'reason.onset':       ['About two months ago.', 'A few weeks ago.', 'I’m not sure.'],
-    'symptoms.daily':     ['Some, most days.', 'Just a little.', 'A lot, every day.'],
-    'symptoms.falls':     ['No, I haven’t fallen.', 'Yes, I fell once.', 'I’m not sure.'],
-    'symptoms.mood':      ['Not at all.', 'Several days.', 'I’d rather talk to my nurse.'],
-    'history.confirm':    ['Yes, it’s correct.', 'Something’s new.', 'I’m not sure.'],
-    'history.hospital':   ['No, never.', 'Yes, once.', 'I don’t remember.'],
-    'allergies.conflict': ['Yes, I’m still allergic.', 'No, not anymore.', 'I’m not sure.'],
-    'allergies.check':    ['Yes, it’s correct.', 'Something’s new.', 'I’m not sure.'],
-    'meds.ask':           ['Yes, all as listed.', 'Some things changed.', 'I’m not sure.'],
-    'meds.listen':        ['I take 40 of propranolol now, not 20. And vitamin D every morning, and ibuprofen sometimes for my wrist.', 'I’m done.'],
-    'meds.unit':          ['Yes, 40 milligrams.', 'No, a different dose.', 'I’m not sure.'],
-    'meds.unitB':         ['Yes, 40 milligrams.', 'No, a different dose.', 'I’m not sure.'],
-    'meds.doses':         ['A thousand units of vitamin D. The ibuprofen is 200, I think.', 'I’m not sure.'],
-    'meds.dosesB':        ['A thousand units of vitamin D. The ibuprofen is 200, I think.', 'I’m not sure.'],
-    'record.details':     ['It’s all correct.', 'My address changed.', 'I’m not sure.'],
-    'contact.check':      ['It’s all correct.', 'My phone number changed.', 'I’m not sure.'],
-    'insurance.check':    ['It’s all correct.', 'I have a new insurance card.', 'I’m not sure.'],
-    'meds.confirm':       ['Yes, they’re all right.', 'I need to change a medicine.', 'I’m not sure.'],
-    'family.ask':         ['None that I know of.', 'My mom had type 2 diabetes, my dad had a heart attack at 60, and I quit smoking 15 years ago.', 'I’m not sure.'],
-    'family.habits':      ['Neither.', 'I’d rather not say.'],
-    'family.siblings':    ['None that I know of.', 'I don’t have siblings.'],
-    'consents.agree':     ['Continue.', 'I have a question.'],
-    'consents.directive': ['Yes, I have one.', 'No, I don’t.', 'I’d like information about it.'],
-    'consents.behavioral':['No.', 'Yes, I do.'],
+    'chat.who':           [`It’s me, ${S.patient.first}.`, `I’m ${NC.first}. I’m helping my mom.`],
+    'chat.helper':        [`I’m ${NC.first}, ${S.patient.first}’s daughter.`, 'I’m her daughter.'],
+    'chat.open':          [STORY.tremor.text, STORY.meds.text, STORY.contact.text],
+    'contact.ecWho':      [STORY.contact.text, `It’s my daughter, ${NC.first} ${NC.last}.`],
+    'contact.ecLast':     [`Her last name is ${NC.last}.`, 'Let staff confirm it later.'],
+    'insurance.group':    ['Yes, that’s still my group number.', 'I’m not really sure.'],
+    'reason.onset':       ['Sometime since my last visit in June. I’m not sure exactly when.', 'I don’t know exactly when.'],
+    'symptoms.daily':     ['I’m not sure how much.', 'I’d like to talk to the doctor about it.'],
+    'symptoms.falls':     ['I don’t remember.', 'I’d rather talk to the nurse about that.'],
+    'symptoms.mood':      ['I’d rather talk to my nurse about that.', 'I don’t know.'],
+    'history.confirm':    ['Yes, that’s all still right. Nothing new since my last visit.', 'I’m not really sure.'],
+    'history.hospital':   ['I don’t remember.', 'I’m not really sure.'],
+    'allergies.conflict': ['Yes, I’m still allergic to penicillin.', 'I’m not really sure.'],
+    'allergies.check':    ['Still just the penicillin.', 'I’m not really sure.'],
+    'meds.ask':           (s) => (s.v('meds.vitaminD') ? ['Yes, that’s everything I take now.', 'I’m not really sure.'] : [STORY.meds.text, 'I’m not really sure.']),
+    'meds.listen':        [STORY.meds.text, 'I’m done.'],
+    'meds.unit':          ['Yes, 40 milligrams.', 'I’m not really sure.'],
+    'meds.unitB':         ['Yes, 40 milligrams.', 'I’m not really sure.'],
+    'meds.doses':         ['I’m not sure of the doses. I don’t have the bottles with me.', 'I don’t know the doses.'],
+    'meds.dosesB':        ['I’m not sure of the doses. I don’t have the bottles with me.', 'I don’t know the doses.'],
+    'record.details':     ['Yes, that’s all still correct.', 'I’m not really sure.'],
+    'contact.check':      (s) => (s.v('contact.ecRel') !== NC.rel ? [STORY.contact.text, 'I’m not really sure.']
+      : s.v('contact.ecPhone') === NO_PHONE ? [`Yes, that’s all right now. I don’t have ${NC.first}’s phone number with me.`, 'I’m not really sure.']
+      : ['Yes, that’s all right now.', 'I’m not really sure.']),
+    'insurance.check':    ['Yes, it’s all still correct.', 'I’m not really sure.'],
+    'meds.confirm':       ['Yes, that’s everything I take now.', 'I’m not really sure.'],
+    'family.ask':         ['I don’t know my family history.', 'I’m not really sure.'],
+    'family.habits':      ['I’d rather not say.', 'I’m not really sure.'],
+    'family.siblings':    ['I don’t know.', 'I’m not really sure.'],
+    'consents.agree':     ['I’ve agreed to each one. Let’s continue.', 'I have a question about one of these.'],
+    'consents.directive': ['I’m not sure. I’d like some information about it.'],
+    'consents.behavioral':['I’d like to ask staff about this first.'],
     // While a field is open for editing, or a question or name is being asked
     edit:   (label) => `Say only the new ${label.charAt(0).toLowerCase() + label.slice(1)}.`,
     docAsk: ['Do I have to sign this today?', 'What does this cover?'],
     adAsk:  ['Do I need one?', 'How do I make one?'],
-    bhName: ['Lakeside Counseling.', 'Yes, share my records.'],
+    bhName: ['Yes, share my records.', 'No, don’t share them.'],
   };
 
-  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, AD, BH, STEPS, HANDOFF, A11Y, SAY };
+
+  CHECKIN.flow = { CHOOSE, PHASES, STATUS, COPY, WELCOME, LABELS, SECTIONS, DOCS, DOCQ, AD, BH, STEPS, HANDOFF, A11Y, SAY, SAY_OPEN, NO_PHONE };
 })();

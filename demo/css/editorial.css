@@ -662,6 +662,7 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 .vsheet { max-height: 92vh; overflow-y: auto; }
 .vsay { margin: -8px 0 24px; padding: 14px 18px; background: var(--wash); border-radius: calc(var(--radius) - 4px); }
 .vsay-k { margin: 0 0 6px; font-size: var(--fs-status); font-weight: 700; color: var(--muted); }
+.vsay-open { margin: 0 0 8px; color: var(--muted); line-height: 1.4; }
 .vsay ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .vsay li { color: var(--ink); line-height: 1.4; }
 .vsay-hint { margin: -8px 0 24px; color: var(--muted); }
@@ -744,3 +745,39 @@ button.srow.done.just { width: 100%; border-radius: var(--radius); border-top-co
 .rblock .rbmark { width: 1.75rem; height: 1.75rem; }
 .introv .scnid { gap: 14px; }
 .dialog.scenario .scnname { margin: 0; } .dialog.scenario .scnborn { margin: 2px 0 0; }
+
+/* ── What a reply added (12/17) ─────────────────────────
+   The title is the confirmation; each item keeps its field state; the last line says
+   these are patient-reported, not yet the medical record. Hairline rows, one outline. */
+.receipt { margin: 4px 0 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--page); overflow: hidden; }
+.receipt svg { width: 1.1em; height: 1.1em; flex: none; margin-top: .25em; }
+.receipt .rch { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; background: var(--done-tint); color: var(--ink); font-weight: 700; font-size: var(--fs-body); }
+.receipt .rch svg { color: var(--done); width: 1.15em; height: 1.15em; margin-top: .2em; }
+.receipt .rcg { padding: 0 16px; }
+.receipt .rcs { margin: 10px 0 0; font-size: var(--fs-label); font-weight: 700; color: var(--muted); }
+.receipt .rcl { list-style: none; margin: 0; padding: 0; }
+/* Same label | value columns as the record rows below, so each item is easy to find again */
+.receipt .rcrow { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto; align-items: start; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.receipt .rcrow:first-child { border-top: 0; }
+.receipt .rcrow.bare .rcv { grid-column: 1 / 3; }
+.receipt .rcv { display: flex; flex-direction: column; min-width: 0; }
+.receipt .rck { font-size: var(--fs-label); color: var(--muted); padding-top: 2px; }
+@media (max-width: 40rem) {
+  .receipt .rcrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .receipt .rck { grid-column: 1 / -1; }
+  .receipt .rcrow.bare .rcv { grid-column: 1; }
+}
+.receipt .rcval { font-size: var(--fs-body); color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.receipt .rcwas { font-size: var(--fs-label); color: var(--muted); }
+.receipt .rcnote { font-size: var(--fs-label); color: var(--check); font-weight: 700; }
+.receipt .rcrow .pill { margin-top: 2px; }
+.receipt .rcopen, .receipt .rcrec { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 16px; font-size: var(--fs-label); border-top: 1px solid var(--line); }
+.receipt .rcopen { color: var(--ink); margin-top: 6px; }
+.receipt .rcopen svg { color: var(--check); }
+.receipt .rcrec { color: var(--muted); background: var(--wash); }
+.receipt .rcg + .rcrec { margin-top: 6px; }
+.samples.folded { margin-bottom: 8px; }
+/* Large text: label above the value, like the record rows */
+:root[data-text="150"] .receipt .rcrow, :root[data-text="200"] .receipt .rcrow { grid-template-columns: minmax(0, 1fr) auto; }
+:root[data-text="150"] .receipt .rck, :root[data-text="200"] .receipt .rck { grid-column: 1 / -1; }
+:root[data-text="150"] .receipt .rcrow.bare .rcv, :root[data-text="200"] .receipt .rcrow.bare .rcv { grid-column: 1; }

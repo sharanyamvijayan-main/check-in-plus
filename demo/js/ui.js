@@ -583,7 +583,7 @@ CHECKIN.ui = (function () {
     return lines.length ? `<div class="leads">${lines.join('')}</div><div class="divider"></div>` : '';
   }
 
-  function answersHTML(list, actName, choices, skip) {
+  function answersHTML(list, actName, choices, skip, extraLink) {
     const main = list.filter((a) => a.style !== 'link' && !a.hidden && !(skip && skip(a)));
     const links = list.filter((a) => a.style === 'link' && !a.hidden && !(skip && skip(a)));
     const idx = (a) => list.indexOf(a);
@@ -591,7 +591,7 @@ CHECKIN.ui = (function () {
       ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}</div>`;
     return `<div class="answers">
       ${main.map((a, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}
-      ${links.length ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}</div>` : ''}
+      ${links.length || extraLink ? `<div class="links">${links.map((a) => `<button class="linkbtn" data-act="${actName}" data-i="${idx(a)}" data-k="ans-${idx(a)}">${esc(val(a.label))}</button>`).join('')}${extraLink || ''}</div>` : ''}
     </div>`;
   }
 
@@ -785,7 +785,9 @@ CHECKIN.ui = (function () {
       <div class="k" style="margin-top:6px">From your ${esc(S.visit.lastVisit)} visit</div><div class="v2">${esc(S.record.insurance.group.value)}</div></div>` : '';
     const consent = step.consent ? `<div class="consent"><div class="card"><p>${esc(step.consent.text)}</p></div></div>` : '';
     const note = st.ui.promptNote;
-    const all = step.answers || [];
+    // Once something was reported on this question, the buttons change to fit (E.ansFor)
+    const all = (step.answers || []).map((a, i) => E.ansFor(step, i));
+    const staffLink = E.reportedHere() && note ? `<button class="linkbtn" data-act="reportStaff" data-k="rep-staff">${esc(C.reported.staff)}</button>` : '';
     if (step.bh && !note) {
       const f = st.fields['consents.behavioral'];
       const decided = !st.ui.bh && ['Agreed', 'Declined'].includes(f.value);
@@ -813,7 +815,7 @@ CHECKIN.ui = (function () {
     }
     return { top: questionBlock(step.eyebrow, note || val(step.question), note ? null : val(step.hint), crop + consent),
       // Once editing is open, "Something changed" has done its job
-      bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.intent === 'change' && ['meds.ask', 'history.confirm', 'allergies.check'].includes(step.id) && E.H.unlocked()) };
+      bar: st.ui.voice === 'processing' ? '' : answersHTML(all, 'answer', false, (a) => a.intent === 'change' && ['meds.ask', 'history.confirm', 'allergies.check'].includes(step.id) && E.H.unlocked(), staffLink) };
   }
 
   /* Consents (12/16): each document is opened and answered on its own. A question gets an answer
@@ -1028,9 +1030,36 @@ CHECKIN.ui = (function () {
 
   function aiWho() { return `<div class="who ai"><span class="aispark" aria-hidden="true">${I('spark')}</span><span>${esc(C.chat.assistant)}</span><span class="aitag">(${esc(C.chat.ai)})</span></div>`; }
 
+  /* What the last reply added (12/17): every item with its field state, grouped by section.
+   * The title is the confirmation that it was recorded; the last line separates what the patient
+   * reported today from the medical record, which staff update after review. */
+  function receiptHTML(rows) {
+    const R = C.receipt;
+    const groups = [];
+    for (const r of rows) {
+      let g = groups.find((x) => x.sec === r.sec);
+      if (!g) groups.push(g = { sec: r.sec, rows: [] });
+      g.rows.push(r);
+    }
+    const secTitle = (id) => (C.list.titles[id] || (E.SEC[id] && E.SEC[id].title) || '');
+    // Items the follow-up question below is already about don't need the "closer look" line too
+    const open = rows.filter((r) => ['check', 'unreadable', 'conflict'].includes(r.status) && r.note !== R.asked).length;
+    const row = (r) => `<li class="rcrow${r.label ? '' : ' bare'}">
+        ${r.label ? `<span class="rck">${esc(r.label)}</span>` : ''}<div class="rcv"><span class="rcval">${esc(r.value)}</span>
+          ${r.was ? `<span class="rcwas">${esc(R.was)}: ${esc(r.was)}</span>` : ''}${r.note ? `<span class="rcnote">${esc(r.note)}</span>` : ''}</div>
+        ${pill(r.status)}</li>`;
+    return `<section class="receipt" aria-label="${esc(R.title(rows.length))}">
+      <p class="rch">${I('check')}<span>${esc(R.title(rows.length))}</span></p>
+      ${groups.map((g) => `<div class="rcg"><p class="rcs">${esc(secTitle(g.sec))}</p><ul class="rcl">${g.rows.map(row).join('')}</ul></div>`).join('')}
+      ${open ? `<p class="rcopen">${I('alert')}<span>${esc(R.check(open))}</span></p>` : ''}
+      <p class="rcrec">${I('info')}<span>${esc(R.record)}</span></p>
+    </section>`;
+  }
+
   function currentMsgHTML(step, entry) {
     const parts = chatParts(step);
-    const outcome = entry && entry.outcome ? `<p class="lead ok">${I('check')}<span>${esc(entry.outcome)}</span></p>` : '';
+    const outcome = entry && entry.updates ? receiptHTML(entry.updates)
+      : entry && entry.outcome ? `<p class="lead ok">${I('check')}<span>${esc(entry.outcome)}</span></p>` : '';
     const extra = entry && entry.extra ? `<p class="lead">${esc(entry.extra)}</p>` : '';
     const leads = (val(step.lead) || []).map((l) => `<p class="lead">${esc(l)}</p>`).join('');
     return { html: `<div class="msg ai current" id="cur-msg">${aiWho()}${outcome}${extra}${leads}${noticeHTML()}${parts.top}${recordCardHTML(step)}</div>`, bar: parts.bar };
@@ -1055,7 +1084,7 @@ CHECKIN.ui = (function () {
       if (e.role === 'u') return `<div class="msg user"><div class="who">${esc(e.by ? C.chat.helperName(e.by) : C.chat.you)}</div><div class="bubble">${esc(e.text)}</div></div>`;
       const div = stage(e);
       if (i === last) { const c = currentMsgHTML(step, e); bar = c.bar; return div + c.html; }
-      return div + `<div class="msg ai past">${aiWho()}${e.outcome ? `<p class="lead ok">${I('check')}<span>${esc(e.outcome)}</span></p>` : ''}${e.extra ? `<p class="lead">${esc(e.extra)}</p>` : ''}<p class="ptext">${esc(e.text)}</p></div>`;
+      return div + `<div class="msg ai past">${aiWho()}${e.updates ? `<p class="lead ok">${I('check')}<span>${esc(C.receipt.title(e.updates.length))}</span></p>` : ''}${e.outcome ? `<p class="lead ok">${I('check')}<span>${esc(e.outcome)}</span></p>` : ''}${e.extra ? `<p class="lead">${esc(e.extra)}</p>` : ''}<p class="ptext">${esc(e.text)}</p></div>`;
     });
     if (last === -1) { const c = currentMsgHTML(step, null); bar = c.bar; out.push(c.html); }
     if (step.final && st.tempCleared) out.unshift(`<p class="cleared">${I('check')}<span>${esc(C.chat.cleared)}</span></p>`);
@@ -1076,9 +1105,16 @@ CHECKIN.ui = (function () {
     const st = E.state;
     const sub = st.ui.sub;
     let samples = '';
-    if (step.samples && !sub && !st.ui.review && !st.ui.camera && !['processing', 'listening', 'heard', 'confirm'].includes(st.ui.voice)) {
-      samples = `<div class="samples">${step.samples.map((sm, i) => (sm.when && !sm.when(E.H) ? '' :
-        `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`)).join('')}</div>`;
+    // A follow-up question has no example of its own (the sample answers the first question), so none shows
+    const followUp = st.ui.replied && st.ui.promptNote;
+    // Chips: only samples that fit what's been said so far (part and preset samples are never chips)
+    const shown = (step.samples || []).map((sm, i) => [sm, i]).filter(([sm]) => !sm.part && !sm.preset && !(sm.when && !sm.when(E.H)));
+    if (shown.length && !sub && !followUp && !st.ui.review && !st.ui.camera && !['processing', 'listening', 'heard', 'confirm'].includes(st.ui.voice)) {
+      // Once they've answered in their own words, the sample folds into a link (it competed with the conversation)
+      samples = st.ui.replied && !st.ui.samplesOpen
+        ? `<div class="samples folded"><button class="linkbtn seeex" data-act="showSamples" data-k="see-ex">${esc(C.seeExample)}</button></div>`
+        : `<div class="samples">${shown.map(([sm, i]) =>
+        `<button class="sample" data-act="sample" data-i="${i}" data-k="sm-${i}"><span class="k">${esc(C.sampleLabel)}</span><span>“${esc(sm.text)}”</span></button>`).join('')}</div>`;
     }
     const closable = !step.freeText && st.ui.composer;
     const input = showTyping(step) ? `<form class="chatin" data-form="composer">
@@ -1114,9 +1150,13 @@ CHECKIN.ui = (function () {
       : u.ad && u.ad.stage === 'ask' ? SAY.adAsk
       : u.bh && u.bh.stage === 'review' ? SAY.bhName
       : SAY[E.cur().id];
-    if (!list || !list.length) return '';
+    const items = typeof list === 'function' ? list(E.H) : list;   // some follow what's already been said
+    if (!items || !items.length) return '';
+    // Shruthi's scenario doesn't say: say so, so no one thinks there's a right answer to find
+    const open = !(u.doc || u.ad || u.bh) && F.SAY_OPEN.includes(E.cur().id);
     return `<div class="vsay"><p class="vsay-k">${esc(C.chat.sayLabel)}</p>
-      <ul>${list.map((s) => `<li>“${esc(s)}”</li>`).join('')}</ul></div>`;
+      ${open ? `<p class="vsay-open">${esc(C.chat.sayOpen(CHECKIN.scenario.patient.first))}</p>` : ''}
+      <ul>${items.map((s) => `<li>“${esc(s)}”</li>`).join('')}</ul></div>`;
   }
 
   /* While listening: a sheet over the screen with the words as they're heard */
@@ -1443,6 +1483,7 @@ CHECKIN.ui = (function () {
       if (reason === 'docClose' && st.ui.docBack) { target = root.querySelector(`[data-k="dopen-${st.ui.docBack}"]`) || target; }
       st.ui.docBack = null;
     }
+    else if (reason === 'samples') target = root.querySelector('.samples .sample');
     else if (reason === 'composer') target = root.querySelector('#composer-input') || root.querySelector('[data-k="speak"]');
     else if (reason === 'voice' && st.ui.voice === 'listening' && !(active && /^v(done|cancel)$/.test(active))) target = root.querySelector('[data-k="vdone"]');
     else if (reason === 'voice' && st.ui.voice === 'confirm') target = root.querySelector('[data-k="hyes"]') || root.querySelector('[data-k="hkeep"]') || root.querySelector('[data-k="hpick-0"]') || root.querySelector('[data-k="hagain"]');
@@ -1495,6 +1536,8 @@ CHECKIN.ui = (function () {
       case 'answer': E.answer(i); break;
       case 'answerById': E.answer(Number(id)); break;
       case 'sample': E.sample(i); break;
+      case 'showSamples': E.showSamples(); break;
+      case 'reportStaff': E.reportStaff(); break;
       case 'editField': E.editField(id); break;
       case 'chooseField': E.chooseField(id); break;
       case 'cancelChooser': E.cancelChooser(); break;
