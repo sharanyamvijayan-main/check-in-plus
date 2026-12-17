@@ -588,50 +588,74 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
  * Same paper and type as the landing page. Reading order: heading → patient card → how to try → button.
  * Scenario icons are neutral (navy on wash): they are facts, not statuses. */
 .introv .cwrap { max-width: 1080px; }
-.ingrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); column-gap: 56px; align-items: start;
-  grid-template-areas: "head card" "how card" "act card"; grid-template-rows: auto auto 1fr; }
+/* ── Patient scenario brief (12/17) ──────────────────────────────
+   Left: who you are and what to do. Right: the visit, on a tinted sheet that runs off the
+   right edge of the screen, so the two columns read as one page rather than text beside a card. */
+.introv .scroll { overflow-x: hidden; }
+.ingrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); column-gap: 72px; align-items: start;
+  grid-template-areas: "head card" "act card"; grid-template-rows: auto 1fr; }
 .inhead { grid-area: head; }
-.incard { grid-area: card; }
-.inhow { grid-area: how; }
-.inact { grid-area: act; padding-top: 28px; }
-.introv .clead { margin-bottom: 28px; }
-.inhow { padding-top: 24px; border-top: 1px solid var(--line); }
-.inhow h2 { margin: 0 0 6px; font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); }
-.inhow p { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--ink); }
-.inhow .inany { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: var(--fs-label); color: var(--muted); }
-.inany svg { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 3px; color: var(--action); }
+.incard { grid-area: card; position: relative; }
+.inact { grid-area: act; padding-top: 32px; }
+
+.scnid { display: flex; align-items: center; gap: 18px; }
+.scnav { display: grid; place-items: center; flex: none; width: 4.5rem; height: 4.5rem; border-radius: 50%;
+  background: var(--ink); color: #fff; font-family: var(--font-serif); font-weight: 600; font-size: 1.625rem; letter-spacing: 0.02em; }
+.scnname { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 1.5rem; line-height: 1.15; color: var(--ink); }
+.introv h1.scnname { font-size: clamp(2.25rem, 3.6vw, 3rem); line-height: 1.05; letter-spacing: -0.01em; }
+.scnborn { margin: 6px 0 0; font-size: var(--fs-label); color: var(--muted); }
+.introv .clead { margin: 32px 0 0; max-width: 30ch; font-size: var(--fs-value); line-height: 1.45; color: var(--ink); }
+.inhowtxt { margin: 12px 0 0; max-width: 36ch; font-size: var(--fs-body); line-height: 1.5; color: var(--muted); }
 .inact .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; padding: 0 32px; font-size: var(--fs-body); }
 .inact .btn svg { width: 1.25rem; height: 1.25rem; }
+.inany { display: flex; gap: 10px; align-items: flex-start; max-width: 40ch; margin: 16px 0 0; font-size: var(--fs-label); line-height: 1.45; color: var(--muted); }
+.inany svg { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 3px; color: var(--action); }
 
-.scncard { border: 1px solid var(--line); border-radius: 24px; background: var(--page); padding: 28px; }
-.scnwho { display: flex; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.scnav { display: grid; place-items: center; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--wash); color: var(--ink); font-weight: 700; font-size: var(--fs-value); letter-spacing: 0.02em; }
-.scnname { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 1.5rem; line-height: 1.2; color: var(--ink); }
-.scnsub { margin: 2px 0 0; font-size: var(--fs-status); color: var(--muted); }
-.scnsec { padding-top: 20px; }
-.scnsec h3 { margin: 0 0 8px; font-family: var(--font-sans); font-size: var(--fs-status); font-weight: 700; color: var(--muted); }
-.scnappt { margin: 0; font-size: var(--fs-value); font-weight: 700; color: var(--ink); }
-.scnwhen { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: var(--fs-label); color: var(--muted); }
-.scnwhen svg { width: 1rem; height: 1rem; }
-.scnlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.scnlist li { display: flex; align-items: flex-start; gap: 12px; font-size: var(--fs-body); line-height: 1.45; color: var(--ink); }
-.scnic { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 10px; background: var(--wash); color: var(--ink); }
-.scnic svg { width: 1.125rem; height: 1.125rem; }
+/* The sheet */
+.scnbrief { background: var(--wash); border-radius: 24px; padding: 28px; }
+.introv .scnbrief { position: relative; border-radius: 28px 0 0 28px; padding: 44px 48px 36px 44px; }
+.introv .scnbrief::after { content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 100vw; background: inherit; }
+.scnvisit { padding-bottom: 26px; border-bottom: 1px solid var(--line); }
+.scnappt { margin: 0 0 12px; font-family: var(--font-serif); font-weight: 600; font-size: 1.75rem; line-height: 1.2; color: var(--ink); }
+.scnmeta { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: var(--fs-body); color: var(--ink); }
+.scnmeta svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--action); }
+.scnh { margin: 26px 0 6px; font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); }
+.scnlist { list-style: none; margin: 0; padding: 0; }
+.scnlist li { display: flex; align-items: center; gap: 16px; padding: 14px 0; font-size: var(--fs-body); line-height: 1.45; color: var(--ink); }
+.scnlist li + li { border-top: 1px solid var(--line); }
+.scnic { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--page); color: var(--action); box-shadow: inset 0 0 0 1px var(--line); }
+.scnic svg { width: 1.25rem; height: 1.25rem; }
+
+/* One arrival: the sheet slides in from the side it runs off, then the three changes, in order */
+.ingrid.reveal .scnbrief { animation: scnsheet 640ms cubic-bezier(.22, 1, .36, 1) both; }
+.ingrid.reveal .scnlist li { animation: scnitem 520ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(380ms + var(--i) * 150ms); }
+@keyframes scnsheet { from { opacity: 0; transform: translateX(40px); } }
+@keyframes scnitem { from { opacity: 0; transform: translateY(8px); } }
+
+/* Continue: the sheet folds into the Patient scenario link, which then lights up */
+.scnghost { position: fixed; z-index: 60; pointer-events: none; background: var(--action-tint); border: 1px solid var(--line); border-radius: 24px; transform-origin: 0 0; }
+.linkbtn.scnping { background: var(--action-tint); box-shadow: 0 0 0 6px var(--action-tint); border-radius: 2px; transition: background-color 400ms, box-shadow 400ms; }
 
 /* Reopened from the top bar */
 .dialog.scenario { max-width: 560px; }
 .dialog.scenario h2 { margin: 0 0 16px; }
-.dialog.scenario .scncard { padding: 22px; }
+.dialog.scenario .scnid { margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.dialog.scenario .scnav { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; }
+.dialog.scenario .scnappt { font-size: var(--fs-section); }
 .scnhow { margin: 16px 0 0; font-size: var(--fs-label); line-height: 1.5; color: var(--ink); }
+:root[data-contrast="high"] .scnbrief { background: var(--page); border: 2px solid var(--ink); }
+:root[data-contrast="high"] .introv .scnbrief::after { display: none; }
 
+/* One column: narrow screens and large text. The sheet becomes a full panel, no bleed. */
 @media (max-width: 900px) {
-  .ingrid { grid-template-columns: 1fr; grid-template-areas: "head" "card" "how" "act"; grid-template-rows: none; }
-  .incard { margin-bottom: 28px; }
-  .inhow { border-top: 0; padding-top: 0; }
+  .ingrid { grid-template-columns: 1fr; grid-template-areas: "head" "card" "act"; grid-template-rows: none; }
+  .introv .scnbrief { border-radius: 24px; margin-top: 32px; padding: 28px 24px; }
+  .introv .scnbrief::after { display: none; }
 }
-:root[data-text="150"] .ingrid, :root[data-text="200"] .ingrid { grid-template-columns: 1fr; grid-template-areas: "head" "card" "how" "act"; grid-template-rows: none; }
-:root[data-text="150"] .incard, :root[data-text="200"] .incard { margin-bottom: 28px; }
-@media (max-width: 680px) { .scncard { padding: 20px; } .inact .btn { width: 100%; } }
+:root[data-text="150"] .ingrid, :root[data-text="200"] .ingrid { grid-template-columns: 1fr; grid-template-areas: "head" "card" "act"; grid-template-rows: none; }
+:root[data-text="150"] .introv .scnbrief, :root[data-text="200"] .introv .scnbrief { border-radius: 24px; margin-top: 32px; padding: 28px 24px; }
+:root[data-text="150"] .introv .scnbrief::after, :root[data-text="200"] .introv .scnbrief::after { display: none; }
+@media (max-width: 680px) { .introv .scnbrief { padding: 24px 20px; } .inact .btn { width: 100%; } .scnav { width: 3.75rem; height: 3.75rem; font-size: 1.375rem; } }
 :root[data-text="200"] .inact .btn { width: 100%; }
 
 /* "You could say": example phrasings in the listening box  NEW 12/17 */
@@ -691,3 +715,32 @@ button.srow.done.just { width: 100%; border-radius: var(--radius); border-top-co
 .srow.done.just.staff { background: var(--staff-tint); }
 .srow.done.just.check { background: var(--check-tint); }
 :root[data-contrast="high"] .srow.done.just { background: var(--page); border: 2px solid var(--ink); }
+/* Intro: initials above the name so the name keeps one line; headings take focus for screen readers only */
+.introv .scnid { flex-direction: column; align-items: flex-start; gap: 18px; }
+.introv .scnid > div { min-width: 0; }
+.introv h1.scnname { font-size: clamp(2.25rem, 3.4vw, 3rem); text-wrap: balance; }
+.scnname:focus { outline: none; }
+.inact .btn { min-height: max(60px, 2.6em); padding-top: 8px; padding-bottom: 8px; }
+/* The reopened brief is a quick reference: tighter, so the button stays on screen */
+.dialog.scenario .scnbrief { padding: 20px 22px 8px; border-radius: 16px; }
+.dialog.scenario .scnid { margin-bottom: 16px; padding-bottom: 16px; }
+.dialog.scenario .scnvisit { padding-bottom: 16px; }
+.dialog.scenario .scnappt { margin-bottom: 6px; }
+.dialog.scenario .scnmeta { margin-top: 2px; font-size: var(--fs-label); }
+.dialog.scenario .scnh { margin-top: 16px; }
+.dialog.scenario .scnlist li { padding: 10px 0; font-size: var(--fs-label); }
+.dialog.scenario .scnic { width: 2.25rem; height: 2.25rem; }
+.dialog.scenario .scnhow { margin-top: 14px; }
+
+/* ── Riverbend Family Medicine mark (12/17) ─────────────────────── */
+.rbmark { display: block; flex: none; width: 2rem; height: 2rem; }
+.rb-sky { fill: var(--ink); }
+.rb-land { fill: var(--action); }
+.rb-river { fill: var(--page); }
+.topbar .clinic { display: flex; align-items: center; gap: 12px; }
+.topbar .clinic .rbmark { width: 2.25rem; height: 2.25rem; }
+/* On the intro: a quiet lockup above the patient's name, clearly the clinic's, not hers */
+.rblock { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: var(--fs-label); font-weight: 700; color: var(--ink); }
+.rblock .rbmark { width: 1.75rem; height: 1.75rem; }
+.introv .scnid { gap: 14px; }
+.dialog.scenario .scnname { margin: 0; } .dialog.scenario .scnborn { margin: 2px 0 0; }

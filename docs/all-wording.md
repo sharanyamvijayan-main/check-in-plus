@@ -23,14 +23,15 @@ Written for: Sharanya, to review and edit the wording. Generated from the demo i
 - Visit: Annual visit, Thu, Dec 17 at 9:30 AM, with Dr. Ana Ortiz. Last visit: Jun 3.
 - Patient: Shruthi Jainav
 - Patient scenario page (shown first, and from the "Patient scenario" link in the top bar): **Meet Shruthi Jainav**
-  - For this demo, imagine you’re Shruthi, a patient checking in for an upcoming appointment at Riverbend Family Medicine.
-  - Your appointment: Annual visit with Dr. Ana Ortiz
-  - A few things have changed since your last visit:
+  - Born Mar 14, 1967
+  - For this demo, you’re Shruthi, checking in before her appointment.
+  - Your appointment (sheet on the right): Annual visit with Dr. Ana Ortiz
+  - Since your last visit on Jun 3:
     - Your hand tremors have been getting worse.
     - Your daughter, Molene Jainav, is now your emergency contact.
     - There are some updates to your medications.
-  - How to try Check-in+: Complete the check-in as if you were Shruthi. You can confirm information, make changes, or say you’re not sure.
-  - There’s no need to memorize these details. You can view your patient scenario at any time.
+  - What to do: Confirm what’s still right, change what’s different, or say you’re not sure.
+  - No need to memorize this. Open Patient scenario at the top of any screen.
   - Button: Continue to check-in options
   - Fine print: This is a fictional patient scenario. Please don’t enter real medical information.
   - Reopened: title “Your patient scenario”, button “Back to check-in”

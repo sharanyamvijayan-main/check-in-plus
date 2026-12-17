@@ -606,18 +606,28 @@ CHECKIN.ui = (function () {
 
   /* ── Full-screen views ─────────────────────────────────
    * choose: assistant or form · chat: the assistant · manual: the form */
+  /* Riverbend Family Medicine mark (12/17): a river bending through a circle; navy above, blue below.
+   * Clinic branding only; the patient has no avatar. Colours come from the design tokens. */
+  let rbN = 0;
+  function logoMark() {
+    const id = 'rbclip' + (++rbN);
+    return `<svg class="rbmark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><clipPath id="${id}"><circle cx="16" cy="16" r="16"/></clipPath>
+      <g clip-path="url(#${id})"><rect class="rb-sky" width="32" height="32"/><path class="rb-land" d="M0 25C8 25 10 15.8 16.5 15.8C23 15.8 25 19.8 32 15.6V32H0Z"/>
+      <path class="rb-river" d="M0 20C7 20 9 12.5 16 12.5C23 12.5 25 17.5 32 14L32 15.6C25 19.8 23 15.8 16.5 15.8C10 15.8 8 25 0 25Z"/></g></svg>`;
+  }
+
   function topbarHTML(view) {
     const step = E.cur();
     const h = E.H.helper();
     const switcher = view === 'chat' && !step.final ? `<button class="linkbtn" data-act="manualOn" data-k="manual">${esc(C.card.useForm)}</button>`
       : view === 'manual' && !step.final ? `<button class="linkbtn" data-act="assistantOn" data-k="on">${esc(C.card.useAssistant)}</button>` : '';
     return `<header class="topbar">
-      <div class="clinic"><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} on ${S.visit.day} at ${S.visit.time}`)}</span></div>
+      <div class="clinic">${logoMark()}<div><b>${esc(S.clinic.name)}</b><span>${esc(`${S.visit.type} on ${S.visit.day} at ${S.visit.time}`)}</span></div></div>
       <div class="tspace"></div>
       <div class="tright">
         ${h && view === 'chat' ? `<span class="helping">${esc(C.chat.helping(h))}</span>` : ''}
         ${switcher}
-        ${E.state.ui.intro ? '' : `<button class="linkbtn" data-act="scenario" data-k="scenario" aria-haspopup="dialog">${esc(S.role.link)}</button>`}
+        ${E.state.ui.intro ? '' : `<button class="linkbtn${Date.now() < scnPingUntil ? ' scnping' : ''}" data-act="scenario" data-k="scenario" aria-haspopup="dialog">${esc(S.role.link)}</button>`}
         <button class="linkbtn" data-act="askStaff" data-k="help">Ask staff for help</button>
         <span class="em">Emergency? Call 911</span>
         ${fabHTML()}
@@ -636,36 +646,76 @@ CHECKIN.ui = (function () {
 
   /* Choose: two equal options, nothing preselected (D9, D11). Layer 1 of the disclosure is on the cards. */
   /* The patient scenario card: appointment + what changed. Used on the intro page and when reopened. */
-  function scenarioCardHTML() {
+  /* The patient scenario brief (12/17). On the intro page it is the tinted sheet on the right, and
+   * the name lives in the heading beside it; reopened from the top bar, it carries the name itself. */
+  function scenarioIdHTML(tag) {
     const R = S.role;
-    return `<div class="scncard">
-      <div class="scnwho"><span class="scnav" aria-hidden="true">${esc(S.patient.first[0] + S.patient.last[0])}</span>
-        <div><p class="scnname">${esc(S.patient.first + ' ' + S.patient.last)}</p><p class="scnsub">${esc(S.clinic.name)}</p></div></div>
-      <div class="scnsec"><h3>${esc(R.apptLabel)}</h3><p class="scnappt">${esc(R.appt)}</p><p class="scnwhen">${I('clock')}<span>${esc(S.visit.day + ' at ' + S.visit.time)}</span></p></div>
-      <div class="scnsec"><h3>${esc(R.changedLabel)}</h3>
-        <ul class="scnlist">${R.changes.map(([ic, t]) => `<li><span class="scnic" aria-hidden="true">${I(ic)}</span><span>${esc(t)}</span></li>`).join('')}</ul></div>
-    </div>`;
+    return `<div class="scnid">${tag === 'h1' ? `<p class="rblock">${logoMark()}<span>${esc(S.clinic.name)}</span></p>` : ''}
+      <div><${tag} class="scnname" ${tag === 'h1' ? 'id="intro-title" tabindex="-1"' : ''}>${esc(tag === 'h1' ? R.title : S.patient.first + ' ' + S.patient.last)}</${tag}>
+      <p class="scnborn">${esc(R.born(S.record.personal.dob.value))}</p></div></div>`;
+  }
+  function scenarioCardHTML(withId) {
+    const R = S.role;
+    return `<section class="scnbrief" aria-label="${esc(R.dialogTitle)}">
+      ${withId ? scenarioIdHTML('p') : ''}
+      <div class="scnvisit">
+        <p class="scnappt">${esc(R.appt)}</p>
+        <p class="scnmeta">${I('clock')}<span>${esc(S.visit.day + ' at ' + S.visit.time)}</span></p>
+        ${withId ? `<p class="scnmeta">${I('pin')}<span>${esc(S.clinic.name)}</span></p>` : ''}
+      </div>
+      <h3 class="scnh">${esc(R.changedLabel)}</h3>
+      <ul class="scnlist">${R.changes.map(([ic, t], i) => `<li style="--i:${i}"><span class="scnic" aria-hidden="true">${I(ic)}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+    </section>`;
   }
 
-  /* Intro (12/17): who you are in this demo, before the check-in options. Full page. */
+  /* Continue: the brief folds into the Patient scenario link in the top bar, so people see where it went.
+   * With reduced motion (setting or system) there is no movement; the link is just highlighted. */
+  let scnPingUntil = 0;
+  function startFromIntro() {
+    const sheet = document.querySelector('.introv .scnbrief');
+    const from = sheet && sheet.getBoundingClientRect();
+    E.start();
+    const link = document.querySelector('[data-k="scenario"]');
+    if (!link) return;
+    // The highlight is kept through re-renders (topbarHTML reads scnPingUntil), then cleared
+    const ping = () => { scnPingUntil = Date.now() + 1800; const l = document.querySelector('[data-k="scenario"]'); if (l) l.classList.add('scnping');
+      setTimeout(() => { const n = document.querySelector('[data-k="scenario"]'); if (n) n.classList.remove('scnping'); }, 1850); };
+    const still = document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still || !from || !from.width || !link.animate) { ping(); return; }
+    const to = link.getBoundingClientRect();
+    const g = document.createElement('div');
+    g.className = 'scnghost';
+    g.setAttribute('aria-hidden', 'true');
+    Object.assign(g.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
+    document.body.appendChild(g);
+    const dx = to.left - from.left, dy = to.top - from.top, sx = to.width / from.width, sy = to.height / from.height;
+    const a = g.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.75 }, { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0 }],
+      { duration: 720, easing: 'cubic-bezier(.45, 0, .2, 1)' });
+    a.onfinish = () => { g.remove(); ping(); };
+  }
+
+  /* Intro (12/17): who you are in this demo, before the check-in options. Full page.
+   * The three changes come in one after another, once, the first time the page shows. */
+  let introRevealed = false;
   function introHTML() {
     const R = S.role;
+    const reveal = !introRevealed;
+    introRevealed = true;
     return `<div class="choosev introv">
       ${topbarHTML('choose')}
       <div class="scroll" data-scroll="intro"><div class="cwrap">
-        <div class="ingrid">
+        <div class="ingrid ${reveal ? 'reveal' : ''}">
           <div class="inhead">
             <p class="proto"><span class="tag">Demo</span><span>${esc(R.fine)}</span></p>
-            <h1 class="ctitle" id="intro-title" tabindex="-1">${esc(R.title)}</h1>
+            ${scenarioIdHTML('h1')}
             <p class="clead">${esc(R.lead)}</p>
+            <p class="inhowtxt">${esc(R.how)}</p>
           </div>
-          <div class="incard">${scenarioCardHTML()}</div>
-          <div class="inhow">
-            <h2>${esc(R.howLabel)}</h2>
-            <p>${esc(R.how)}</p>
+          <div class="incard">${scenarioCardHTML(false)}</div>
+          <div class="inact">
+            <button class="btn primary" data-act="start" data-k="start">${esc(R.cta)}${I('chev')}</button>
             <p class="inany">${I('info')}<span>${esc(R.anytime)}</span></p>
           </div>
-          <div class="inact"><button class="btn primary" data-act="start" data-k="start">${esc(R.cta)}${I('chev')}</button></div>
         </div>
       </div></div>
     </div>`;
@@ -1215,8 +1265,8 @@ CHECKIN.ui = (function () {
       const R = S.role;
       return `<div class="scrim"><div class="dialog scenario" role="dialog" aria-modal="true" aria-labelledby="scn-title">
         <h2 id="scn-title" tabindex="-1">${esc(R.dialogTitle)}</h2>
-        ${scenarioCardHTML()}
-        <p class="scnhow"><b>${esc(R.howLabel)}.</b> ${esc(R.how)}</p>
+        ${scenarioCardHTML(true)}
+        <p class="scnhow">${esc(R.how)}</p>
         <div class="btns"><button class="btn primary" data-act="scenarioClose" data-k="scn-close">${esc(R.close)}</button></div>
       </div></div>`;
     }
@@ -1439,7 +1489,7 @@ CHECKIN.ui = (function () {
     const i = Number(b.dataset.i);
     const id = b.dataset.id;
     switch (act) {
-      case 'start': E.start(); break;
+      case 'start': startFromIntro(); break;
       case 'scenario': E.openScenario(true); break;
       case 'scenarioClose': E.openScenario(false); break;
       case 'answer': E.answer(i); break;

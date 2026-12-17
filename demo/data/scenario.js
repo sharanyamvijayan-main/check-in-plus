@@ -28,18 +28,19 @@ CHECKIN.scenario = {
    * link in the top bar, which reopens it at any time (12/17). */
   role: {
     title: 'Meet Shruthi Jainav',
-    lead: 'For this demo, imagine you’re Shruthi, a patient checking in for an upcoming appointment at Riverbend Family Medicine.',
+    // 12/17 brief: the name is said once (the heading); the sheet on the right carries the visit
+    lead: 'For this demo, you’re Shruthi, checking in before her appointment.',
+    born: (dob) => `Born ${dob}`,
     apptLabel: 'Your appointment',
     appt: 'Annual visit with Dr. Ana Ortiz',
-    changedLabel: 'A few things have changed since your last visit',
+    changedLabel: 'Since your last visit on Jun 3',
     changes: [
       ['pulse', 'Your hand tremors have been getting worse.'],
       ['user', 'Your daughter, Molene Jainav, is now your emergency contact.'],
       ['pill', 'There are some updates to your medications.'],
     ],
-    howLabel: 'How to try Check-in+',
-    how: 'Complete the check-in as if you were Shruthi. You can confirm information, make changes, or say you’re not sure.',
-    anytime: 'There’s no need to memorize these details. You can view your patient scenario at any time.',
+    how: 'Confirm what’s still right, change what’s different, or say you’re not sure.',
+    anytime: 'No need to memorize this. Open Patient scenario at the top of any screen.',
     cta: 'Continue to check-in options',
     fine: 'This is a fictional patient scenario. Please don’t enter real medical information.',
     link: 'Patient scenario',
