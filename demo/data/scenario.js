@@ -20,19 +20,31 @@ CHECKIN.scenario = {
     privacyTime: '9:24 AM',  // shown when the privacy notice is acknowledged
   },
   patient: {
-    first: 'Jordan',
-    last: 'Lee',
+    first: 'Shruthi',
+    last: 'Jainav',
   },
 
-  /* What the participant is told before they start (intro screen + walkthroughs). */
+  /* What the participant is told before they start: the intro page, and the "Patient scenario"
+   * link in the top bar, which reopens it at any time (12/17). */
   role: {
-    title: 'You are Jordan Lee.',
-    lines: [
-      'You have an annual visit with Dr. Ana Ortiz at 9:30 AM.',
-      'Since your last visit, your daughter Maya became your emergency contact.',
-      'Your hands have been shaking more, and you take a few medicines.',
-      'Answer however you like. You can confirm, change or say you’re not sure.',
+    title: 'Meet Shruthi Jainav',
+    lead: 'For this demo, imagine you’re Shruthi, a patient checking in for an upcoming appointment at Riverbend Family Medicine.',
+    apptLabel: 'Your appointment',
+    appt: 'Annual visit with Dr. Ana Ortiz',
+    changedLabel: 'A few things have changed since your last visit',
+    changes: [
+      ['pulse', 'Your hand tremors have been getting worse.'],
+      ['user', 'Your daughter, Molene Jainav, is now your emergency contact.'],
+      ['pill', 'There are some updates to your medications.'],
     ],
+    howLabel: 'How to try Check-in+',
+    how: 'Complete the check-in as if you were Shruthi. You can confirm information, make changes, or say you’re not sure.',
+    anytime: 'There’s no need to memorize these details. You can view your patient scenario at any time.',
+    cta: 'Continue to check-in options',
+    fine: 'This is a fictional patient scenario. Please don’t enter real medical information.',
+    link: 'Patient scenario',
+    dialogTitle: 'Your patient scenario',
+    close: 'Back to check-in',
   },
 
   /* The sample record: what the clinic already has from the Jun 3 visit.
@@ -40,8 +52,8 @@ CHECKIN.scenario = {
    */
   record: {
     personal: {
-      legalFirst:  { label: 'Legal first name', value: 'Jordan', half: true },
-      legalLast:   { label: 'Legal last name', value: 'Lee', half: true },
+      legalFirst:  { label: 'Legal first name', value: 'Shruthi', half: true },
+      legalLast:   { label: 'Legal last name', value: 'Jainav', half: true },
       dob:         { label: 'Date of birth', value: 'Mar 14, 1967', half: true },
       sex:         { label: 'Sex assigned at birth', value: 'Female', half: true },
       language:    { label: 'Preferred language', value: 'English', half: true },
@@ -52,7 +64,7 @@ CHECKIN.scenario = {
       address:   { label: 'Home address', value: '418 Alder Street, Riverbend, OR 97401' },
       phone:     { label: 'Mobile phone', value: '(541) 555-0142', half: true },
       email:     { label: 'Email', value: null, half: true, optional: true },
-      ecName:    { label: 'Emergency contact', value: 'Sam Lee' },
+      ecName:    { label: 'Emergency contact', value: 'Sam Jainav' },
       ecRel:     { label: 'Relationship', value: 'Spouse', half: true },
       ecPhone:   { label: 'Their phone', value: '(541) 555-0187', half: true },
     },
@@ -60,7 +72,7 @@ CHECKIN.scenario = {
       company:     { label: 'Insurance company', value: 'Northwind Health', half: true },
       plan:        { label: 'Plan', value: 'Choice PPO', half: true },
       memberId:    { label: 'Member ID', value: 'NWH 4482 1937 06', half: true },
-      policyholder:{ label: 'Policyholder', value: 'Jordan Lee (you)', half: true },
+      policyholder:{ label: 'Policyholder', value: 'Shruthi Jainav (you)', half: true },
       group:       { label: 'Group number', value: 'NW-20418' },
     },
     reason: {

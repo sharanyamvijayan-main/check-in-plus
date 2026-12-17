@@ -48,12 +48,12 @@ Annual visit on Thu, Dec 17 at 9:30 AM
   Assistant (AI)
   Added: reason for visit, 2 symptoms, 3 medicine changes, new emergency contact.
 
-  What is Maya's last name?                                  <- serif, 30px
+  What is Molene's last name?                                <- serif, 30px
 
   From your last visit on Jun 3
   ─────────────────────────────────────────────────────────
-  Emergency contact      Maya, last name needed                 you said
-                         Sam Lee (spouse)                       <- struck through
+  Emergency contact      Molene, last name needed               you said
+                         Sam Jainav (spouse)                    <- struck through
   ─────────────────────────────────────────────────────────
   Relationship           Daughter                               you said
                          Spouse

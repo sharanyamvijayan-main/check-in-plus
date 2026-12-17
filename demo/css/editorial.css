@@ -144,7 +144,7 @@ p, .hint, .lead { text-wrap: pretty; }
 /* Choose screen (12/16, refined): the landing page. Two equal cards, one structure.
  * Assistant = action blue, traditional form = --form purple: icon tile, bold line and button.
  * Teal stays for staff states. Content is centred in the screen. */
-.choosev .scroll[data-scroll="choose"] { display: flex; flex-direction: column; }
+.choosev .scroll[data-scroll="choose"], .choosev .scroll[data-scroll="intro"] { display: flex; flex-direction: column; }
 .choosev .cwrap { width: 100%; margin: auto; padding: 24px 32px 40px; }
 .cwrap .proto { display: inline-flex !important; align-items: flex-start; gap: 10px; margin: 0 0 24px; padding: 0 !important; border: 0 !important; font-size: var(--fs-status); color: var(--muted); }
 .cwrap .proto .tag { background: var(--ink) !important; color: var(--on-action) !important; padding: 0 10px !important; border-radius: 999px; font-size: var(--fs-status); line-height: 1.7; margin: 0; }
@@ -583,3 +583,111 @@ button.srow2.done:hover { background: var(--action-tint); color: var(--ink); }
 /* Long struck-through "was" values and wide buttons wrap at 200% text on phones */
 .was s, .amend s { overflow-wrap: anywhere; }
 :root[data-text="200"] .btn, :root[data-text="150"] .btn { white-space: normal; min-width: 0; }
+
+/* ── Intro: meet the patient (12/17) ─────────────────────────
+ * Same paper and type as the landing page. Reading order: heading → patient card → how to try → button.
+ * Scenario icons are neutral (navy on wash): they are facts, not statuses. */
+.introv .cwrap { max-width: 1080px; }
+.ingrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); column-gap: 56px; align-items: start;
+  grid-template-areas: "head card" "how card" "act card"; grid-template-rows: auto auto 1fr; }
+.inhead { grid-area: head; }
+.incard { grid-area: card; }
+.inhow { grid-area: how; }
+.inact { grid-area: act; padding-top: 28px; }
+.introv .clead { margin-bottom: 28px; }
+.inhow { padding-top: 24px; border-top: 1px solid var(--line); }
+.inhow h2 { margin: 0 0 6px; font-family: var(--font-sans); font-size: var(--fs-label); font-weight: 700; color: var(--ink); }
+.inhow p { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--ink); }
+.inhow .inany { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: var(--fs-label); color: var(--muted); }
+.inany svg { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 3px; color: var(--action); }
+.inact .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; padding: 0 32px; font-size: var(--fs-body); }
+.inact .btn svg { width: 1.25rem; height: 1.25rem; }
+
+.scncard { border: 1px solid var(--line); border-radius: 24px; background: var(--page); padding: 28px; }
+.scnwho { display: flex; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.scnav { display: grid; place-items: center; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--wash); color: var(--ink); font-weight: 700; font-size: var(--fs-value); letter-spacing: 0.02em; }
+.scnname { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 1.5rem; line-height: 1.2; color: var(--ink); }
+.scnsub { margin: 2px 0 0; font-size: var(--fs-status); color: var(--muted); }
+.scnsec { padding-top: 20px; }
+.scnsec h3 { margin: 0 0 8px; font-family: var(--font-sans); font-size: var(--fs-status); font-weight: 700; color: var(--muted); }
+.scnappt { margin: 0; font-size: var(--fs-value); font-weight: 700; color: var(--ink); }
+.scnwhen { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: var(--fs-label); color: var(--muted); }
+.scnwhen svg { width: 1rem; height: 1rem; }
+.scnlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.scnlist li { display: flex; align-items: flex-start; gap: 12px; font-size: var(--fs-body); line-height: 1.45; color: var(--ink); }
+.scnic { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 10px; background: var(--wash); color: var(--ink); }
+.scnic svg { width: 1.125rem; height: 1.125rem; }
+
+/* Reopened from the top bar */
+.dialog.scenario { max-width: 560px; }
+.dialog.scenario h2 { margin: 0 0 16px; }
+.dialog.scenario .scncard { padding: 22px; }
+.scnhow { margin: 16px 0 0; font-size: var(--fs-label); line-height: 1.5; color: var(--ink); }
+
+@media (max-width: 900px) {
+  .ingrid { grid-template-columns: 1fr; grid-template-areas: "head" "card" "how" "act"; grid-template-rows: none; }
+  .incard { margin-bottom: 28px; }
+  .inhow { border-top: 0; padding-top: 0; }
+}
+:root[data-text="150"] .ingrid, :root[data-text="200"] .ingrid { grid-template-columns: 1fr; grid-template-areas: "head" "card" "how" "act"; grid-template-rows: none; }
+:root[data-text="150"] .incard, :root[data-text="200"] .incard { margin-bottom: 28px; }
+@media (max-width: 680px) { .scncard { padding: 20px; } .inact .btn { width: 100%; } }
+:root[data-text="200"] .inact .btn { width: 100%; }
+
+/* "You could say": example phrasings in the listening box  NEW 12/17 */
+.vsheet { max-height: 92vh; overflow-y: auto; }
+.vsay { margin: -8px 0 24px; padding: 14px 18px; background: var(--wash); border-radius: calc(var(--radius) - 4px); }
+.vsay-k { margin: 0 0 6px; font-size: var(--fs-status); font-weight: 700; color: var(--muted); }
+.vsay ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.vsay li { color: var(--ink); line-height: 1.4; }
+.vsay-hint { margin: -8px 0 24px; color: var(--muted); }
+:root[data-contrast="high"] .vsay { background: var(--page); border: 2px solid var(--ink); }
+
+/* ── Progress and section transitions, both versions (12/17) ───────────── */
+/* One segment per section: filled = finished (green complete, teal striped = answers for staff,
+   gold striped = still to check), navy and taller = you are here, grey = not started. */
+.pbar .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 8px; font-size: var(--fs-status); color: var(--muted); }
+.pbar .pnow { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.pbar .pnow b { color: var(--ink); font-weight: 700; font-size: var(--fs-label); }
+.pbar .pnext { white-space: nowrap; }
+.pbar .segs { display: flex; gap: 4px; align-items: center; }
+.pbar .segs i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.pbar .segs i.complete { background: var(--done); }
+.pbar .segs i.staff { background: repeating-linear-gradient(135deg, var(--staff) 0 4px, color-mix(in srgb, var(--staff) 55%, white) 4px 7px); }
+.pbar .segs i.check { background: repeating-linear-gradient(135deg, var(--check) 0 4px, color-mix(in srgb, var(--check) 50%, white) 4px 7px); }
+.pbar .segs i.now { height: 10px; border-radius: 5px; background: var(--ink); }
+/* In the assistant: sits in the bar under the top bar, between Back/Forward and the badge */
+.sbin .stepnav { flex: none; }
+.pbar.inline { flex: 1; min-width: 260px; padding: 0 0 10px; }
+.manualv .pbar { padding: 14px 32px 16px; max-width: 980px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+:root[data-text="150"] .pbar.inline, :root[data-text="200"] .pbar.inline { flex-basis: 100%; order: 3; }
+:root[data-text="200"] .pbar .row { flex-wrap: wrap; }
+:root[data-text="200"] .pbar .pnext { white-space: normal; }
+@media (max-width: 700px) { .pbar.inline { flex-basis: 100%; order: 3; } .pbar .row { flex-wrap: wrap; } }
+
+/* The section just finished: its own line above the next section, never inside the question */
+.sdone { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 14px 0 4px; padding: 12px 16px; border-radius: var(--radius); font-size: var(--fs-label); color: var(--ink); }
+.sdone .sdi { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.sdone .sdi svg { width: 16px; height: 16px; stroke-width: 3; }
+.sdone b { font-weight: 700; }
+.sdone .sdx { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-status); }
+.sdone.complete { background: var(--done-tint); }
+.sdone.complete .sdi { background: var(--done); }
+.sdone.staff { background: var(--staff-tint); }
+.sdone.staff .sdi { background: var(--staff); }
+.sdone.check { background: var(--check-tint); }
+.sdone.check .sdi { background: var(--check); }
+:root[data-contrast="high"] .sdone { background: var(--page); border: 2px solid var(--ink); }
+.sections .sdone { margin: 8px 0 12px; }
+
+/* The current section leads; the assistant's question sits under it, one step smaller */
+.scur .shead { padding-bottom: 14px; }
+.scur .shead h2 { font-family: var(--font-serif); font-size: var(--fs-section); font-weight: 600; line-height: 1.25; }
+.scur .msg.ai.current .question { font-family: var(--font-sans, inherit); font-size: var(--fs-value); font-weight: 700; line-height: 1.35; letter-spacing: 0; margin-top: 10px; }
+/* Form: the section you just finished is tinted, with its status in the title */
+button.srow.done.just { width: 100%; border-radius: var(--radius); border-top-color: transparent; margin: 6px 0 12px; padding-left: 16px; padding-right: 16px; }
+.srow.done.just .t { color: var(--ink); font-weight: 700; }
+.srow.done.just.complete { background: var(--done-tint); }
+.srow.done.just.staff { background: var(--staff-tint); }
+.srow.done.just.check { background: var(--check-tint); }
+:root[data-contrast="high"] .srow.done.just { background: var(--page); border: 2px solid var(--ink); }

@@ -76,7 +76,7 @@ CHECKIN.presets = (function () {
   add('Main path', 'f18', 'Review: what changed since June', 'review.submit');
   add('Main path', 'f19', 'Done: demo check-in complete', 'done');
   add('Main path', 'f20', 'On my own: the form, full screen', 'welcome.start', (e) => e.answer(1));
-  add('Main path', 'f21', 'On my own: emergency contact', 'contact.ecLast', (e) => { e.setManual(true); e.editField('contact.ecName'); e.setDraft('Maya Lee'); e.emit('edit'); });
+  add('Main path', 'f21', 'On my own: emergency contact', 'contact.ecLast', (e) => { e.setManual(true); e.editField('contact.ecName'); e.setDraft('Molene Jainav'); e.emit('edit'); });
 
   /* A companion answers */
   add('Companion', 'c1', 'Someone helping: relationship', 'chat.who', (e) => e.answer(1));
@@ -143,7 +143,7 @@ CHECKIN.presets = (function () {
   add('Voice and typing', 'v13', 'After saving: words kept for the nurse', 'allergies.conflict', (e) => { heard('My mom says I was allergic as a kid.')(e); e.keepHeard(); });
   add('Voice and typing', 'v14', 'Typed allergy answer: confirm first', 'allergies.conflict', (e) => { e.setInstant(false); e.submitText('I don’t think I’m allergic anymore', 'type'); });
   add('Voice and typing', 'v15', 'Who is answering: unclear, pick one', 'chat.who', heard('Well, sort of both.'));
-  add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = 'My daughter Maya is my emergency contact now.'; e.emit('composer'); });
+  add('Voice and typing', 'v5', 'Typing a reply', 'record.details', (e) => { e.state.ui.draft = 'My daughter Molene is my emergency contact now.'; e.emit('composer'); });
 
   /* Errors and recovery */
   add('Errors and recovery', 'e1', 'Didn’t understand the answer', 'record.details', (e) => e.setError('notUnderstood', { quote: 'The blue one, I think' }));

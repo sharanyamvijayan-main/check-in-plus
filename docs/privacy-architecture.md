@@ -6,7 +6,7 @@ This document is part of the Check-in+ capstone. It sets out:
 - what the public prototype **actually does today**;
 - how feasible each safeguard is.
 
-Nothing here describes a production system. The prototype uses made-up data only (patient "Jordan Lee", clinic "Riverbend Family Medicine").
+Nothing here describes a production system. The prototype uses made-up data only (patient "Shruthi Jainav", clinic "Riverbend Family Medicine").
 
 ---
 

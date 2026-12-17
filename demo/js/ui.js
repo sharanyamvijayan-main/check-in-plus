@@ -116,20 +116,41 @@ CHECKIN.ui = (function () {
   }
 
   /* ── Left: the form ────────────────────────────────────── */
-  function progressHTML() {
+  /* Progress, both versions (12/17): one segment per section. Done segments show how the section
+   * really ended (complete, or answers left for staff / to check); the current one is labelled. */
+  function progressHTML(inline) {
     const st = E.state;
     const step = E.cur();
-    const sec = E.SEC[step.section];
-    const segs = F.SECTIONS.map((s) => {
-      const cls = st.done[s.id] ? 'done' : s.id === step.section ? 'now' : '';
-      return `<i class="${cls}"></i>`;
-    }).join('');
-    const doneCount = Object.keys(st.done).length;
-    const right = st.submitted ? 'Demo check-in complete' : sec.minutes ? C.minutesLeft(sec.minutes) : 'Ready to submit';
-    return `<div class="progress" aria-label="Progress">
-      <div class="row"><b>${esc(C.progressLabel)}</b><span>${esc(right)}</span></div>
-      <div class="segs" role="progressbar" aria-valuemin="0" aria-valuemax="12" aria-valuenow="${doneCount}" aria-valuetext="${doneCount} of 12 sections done">${segs}</div>
+    const P = C.progress;
+    const T = st.mode === 'manual' ? Object.fromEntries(F.SECTIONS.map((s) => [s.id, s.title])) : C.list.titles;
+    const order = E.SEC_ORDER;
+    const cur = step.listSec || step.section;
+    const ci = order.indexOf(cur);
+    const stateOf = (id) => (id === cur ? 'now' : st.done[id] ? E.sectionState(id).state : 'todo');
+    const segs = order.map((id) => `<i class="${stateOf(id)}"></i>`).join('');
+    const items = order.map((id) => `<li>${esc(T[id])}: ${esc(P.state[stateOf(id)])}</li>`).join('');
+    const nextId = order[ci + 1];
+    const right = step.final ? '' : nextId ? P.next(T[nextId]) : P.last;
+    return `<div class="progress pbar ${inline ? 'inline' : ''}" role="group" aria-label="${esc(P.label)}">
+      <div class="row"><span class="pnow"><span class="pn">${esc(P.of(ci + 1, order.length))}</span><b>${esc(T[cur])}</b></span>${right ? `<span class="pnext">${esc(right)}</span>` : ''}</div>
+      <div class="segs" aria-hidden="true">${segs}</div>
+      <ol class="sr-only">${items}</ol>
     </div>`;
+  }
+
+  /* The section just finished, shown above the next one. "Complete" only when nothing is left open. */
+  function transitionHTML() {
+    const st = E.state;
+    const d = st.sectionDone;
+    if (!d || d.at !== st.stepId || E.cur().final) return '';
+    const T = C.transition, title = C.list.titles[d.sec];
+    const s = E.sectionState(d.sec);
+    if (s.state === 'complete') {
+      return `<div class="sdone complete" role="status"><span class="sdi">${I('check')}</span><b>${esc(T.complete(title))}</b></div>`;
+    }
+    const status = s.state === 'staff' ? s.to : 'check';
+    return `<div class="sdone ${s.state}" role="status"><span class="sdi">${I(s.state === 'staff' ? 'user' : 'alert')}</span><b>${esc(T.saved(title))}</b>
+      <span class="sdx">${esc(T.answers(s.n))}${pill(status)}</span></div>`;
   }
 
   /* ── Section list on the left: every section can be opened ── */
@@ -150,9 +171,13 @@ CHECKIN.ui = (function () {
     const flags = E.sectionFlags(id);
     if (st.done[id]) {
       const sub = id === 'welcome' ? (st.mode === 'manual' ? C.manual.status : 'Assistant on') : (s.summary ? s.summary(E.H) : '');
-      return `<button class="srow done" data-act="jump" data-id="${id}" data-k="sec-${id}" aria-label="${esc(C.goToSection(s.title))}, ${esc(flags.length ? 'has items for staff' : 'confirmed')}">
+      // The section you just finished stands out, and says how it ended (12/17)
+      const just = st.sectionDone && st.sectionDone.at === st.stepId && st.sectionDone.sec === id && !E.cur().final;
+      const js = just ? E.sectionState(id).state : '';
+      const t = just ? (js === 'complete' ? C.transition.complete(s.title) : C.transition.saved(s.title)) : s.title;
+      return `${just ? `<span class="sr-only" role="status">${esc(t)}</span>` : ''}<button class="srow done${just ? ` just ${js}` : ''}" data-act="jump" data-id="${id}" data-k="sec-${id}" aria-label="${esc(C.goToSection(s.title))}, ${esc(flags.length ? 'has items for staff' : 'confirmed')}">
         <span class="dot ${flags.length ? 'flag' : 'done'}">${I('check')}</span>
-        <span class="txt"><span class="t">${esc(s.title)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>
+        <span class="txt"><span class="t">${esc(t)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>
         ${flagStatus(flags)}<span class="pencil done" aria-hidden="true">${I('pencil')}</span></button>`;
     }
     const hasRecord = Object.values(S.record[id] || {}).some((f) => f.value != null);
@@ -592,6 +617,7 @@ CHECKIN.ui = (function () {
       <div class="tright">
         ${h && view === 'chat' ? `<span class="helping">${esc(C.chat.helping(h))}</span>` : ''}
         ${switcher}
+        ${E.state.ui.intro ? '' : `<button class="linkbtn" data-act="scenario" data-k="scenario" aria-haspopup="dialog">${esc(S.role.link)}</button>`}
         <button class="linkbtn" data-act="askStaff" data-k="help">Ask staff for help</button>
         <span class="em">Emergency? Call 911</span>
         ${fabHTML()}
@@ -609,6 +635,42 @@ CHECKIN.ui = (function () {
   }
 
   /* Choose: two equal options, nothing preselected (D9, D11). Layer 1 of the disclosure is on the cards. */
+  /* The patient scenario card: appointment + what changed. Used on the intro page and when reopened. */
+  function scenarioCardHTML() {
+    const R = S.role;
+    return `<div class="scncard">
+      <div class="scnwho"><span class="scnav" aria-hidden="true">${esc(S.patient.first[0] + S.patient.last[0])}</span>
+        <div><p class="scnname">${esc(S.patient.first + ' ' + S.patient.last)}</p><p class="scnsub">${esc(S.clinic.name)}</p></div></div>
+      <div class="scnsec"><h3>${esc(R.apptLabel)}</h3><p class="scnappt">${esc(R.appt)}</p><p class="scnwhen">${I('clock')}<span>${esc(S.visit.day + ' at ' + S.visit.time)}</span></p></div>
+      <div class="scnsec"><h3>${esc(R.changedLabel)}</h3>
+        <ul class="scnlist">${R.changes.map(([ic, t]) => `<li><span class="scnic" aria-hidden="true">${I(ic)}</span><span>${esc(t)}</span></li>`).join('')}</ul></div>
+    </div>`;
+  }
+
+  /* Intro (12/17): who you are in this demo, before the check-in options. Full page. */
+  function introHTML() {
+    const R = S.role;
+    return `<div class="choosev introv">
+      ${topbarHTML('choose')}
+      <div class="scroll" data-scroll="intro"><div class="cwrap">
+        <div class="ingrid">
+          <div class="inhead">
+            <p class="proto"><span class="tag">Demo</span><span>${esc(R.fine)}</span></p>
+            <h1 class="ctitle" id="intro-title" tabindex="-1">${esc(R.title)}</h1>
+            <p class="clead">${esc(R.lead)}</p>
+          </div>
+          <div class="incard">${scenarioCardHTML()}</div>
+          <div class="inhow">
+            <h2>${esc(R.howLabel)}</h2>
+            <p>${esc(R.how)}</p>
+            <p class="inany">${I('info')}<span>${esc(R.anytime)}</span></p>
+          </div>
+          <div class="inact"><button class="btn primary" data-act="start" data-k="start">${esc(R.cta)}${I('chev')}</button></div>
+        </div>
+      </div></div>
+    </div>`;
+  }
+
   function chooseHTML() {
     const W = F.WELCOME;
     const CH = F.CHOOSE;
@@ -991,6 +1053,22 @@ CHECKIN.ui = (function () {
     </div>`;
   }
 
+  /* "You could say": example phrasings for what's being asked, inside the listening box */
+  function sayHTML() {
+    const st = E.state, SAY = F.SAY, u = st.ui, sub = u.sub;
+    if (sub && sub.type === 'edit') {
+      const f = st.fields[sub.fid];
+      return f ? `<p class="vsay-hint">${esc(SAY.edit(f.label))}</p>` : '';
+    }
+    const list = u.doc && u.doc.stage === 'ask' ? SAY.docAsk
+      : u.ad && u.ad.stage === 'ask' ? SAY.adAsk
+      : u.bh && u.bh.stage === 'review' ? SAY.bhName
+      : SAY[E.cur().id];
+    if (!list || !list.length) return '';
+    return `<div class="vsay"><p class="vsay-k">${esc(C.chat.sayLabel)}</p>
+      <ul>${list.map((s) => `<li>“${esc(s)}”</li>`).join('')}</ul></div>`;
+  }
+
   /* While listening: a sheet over the screen with the words as they're heard */
   function voiceOverlayHTML() {
     const st = E.state;
@@ -1004,6 +1082,7 @@ CHECKIN.ui = (function () {
     return `<div class="voverlay"><div class="vsheet" role="dialog" aria-modal="true" aria-labelledby="v-title">
       <div class="vtop" id="v-title">${reading ? '' : '<span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'}${esc(reading ? C.chat.voiceReading : C.chat.voiceTitle)}</div>
       <p class="vtx ${t ? '' : 'placeholder'}" aria-live="polite">${t ? `“${esc(t)}”` : esc(C.chat.voiceEmpty)}</p>
+      ${reading ? '' : sayHTML()}
       ${reading ? '' : `<div class="vbtns"><button class="btn primary" data-act="voiceDone" data-k="vdone">${esc(C.chat.voiceDone)}</button>
         <button class="btn" data-act="voiceCancel" data-k="vcancel">${esc(C.chat.voiceCancel)}</button></div>`}
     </div></div>`;
@@ -1069,8 +1148,8 @@ CHECKIN.ui = (function () {
         const entry = [...st.chat].reverse().find((e) => e.role === 'a') || null;
         const c = currentMsgHTML(step, entry);
         const said = st.leadQuote ? `<p class="said">${esc(st.leadQuote)}</p>` : '';
-        return `<section class="scur" id="cur-sec" aria-labelledby="sec-h">
-          <div class="shead"><span class="sdot now">${step.final ? I('check') : n}</span>${ic}<h2 id="sec-h">${esc(title(id))}</h2><span class="sn">${esc(L.stepOf(n, total))}</span></div>
+        return `${transitionHTML()}<section class="scur" id="cur-sec" aria-labelledby="sec-h">
+          <div class="shead"><span class="sdot now">${step.final ? I('check') : n}</span>${ic}<h2 id="sec-h">${esc(title(id))}</h2></div>
           ${said}${c.html}${composerHTML(step, c.bar, true)}
         </section>`;
       }
@@ -1091,7 +1170,7 @@ CHECKIN.ui = (function () {
     const step = E.cur();
     return `<div class="chatv listv">
       ${topbarHTML('chat')}
-      <div class="subbar"><div class="sbin">${stepNavHTML()}${E.liveOn() ? `<span class="badge live" title="${esc(C.liveNote)}">${esc(C.liveBadge)}</span>` : `<span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span>`}</div></div>
+      <div class="subbar"><div class="sbin">${stepNavHTML()}${E.state.ui.intro ? '' : progressHTML(true)}${E.liveOn() ? `<span class="badge live" title="${esc(C.liveNote)}">${esc(C.liveBadge)}</span>` : `<span class="badge" title="${esc(C.simulatedNote)}">${esc(C.simulatedBadge)}</span>`}</div></div>
       <div class="scroll thread" data-scroll="thread"><div class="slwrap" aria-live="off">${stepListHTML(step)}</div></div>
       ${micDockHTML(step)}
       ${voiceOverlayHTML()}
@@ -1132,12 +1211,13 @@ CHECKIN.ui = (function () {
 
   function dialogsHTML() {
     const st = E.state;
-    if (st.ui.intro) {
-      return `<div class="scrim"><div class="dialog intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
-        <h2 id="intro-title" tabindex="-1">${esc(S.role.title)}</h2>
-        <ul>${S.role.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
-        <div class="btns"><button class="btn primary" data-act="start" data-k="start">Start check-in</button></div>
-        <p class="fine">${esc(C.simulatedNote)} The patient, clinic and record are fictional. ${esc(C.voicePrivacy)}</p>
+    if (st.ui.scenario && !st.ui.intro) {
+      const R = S.role;
+      return `<div class="scrim"><div class="dialog scenario" role="dialog" aria-modal="true" aria-labelledby="scn-title">
+        <h2 id="scn-title" tabindex="-1">${esc(R.dialogTitle)}</h2>
+        ${scenarioCardHTML()}
+        <p class="scnhow"><b>${esc(R.howLabel)}.</b> ${esc(R.how)}</p>
+        <div class="btns"><button class="btn primary" data-act="scenarioClose" data-k="scn-close">${esc(R.close)}</button></div>
       </div></div>`;
     }
     if (st.ui.timeout) {
@@ -1245,7 +1325,7 @@ CHECKIN.ui = (function () {
 
     root.innerHTML = `
       ${st.ui.offline ? `<div class="banner" role="status">${I('wifiOff')}<span>${esc(C.offline)}</span></div>` : ''}
-      <div class="app view-${view}">${view === 'choose' ? (st.ui.agree ? onboardHTML() : chooseHTML()) : view === 'manual' ? manualHTML() : chatHTML()}</div>
+      <div class="app view-${view}">${st.ui.intro ? introHTML() : view === 'choose' ? (st.ui.agree ? onboardHTML() : chooseHTML()) : view === 'manual' ? manualHTML() : chatHTML()}</div>
       ${settingsHTML()}${dialogsHTML()}`;
 
     const stepChanged = ['answer', 'start', 'restart', 'mode', 'saved'].includes(reason);
@@ -1257,7 +1337,7 @@ CHECKIN.ui = (function () {
     const grew = st.chat.length !== lastChatLen;
     lastChatLen = st.chat.length;
     if (th && (grew || stepChanged || reason === 'preset')) {
-      const cm = th.querySelector('#cur-sec') || th.querySelector('#cur-msg');
+      const cm = th.querySelector('.sdone') || th.querySelector('#cur-sec') || th.querySelector('#cur-msg');
       if (cm && getComputedStyle(th).overflowY === 'visible') window.scrollTo(0, Math.max(0, cm.getBoundingClientRect().top + window.scrollY - 12));
       else if (cm) th.scrollTop = Math.max(0, cm.offsetTop - 12);
     }
@@ -1265,7 +1345,7 @@ CHECKIN.ui = (function () {
     // Keep the current section in view after moving between steps
     if (stepChanged) {
       const fs = root.querySelector('[data-scroll="form"]');
-      const cur = fs && (fs.querySelector('.focusbox') || fs.querySelector('section.current .head'));
+      const cur = fs && (fs.querySelector('.sdone') || fs.querySelector('.focusbox') || fs.querySelector('section.current .head'));
       if (cur) {
         const top = cur.getBoundingClientRect().top - fs.getBoundingClientRect().top;
         const bottom = top + Math.min(cur.offsetHeight, fs.clientHeight - 40);
@@ -1294,6 +1374,8 @@ CHECKIN.ui = (function () {
     else if (st.ui.bhFocus) { const id = st.ui.bhFocus; st.ui.bhFocus = null; target = id === 'q' ? q() : id === 'bh-opts' ? root.querySelector('#bh-opts button') : root.querySelector('#' + id); }
     else if (st.ui.adFocus) { const id = st.ui.adFocus; st.ui.adFocus = null; target = id === 'q' ? q() : id === 'ad-opts' ? root.querySelector('#ad-opts button') : root.querySelector('#' + id); }
     else if (st.ui.intro) target = root.querySelector('#intro-title');
+    else if (st.ui.scenario && reason === 'modal') target = root.querySelector('#scn-title');
+    else if (reason === 'scenarioClose') target = root.querySelector('[data-k="scenario"]');
     else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
     else if (st.ui.modal) target = root.querySelector('#doc-title');
     else if (st.ui.agree && (reason === 'agree' || reason === 'modal')) target = root.querySelector('#agree-title');
@@ -1358,6 +1440,8 @@ CHECKIN.ui = (function () {
     const id = b.dataset.id;
     switch (act) {
       case 'start': E.start(); break;
+      case 'scenario': E.openScenario(true); break;
+      case 'scenarioClose': E.openScenario(false); break;
       case 'answer': E.answer(i); break;
       case 'answerById': E.answer(Number(id)); break;
       case 'sample': E.sample(i); break;
@@ -1502,6 +1586,7 @@ CHECKIN.ui = (function () {
     if (ev.key === 'Escape') {
       const st = E.state;
       if (st.ui.voice === 'listening' || st.ui.voice === 'confirm') V.cancel();
+      else if (st.ui.scenario) E.openScenario(false);
       else if (st.ui.modal) E.closeModal();
       else if (st.ui.agree) E.closeAgree();
       else if (st.ui.settings) E.openSettings(false);

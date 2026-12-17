@@ -18,14 +18,14 @@ Someone helping the patient can answer for them. The assistant notes who said wh
 
 ## Effort, measured
 
-These numbers come from clicking through the demo with the fictional patient (Jordan Lee). Taps include pressing Enter to save. A spoken answer counts as one tap on the microphone.
+These numbers come from clicking through the demo with the fictional patient (Shruthi Jainav). Taps include pressing Enter to save. A spoken answer counts as one tap on the microphone.
 
 | Path | Taps | Typed characters | Spoken answers |
 |---|---|---|---|
 | Form, nothing changed | 32 (30 with tap-to-choose questions) | 32 (14) | 0 |
 | Assistant, tapping only, nothing changed | 26 | 0 | 0 |
-| Assistant, Jordan's changes, by voice | 33 | 0 | 3 |
-| Form, Jordan's changes | 67 (63 with tap-to-choose questions) | 239 (191) | 0 |
+| Assistant, Shruthi's changes, by voice | 33 | 0 | 3 |
+| Form, Shruthi's changes | 67 (63 with tap-to-choose questions) | 241 (193) | 0 |
 
 Measured 2026-12-16. The numbers in brackets are a fairer comparison. They assume the form's yes/no questions are one tap each, as they would be on a good form; in this prototype some need typing.
 

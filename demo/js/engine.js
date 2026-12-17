@@ -63,6 +63,7 @@ CHECKIN.engine = (function () {
       answeredBy: null,         // { who: 'self' } or { who: 'helper', name, rel }
       returnTo: null,
       leadOutcome: null, leadQuote: null, leadExtra: null, sectionOutcome: null,
+      sectionDone: null,      // { sec, at }: the section just finished, shown above the next one
       history: [], future: [],   // Back / Forward
       submitted: false,
       flash: [],
@@ -143,6 +144,15 @@ CHECKIN.engine = (function () {
     return [...seen.values()];
   }
   const sectionFlags = (sec) => flagged().filter((x) => x.sec === sec);
+  /* Is a finished section really complete? Only when nothing in it is left for staff or still to check. */
+  const OPEN_STATES = ['check', 'unreadable', 'conflict'];
+  function sectionState(sec) {
+    const fl = sectionFlags(sec);
+    if (fl.length) return { state: 'staff', n: fl.length, to: fl.some((x) => x.to === 'nurse') ? 'nurse' : 'desk' };
+    const open = Object.values(st.fields).filter((f) => f.sec === sec && OPEN_STATES.includes(f.status)).length;
+    if (open) return { state: 'check', n: open };
+    return { state: 'complete', n: 0 };
+  }
 
   /* ── Subscriptions ─────────────────────────────────────── */
   let muted = false;   // a dry run (preview of a spoken answer) changes nothing on screen
@@ -185,7 +195,7 @@ CHECKIN.engine = (function () {
    * Every change to the step or the answers is saved, so Back restores the previous
    * question AND undoes what the answer changed. Forward returns to where you were,
    * until you answer something differently. */
-  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "leadAge", "mode", "chat", "chatKey", "answeredBy", "returnTo"];
+  const SNAP_KEYS = ["stepId", "fields", "done", "leadOutcome", "leadQuote", "leadExtra", "sectionOutcome", "sectionDone", "leadAge", "mode", "chat", "chatKey", "answeredBy", "returnTo"];
   const snap = () => JSON.parse(JSON.stringify(Object.fromEntries(SNAP_KEYS.map((k) => [k, st[k]]))));
   const keyOf = () => JSON.stringify([st.stepId, st.fields, st.done, st.mode]);
   function restore(s) { for (const k of SNAP_KEYS) st[k] = s[k]; clearTransient(); st.chatKey = promptKey(); }
@@ -233,7 +243,7 @@ CHECKIN.engine = (function () {
       tx(() => {
         const same = STEP[t].section === STEP[st.stepId].section;
         st.stepId = t;
-        st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.leadAge = 0;
+        st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.sectionDone = null; st.leadAge = 0;
         st.leadExtra = same ? null : (st.done[STEP[t].section] ? F.COPY.revisit : null);
         clearTransient();
       });
@@ -358,19 +368,25 @@ CHECKIN.engine = (function () {
     const chat = st.mode !== 'manual';
     if (chat && st.returnTo && !STEP[id].clarify && !STEP[id].final) id = st.returnTo;
     if (id === st.returnTo) st.returnTo = null;
-    if (chat) for (const c of [cur.section, ...(cur.covers || [])]) if (c !== 'review') st.done[c] = true;
+    // A section counts as done by where it sits in the step list (the opening question fills
+    // reason for visit, but it belongs to Getting started; reason is only done once it's reviewed).
+    if (chat) for (const c of [cur.listSec || cur.section, ...(cur.covers || [])]) if (c !== 'review') st.done[c] = true;
     // Step list (form order): a section with nothing to ask is passed over, so it counts as done
-    if (chat) { const a = SEC_ORDER.indexOf(cur.listSec || cur.section), b = SEC_ORDER.indexOf(STEP[id].section); for (let k = a + 1; k < b; k++) if (SEC_ORDER[k] !== 'review') st.done[SEC_ORDER[k]] = true; }
+    if (chat) { const a = SEC_ORDER.indexOf(cur.listSec || cur.section), b = SEC_ORDER.indexOf(STEP[id].listSec || STEP[id].section); for (let k = a + 1; k < b; k++) if (SEC_ORDER[k] !== 'review') st.done[SEC_ORDER[k]] = true; }
     if (STEP[id].section !== cur.section) {
-      st.done[cur.section] = true;
+      st.done[cur.listSec || cur.section] = true;
       for (const c of cur.covers || []) if (c !== STEP[id].section) st.done[c] = true;
       if (!chat && st.done[STEP[id].section] && !STEP[id].final) {
         const open = SEC_ORDER.find((s) => !st.done[s]);
         id = open ? (open === 'review' ? 'review.submit' : firstStepOf(open)) : 'review.submit';
       }
-      st.leadOutcome = st.sectionOutcome || (sectionFlags(cur.section).length ? null : SEC[cur.section].done) || null;
+      // The finished section gets its own status above the next one (complete, or what's left for staff).
+      // A message the assistant still needs to say (like what it found in your answer) stays as a lead.
+      st.leadOutcome = sectionFlags(cur.section).length ? null : st.sectionOutcome || null;
       st.sectionOutcome = null;
       st.leadAge = 0;
+      const fromList = cur.listSec || cur.section, toList = STEP[id].listSec || STEP[id].section;
+      st.sectionDone = fromList !== toList ? { sec: fromList, at: id } : null;
     } else {
       // The previous section's outcome stays for one more step, then clears (fewer words).
       st.leadAge = (st.leadAge || 0) + 1;
@@ -577,7 +593,7 @@ CHECKIN.engine = (function () {
   // Short natural answers for questions whose buttons have no yes/no meaning (index = answer position).
   const ALIASES = {
     'welcome.start': [[0, /\b(assistant|with (the )?(ai|help))\b/], [1, /\b(on my own|myself|manual|without|the form|by myself)\b/]],
-    'chat.who': [[0, /^ (it'?s )?(just )?(me|myself)\b|\bjordan\b|\bi'?m the patient\b|\bfor myself\b/], [1, /\b(help|helping|for (my|her|him|them)|daughter|son|spouse|wife|husband|partner|caregiver|someone else|family|friend)\b/]],
+    'chat.who': [[0, new RegExp(`^ (it'?s )?(just )?(me|myself)\\b|\\b${S.patient.first.toLowerCase()}\\b|\\bi'?m the patient\\b|\\bfor myself\\b`)], [1, /\b(help|helping|for (my|her|him|them)|daughter|son|spouse|wife|husband|partner|caregiver|someone else|family|friend)\b/]],
     'chat.helper': [[0, /\b(son|daughter|child|kid)\b/], [1, /\b(spouse|wife|husband|partner)\b/], [2, /\b(caregiver|carer|aide|nurse)\b/], [3, /\b(friend|sister|brother|niece|nephew|cousin|aunt|uncle|grand\w*|neighbou?r|other)\b/]],
     'chat.open': [[0, /\b(nothing|no|none|same|checkup|check-up|check up|annual|physical|routine|yearly)\b/]],
     'reason.onset': [[0, /\b(a (few|couple( of)?) weeks|weeks ago|last week|days? ago|recently)\b/], [1, /\b(a (few|couple( of)?) months|months ago|last month)\b/]],
@@ -585,7 +601,7 @@ CHECKIN.engine = (function () {
     'symptoms.mood': [[3, /\b(nearly every|every day|always|all the time|daily)\b/], [2, /\b(more than half|often|most days|a lot)\b/], [1, /\b(several|some days|sometimes|few days|a few|couple|occasionally)\b/], [0, /\b(not at all|no|never|none|fine|good|not really|nope)\b/]],
     'symptoms.falls': [[0, /\b(no|never|haven'?t|not|none)\b/], [1, /\b(fell|fallen|fall|falls|tripped|slipped|yes)\b/]],
     'history.hospital': [[0, /\b(no|never|haven'?t|none)\b/], [1, /\b(yes|once|twice|stayed|was in|admitted)\b/]],
-    'history.confirm': [[0, /^ (no|nope|nah|no,? nothing( new)?|nothing new) $/]],
+    'history.confirm': [[0, /^ (no,? nothing( new)?|nothing new|nothing( has)? changed) $/]],
     'family.siblings': [[1, /\b(no siblings|only child|don'?t have)\b/]],
     'consents.directive': [[2, /\b(info|information|what is|tell me|learn)\b/]],
   };
@@ -685,7 +701,7 @@ CHECKIN.engine = (function () {
     }
     if (/^(go )?back\.?$/i.test(t) || /^previous( question)?\.?$/i.test(t)) return tag(() => back(), 'back');
     if (step.understandsLastName) {
-      const m = t.match(/^(?:(?:it'?s|it is|her last name is|the last name is|last name is|she'?s|maya)\s+)?([A-Za-zÀ-ÿ'’-]{2,})\.?$/i);
+      const m = t.match(/^(?:(?:it['’]?s|it is|her last name is|the last name is|last name is|she['’]?s|molene)\s+)?([A-Za-zÀ-ÿ'’-]{2,})\.?$/i);
       if (m && !/^(yes|no|nope|yeah|okay|ok|sure|later|staff)$/i.test(m[1])) return tag(() => { run(step.answers[0].do, step, step.answers[0]); saveEdit(m[1].charAt(0).toUpperCase() + m[1].slice(1)); }, 'interpreted');
     }
     // Said (nearly) the demo's scripted sample? Only a close copy counts, and every number in
@@ -1271,7 +1287,7 @@ CHECKIN.engine = (function () {
     // Assistant: after changing an earlier section, come back to where you were
     if (st.mode !== 'manual' && sec !== 'review') st.returnTo = STEP[st.stepId].section === 'review' ? 'review.submit' : (st.returnTo || st.stepId);
     st.stepId = target;
-    st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.leadAge = 0;
+    st.leadOutcome = null; st.leadQuote = null; st.sectionOutcome = null; st.sectionDone = null; st.leadAge = 0;
     st.leadExtra = st.done[sec] && sec !== 'review' ? F.COPY.revisit : null;
     clearTransient();
     st.ui.showDone = false; st.ui.showAll = false;
@@ -1306,6 +1322,7 @@ CHECKIN.engine = (function () {
     st.done[sec] = true;
     const open = SEC_ORDER.find((s) => !st.done[s]) || 'review';
     st.stepId = open === 'review' ? 'review.submit' : firstStepOf(open);
+    st.sectionDone = { sec, at: st.stepId };
     clearTransient();
     emit('answer');
   }
@@ -1605,6 +1622,8 @@ CHECKIN.engine = (function () {
 
   /* ── Start ─────────────────────────────────────────────── */
   function start() { st.ui.intro = false; touch(); emit('start'); }
+  /* "Patient scenario" in the top bar: reopen the scenario at any time */
+  function openScenario(on) { st.ui.scenario = on !== false; touch(); emit(on === false ? 'scenarioClose' : 'modal'); }
   function init() {
     st = fresh(false);
     applySettings();
@@ -1614,7 +1633,7 @@ CHECKIN.engine = (function () {
 
   /* Presets: fast-forward along the main path for screenshots and the state gallery. */
   const GOLDEN = {
-    'welcome.start': 0, 'chat.who': 0, 'chat.helper': 0, 'chat.open': 's', 'contact.ecLast': ['edit', 'Lee'], 'contact.ecWho': 0,
+    'welcome.start': 0, 'chat.who': 0, 'chat.helper': 0, 'chat.open': 's', 'contact.ecLast': ['edit', 'Jainav'], 'contact.ecWho': 0,
     'reason.onset': 's', 'symptoms.daily': 1, 'meds.unit': 0, 'meds.doses': 's', 'record.details': 0, 'contact.check': 0, 'insurance.check': 2, 'insurance.group': 0, 'allergies.check': 0,
     'history.confirm': 's', 'history.hospital': 0, 'allergies.conflict': 2, 'meds.ask': 0, 'meds.listen': ['s', 0], 'meds.unitB': 0, 'meds.dosesB': 's', 'meds.confirm': 0,
     'symptoms.falls': 0, 'symptoms.mood': 0, 'family.ask': 's', 'family.habits': 0, 'family.siblings': 0,
@@ -1643,13 +1662,13 @@ CHECKIN.engine = (function () {
 
   return {
     init, start, subscribe, liveOn, get state() { return st; }, H, val, STEP, SEC, SEC_ORDER, DEFAULT_SETTINGS,
-    cur, flagged, sectionFlags, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
+    cur, flagged, sectionFlags, sectionState, openDoc, setMed, setMedChange, chooseMedChange, removeMed, addMed, searchMeds, setMedQuery, pickMed, cancelAdd, saveNewMed, medNotFound,
     searchVocab, openPicker: (k, t) => { openPicker(k, t); emit('addMed'); }, pickItem, saveItem, itemNotFound, toggleFam, setHabit, setCond, removeItem, vocabName, openRow, setAllergy, flagWrong, back, forward, canBack, canForward, jumpTo, toggleTree, answer, sample, submitText, chooseField, editField, saveEdit, cancelEdit, setDraft, saveChoice, parseDate,
     cancelChooser, moreDone, moreAnother, capture, cancelCamera, editSection, setManual, manualNext, askStaff,
     bhGatePick, bhDecide, setBhName, bhEditName, setBhDraft, bhUndo,
     adPick, adAskStart, adAskCancel, setAdDraft, adSave, adUndo, adPending,
     openDocRow, closeDocRow, agreeDoc, undoDoc, askDocStart, askDoc, docBackToOpen, docAnother, setDocDraft, deferDoc, docsLeft,
-    retrySubmit, restart, setError, dismiss, closeModal, openAgree, agreeForm, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, setSetting,
-    resetSettings, openSettings, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
+    retrySubmit, restart, setError, dismiss, closeModal, openAgree, agreeForm, closeAgree, agreeAssistant, openComposer, closeComposer, setVoice, cancelVoice, skipVoice, confirmHeard, keepHeard, pickHeard, interpret, understand, setSetting,
+    resetSettings, openSettings, openScenario, stillHere, warn, touch, goTo, setInstant, setStatic, applySettings, emit,
   };
 })();

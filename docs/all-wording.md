@@ -21,18 +21,25 @@ Written for: Sharanya, to review and edit the wording. Generated from the demo i
 
 - Clinic: Riverbend Family Medicine (short: Riverbend)
 - Visit: Annual visit, Thu, Dec 17 at 9:30 AM, with Dr. Ana Ortiz. Last visit: Jun 3.
-- Patient: Jordan Lee
-- Role card (shown to people trying the demo): **You are Jordan Lee.**
-  - You have an annual visit with Dr. Ana Ortiz at 9:30 AM.
-  - Since your last visit, your daughter Maya became your emergency contact.
-  - Your hands have been shaking more, and you take a few medicines.
-  - Answer however you like. You can confirm, change or say you’re not sure.
+- Patient: Shruthi Jainav
+- Patient scenario page (shown first, and from the "Patient scenario" link in the top bar): **Meet Shruthi Jainav**
+  - For this demo, imagine you’re Shruthi, a patient checking in for an upcoming appointment at Riverbend Family Medicine.
+  - Your appointment: Annual visit with Dr. Ana Ortiz
+  - A few things have changed since your last visit:
+    - Your hand tremors have been getting worse.
+    - Your daughter, Molene Jainav, is now your emergency contact.
+    - There are some updates to your medications.
+  - How to try Check-in+: Complete the check-in as if you were Shruthi. You can confirm information, make changes, or say you’re not sure.
+  - There’s no need to memorize these details. You can view your patient scenario at any time.
+  - Button: Continue to check-in options
+  - Fine print: This is a fictional patient scenario. Please don’t enter real medical information.
+  - Reopened: title “Your patient scenario”, button “Back to check-in”
 
 ## 2. Start screen and privacy
 
 ### Choice screen `CHOOSE`
 - *Title:* How would you like to check in today?
-- *Intro:* Hi, Jordan. Both ways cover the same questions, and you can switch at any time.
+- *Intro:* Hi, Shruthi. Both ways cover the same questions, and you can switch at any time.
 - *Assistant card:*
   - *Title:* Check-in assistant
   - *Tag:* AI
@@ -114,9 +121,9 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
     - *Text:* This conversation, voice recordings, and the assistant’s working notes. Used only to fill in your form, then deleted once you submit.
 - *Example:*
   - *Title:* How it helps
-  - *Example answer:* My daughter Maya is my emergency contact now. Her number is 541-555-0110.
+  - *Example answer:* My daughter Molene is my emergency contact now. Her number is 541-555-0110.
   - *Fields it fills:*
-    - Emergency contact · Maya
+    - Emergency contact · Molene
     - Relationship · Daughter
     - Their phone · (541) 555-0110
   - *Caption:* One answer fills three fields. Later questions build on it, so you don’t repeat yourself or tap into each box.
@@ -167,76 +174,82 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 #### 4.2 Getting started · `chat.who`
 
 - **Question:** Are you completing this check-in yourself or with someone’s help?
-- **Hint:** If someone is helping you, I’ll note who answered. Only Jordan can agree to consents.
+- **Hint:** If someone is helping you, I’ll note who answered. Only Shruthi can agree to consents.
 - **Choices:**
-  - I’m Jordan
+  - I’m Shruthi
   - I’m helping someone
+- **You could say (shown while speaking):** “It’s me, Shruthi.” · “I’m helping my mom.”
 
 #### 4.3 Getting started · `chat.helper`
 *only if you pick the choice that leads here*
 
-- **Question:** What is your name, and how are you related to Jordan?
+- **Question:** What is your name, and how are you related to Shruthi?
 - **Hint:** Tap one, or tell me your name and how you know them.
 - **Choices:**
   - Son or daughter
   - Spouse or partner
   - Caregiver
   - Other family or friend
-- **Sample answer (demo):** “I’m Alex, Jordan’s son.”
+- **You could say (shown while speaking):** “I’m Alex, Shruthi’s son.” · “I’m her caregiver.”
+- **Sample answer (demo):** “I’m Alex, Shruthi’s son.”
 
 #### 4.4 What’s changed · `chat.open`
 *text box shown: needs your own words*
 
 - **Question:** What’s changed since your last visit on Jun 3, and what brings you in today?
-  - *If someone is helping:* What’s changed for Jordan since the last visit on Jun 3, and what brings them in today?
+  - *If someone is helping:* What’s changed for Shruthi since the last visit on Jun 3, and what brings them in today?
 - **Hint:** Say it in your own words, all at once if you like. I’ll fill in the form and only ask about what isn’t clear.
 - **Choices:**
   - Nothing’s changed. Just my checkup
 - **Links:**
   - I’m not sure what’s changed
     - *Then the assistant says:* No problem. I’ll show you your record so you can check it.
-- **Sample answer (demo):** “My hands have been shaking more, mostly in the mornings, and it’s harder to button my shirts. I’m taking 40 of propranolol now, not 20, and I started vitamin D and sometimes ibuprofen for my wrist. Oh, and my daughter Maya is my emergency contact now. Her number is 541-555-0110.”
+- **You could say (shown while speaking):** “Nothing’s changed. Just my yearly checkup.” · “My hands shake more, and my medicine changed.” · “I have a new emergency contact.”
+- **Sample answer (demo):** “My hands have been shaking more, mostly in the mornings, and it’s harder to button my shirts. I’m taking 40 of propranolol now, not 20, and I started vitamin D and sometimes ibuprofen for my wrist. Oh, and my daughter Molene is my emergency contact now. Her number is 541-555-0110.”
   - *Then the assistant says:* I found several possible updates from what you shared: reason for visit, 2 symptoms, 3 medicine changes, new emergency contact.
   - *And:* Let’s review them to make sure I understood correctly.
   - *Record note:* On your record: 20 mg, twice a day. You said “40.”
-  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
+  - *Record note:* On record: Sam Jainav (spouse). Staff will update your record after check-in.
 
 ### Personal information
 
 #### 4.5 Personal information · `record.details`
 
-- **Question:** Let’s review your personal information from your last visit. Is anything here incorrect or out of date?
+- **Question:** Is your personal information still correct?
 - **Hint:** If anything changed, tap Something changed or tell me. If something’s wrong, staff can fix it for you.
 - **Choices:**
   - All correct
   - Something changed
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “It’s all correct.” · “My address changed.” · “I’m not sure.”
 
 ### Contact
 
 #### 4.6 Emergency contact · `contact.ecLast`
 *Only when needed · follow-up question*
 
-- **Question:** You mentioned Maya as your new emergency contact. What’s her last name?
+- **Question:** You mentioned Molene as your new emergency contact. What’s her last name?
 - **Hint:** I just need her last name before you review the change.
 - **Choices:**
   - Enter her last name
   - Confirm with staff later
 - **Notes that can appear on the record after an answer:**
   - Last name still needed. The front desk will ask.
+- **You could say (shown while speaking):** “It’s Jainav.” · “Confirm with staff later.”
 
 #### 4.7 Contact · `contact.check`
 
-- **Question:** Let’s review your contact information. Is anything here incorrect or out of date?
+- **Question:** Is your contact information still correct?
 - **Hint:** If anything changed, tap Something changed or tell me.
 - **Choices:**
   - All correct
   - Something changed
 - **Links:**
   - I’m not sure
-- **Sample answer (demo):** “My daughter Maya is my emergency contact now. Her number is 541-555-0110.”
-  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
+- **You could say (shown while speaking):** “It’s all correct.” · “My phone number changed.” · “I’m not sure.”
+- **Sample answer (demo):** “My daughter Molene is my emergency contact now. Her number is 541-555-0110.”
+  - *Record note:* On record: Sam Jainav (spouse). Staff will update your record after check-in.
 
 #### 4.8 Emergency contact · `contact.ecWho`
 *only if you pick the choice that leads here · follow-up question · text box shown: needs your own words*
@@ -245,14 +258,15 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Hint:** Tell me their name, how they’re related to you, and their phone number.
 - **Links:**
   - Keep my current contact
-- **Sample answer (demo):** “My daughter Maya. Her number is 541-555-0110.”
-  - *Record note:* On record: Sam Lee (spouse). Staff will update your record after check-in.
+- **You could say (shown while speaking):** “My daughter Molene. Her number is 541-555-0110.” · “Keep my current contact.”
+- **Sample answer (demo):** “My daughter Molene. Her number is 541-555-0110.”
+  - *Record note:* On record: Sam Jainav (spouse). Staff will update your record after check-in.
 
 ### Insurance
 
 #### 4.9 Insurance · `insurance.check`
 
-- **Question:** Let’s review your insurance information. Is anything here incorrect or out of date?
+- **Question:** Is your insurance information still correct?
 - **Hint:** If you have a new insurance card, you can scan it.
 - **Choices:**
   - All correct
@@ -260,6 +274,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Links:**
   - Scan my new insurance card
   - I’m not sure
+- **You could say (shown while speaking):** “It’s all correct.” · “I have a new insurance card.” · “I’m not sure.”
 
 #### 4.10 Group number · `insurance.group`
 *only if you pick the choice that leads here · follow-up question*
@@ -273,6 +288,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Links:**
   - Retake photo
   - I’m not sure
+- **You could say (shown while speaking):** “Yes, that’s correct.” · “No, it changed.” · “I’ll retake the photo.”
 
 ### Reason for visit
 
@@ -287,6 +303,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - A few months ago
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “About two months ago.” · “A few weeks ago.” · “I’m not sure.”
 - **Sample answer (demo):** “About two months ago.”
 
 ### Symptoms and screening
@@ -301,6 +318,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - A lot, every day
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “Some, most days.” · “Just a little.” · “A lot, every day.”
 
 #### 4.13 Falls · `symptoms.falls`
 
@@ -311,6 +329,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Yes, I’ve fallen
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “No, I haven’t fallen.” · “Yes, I fell once.” · “I’m not sure.”
 
 #### 4.14 Mood · `symptoms.mood`
 
@@ -323,18 +342,20 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Nearly every day
 - **Links:**
   - I’d rather talk to my nurse
+- **You could say (shown while speaking):** “Not at all.” · “Several days.” · “I’d rather talk to my nurse.”
 
 ### Health history
 
 #### 4.15 Your record · `history.confirm`
 
-- **Question:** Next, let’s review your health history. Is anything missing or different from what’s shown here?
+- **Question:** Does everything in your health history look correct?
 - **Hint:** Tell me about anything new since your last visit: conditions, surgeries or hospital stays. Or tap “Something’s new or different” to update it.
 - **Choices:**
-  - No, nothing new
+  - Yes, it’s correct
   - Something’s new or different
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “Yes, it’s correct.” · “Something’s new.” · “I’m not sure.”
 - **Sample answer (demo):** “Nothing new, but I had carpal tunnel surgery on my right wrist in 2019. And I don’t have any allergies.”
   - *Record note:* You said “no allergies,” but your record lists this one.
 
@@ -347,6 +368,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Yes, I have
 - **Links:**
   - I don’t remember
+- **You could say (shown while speaking):** “No, never.” · “Yes, once.” · “I don’t remember.”
 
 ### Allergies
 
@@ -363,16 +385,18 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Notes that can appear on the record after an answer:**
   - You said it no longer applies. Your record is unchanged until your nurse reviews it.
   - You weren’t sure it still applies.
+- **You could say (shown while speaking):** “Yes, I’m still allergic.” · “No, not anymore.” · “I’m not sure.”
 
 #### 4.18 Allergies · `allergies.check`
 
-- **Question:** Next, your allergies. Is anything missing or different from what’s shown here?
+- **Question:** Does your allergy list look correct?
 - **Hint:** Tell me about any new allergies, or tap “Something’s new or different” to update the list.
 - **Choices:**
-  - No, nothing new
+  - Yes, it’s correct
   - Something’s new or different
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “Yes, it’s correct.” · “Something’s new.” · “I’m not sure.”
 
 ### Medications
 
@@ -389,6 +413,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Notes that can appear on the record after an answer:**
   - On your record: 20 mg, twice a day. How often you take it now wasn’t given.
   - On your record: 20 mg. You weren’t sure of the new dose.
+- **You could say (shown while speaking):** “Yes, 40 milligrams.” · “No, a different dose.” · “I’m not sure.”
 
 #### 4.20 New medicines · `meds.doses`
 *Only when needed · follow-up question*
@@ -397,18 +422,20 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Hint:** Check the bottles if you have them with you.
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “A thousand units of vitamin D. The ibuprofen is 200, I think.” · “I’m not sure.”
 - **Sample answer (demo):** “A thousand units of vitamin D. The ibuprofen is 200, I think.”
   - *Record note:* You said “I think 200.”
 
 #### 4.21 Your medicines · `meds.ask`
 
-- **Question:** Here’s your medication list, including the changes you reported. Does it match what you currently take?
+- **Question:** Does this list match what you take now, including your changes?
 - **Hint:** Tell me what changed and anything else you take, including vitamins. Or tap “Some things changed” to update the list.
 - **Choices:**
   - Yes, the list is right
   - Some things changed
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “Yes, all as listed.” · “Some things changed.” · “I’m not sure.”
 
 ### Family and social history
 
@@ -419,6 +446,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - None that I know of
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “None that I know of.” · “My mom had type 2 diabetes, my dad had a heart attack at 60, and I quit smoking 15 years ago.” · “I’m not sure.”
 - **Sample answer (demo):** “My mom had type 2 diabetes and my dad had a heart attack at 60. I quit smoking about 15 years ago, and I have a glass of wine on weekends.”
   - *And:* 4 answers added from one reply.
 
@@ -431,6 +459,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Neither
 - **Links:**
   - I’d rather not say
+- **You could say (shown while speaking):** “Neither.” · “I’d rather not say.”
 
 #### 4.24 Brothers or sisters · `family.siblings`
 *Only when needed · follow-up question*
@@ -440,6 +469,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - None that I know of
 - **Links:**
   - I don’t have siblings
+- **You could say (shown while speaking):** “None that I know of.” · “I don’t have siblings.”
 
 ### Consents and documents
 
@@ -447,7 +477,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 
 - **Question:** Please review each document.
 - **Hint:** Open each one to read it, then agree to it or ask a question first. Each document needs its own answer.
-  - *If someone is helping:* Only Jordan can agree to these. Jordan, open each one and tap “I agree”.
+  - *If someone is helping:* Only Shruthi can agree to these. Shruthi, open each one and tap “I agree”.
 - **Documents listed:**
   - {"fid":"consents.privacy","doc":"privacy","ack":true,"text":"How Riverbend uses and protects your health information. You’re confirming you’ve read it."}
   - {"fid":"consents.treatment","doc":"treatment","text":"You agree to be examined and treated at today’s visit. You can still say no to any test or treatment."}
@@ -455,6 +485,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - {"fid":"consents.release","doc":"release","text":"Riverbend can share the health information needed for your care and billing with your insurance and other providers treating you."}
 - **Choices:**
   - Continue
+- **You could say (shown while speaking):** “Continue.” · “I have a question.”
 
 #### 4.26 Advance directive · `consents.directive`
 *Only when needed*
@@ -467,6 +498,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Continue
 - **Links:**
   - I’d like information about it
+- **You could say (shown while speaking):** “Yes, I have one.” · “No, I don’t.” · “I’d like information about it.”
 
 #### 4.27 Behavioral health sharing · `consents.behavioral`
 
@@ -482,13 +514,14 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Continue
 - **Links:**
   - Ask staff a question
+- **You could say (shown while speaking):** “No.” · “Yes, I do.”
 
 ### Review and submit
 
 #### 4.28 Review and submit · `review.submit`
 
 - **Before the question:** All sections checked.
-- **Question:** You’re ready to review your check‑in. Please check your answers and any reported changes before submitting.
+- **Question:** Please check your answers before you submit.
 - **Hint:** Here’s what changed since your last visit. Everything else is the same.
 - **Choices:**
   - Submit to Riverbend
@@ -515,6 +548,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Caption:** From your clinic record. Updating as you speak.
 - **Choices:**
   - I’m done
+- **You could say (shown while speaking):** “I take 40 of propranolol now, not 20. And vitamin D every morning, and ibuprofen sometimes for my wrist.” · “I’m done.”
 - **Sample answer (demo):** “I’m taking 40 of propranolol now, not 20. And I take vitamin D every morning, and ibuprofen sometimes for my wrist.”
   - *Record note:* On your record: 20 mg, twice a day. You said “40.”
 
@@ -531,6 +565,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Notes that can appear on the record after an answer:**
   - On your record: 20 mg, twice a day. How often you take it now wasn’t given.
   - On your record: 20 mg. You weren’t sure of the new dose.
+- **You could say (shown while speaking):** “Yes, 40 milligrams.” · “No, a different dose.” · “I’m not sure.”
 
 #### 4.32 New medicines · `meds.dosesB`
 *Only when needed · follow-up question*
@@ -539,6 +574,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - **Hint:** Check the bottles if you have them with you.
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “A thousand units of vitamin D. The ibuprofen is 200, I think.” · “I’m not sure.”
 - **Sample answer (demo):** “A thousand units of vitamin D. The ibuprofen is 200, I think.”
   - *Record note:* You said “I think 200.”
 
@@ -553,6 +589,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - I need to change a medicine
 - **Links:**
   - I’m not sure
+- **You could say (shown while speaking):** “Yes, they’re all right.” · “I need to change a medicine.” · “I’m not sure.”
 
 ## 5. The form: sections and fields
 
@@ -564,10 +601,10 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 ### 2. Personal information `personal`
 - **Caption:** From your Jun 3 visit.
 - **When finished:** Personal information confirmed.
-- **Summary line (review screen):** Jordan Lee, Mar 14, 1967, English
+- **Summary line (review screen):** Shruthi Jainav, Mar 14, 1967, English
 - **Fields:**
-  - Legal first name: Jordan
-  - Legal last name: Lee
+  - Legal first name: Shruthi
+  - Legal last name: Jainav
   - Date of birth: Mar 14, 1967
   - Sex assigned at birth: Female
   - Preferred language: English
@@ -577,12 +614,12 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 ### 3. Contact `contact`
 - **Caption:** From your Jun 3 visit.
 - **When finished:** Contact information confirmed.
-- **Summary line (review screen):** Emergency contact: Sam Lee (spouse)
+- **Summary line (review screen):** Emergency contact: Sam Jainav (spouse)
 - **Fields:**
   - Home address: 418 Alder Street, Riverbend, OR 97401
   - Mobile phone: (541) 555-0142
   - Email: (empty) *(optional)*
-  - Emergency contact: Sam Lee
+  - Emergency contact: Sam Jainav
   - Relationship: Spouse
   - Their phone: (541) 555-0187
 
@@ -594,7 +631,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
   - Insurance company: Northwind Health
   - Plan: Choice PPO
   - Member ID: NWH 4482 1937 06
-  - Policyholder: Jordan Lee (you)
+  - Policyholder: Shruthi Jainav (you)
   - Group number: NW-20418
 
 ### 5. Reason for visit `reason`
@@ -716,6 +753,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `voiceTitle` Listening…
 - `voiceReading` Reading what you said…
 - `voiceEmpty` Start talking. Your words will show here.
+- `sayLabel` You could say
 - `voiceDone` Done
 - `voiceCancel` Cancel
 - `focusPick` Tap what’s new or different below, or tell me.
@@ -766,8 +804,25 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `stepOf` Step [n] of [of]
 - `change` Change
 - `notYet` Not started yet
-- `selfAnswering` Answering: Jordan
+- `selfAnswering` Answering: Shruthi
 - `forStaff` [n] for staff to check
+
+### `progress`
+- `label` Check-in progress
+- `of` Section [n] of [total]
+- `next` Next: [t]
+- `last` Last section
+- `state`
+  - `complete` complete
+  - `staff` saved, with answers for staff
+  - `check` saved, with answers still to check
+  - `now` you are here
+  - `todo` not started
+
+### `transition`
+- `complete` [t] complete
+- `saved` [t] saved
+- `answers` [n] answers
 
 ### `heard`
 - `title` Does this match what you meant?
@@ -1360,7 +1415,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - Close
 - December
 - Declined
-- Demo check-in complete
+- Demo
 - Demo check-in complete.
 - Doesn’t remember
 - February
@@ -1368,10 +1423,8 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - Not answered
 - November
 - Proposed
-- Ready to submit
 - Save and continue
 - September
-- Start check-in
 - The front desk will check
 - Use the insurance on file
 - When you’re ready, submit your check-in.
