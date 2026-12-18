@@ -164,19 +164,23 @@ CHECKIN.presets = (function () {
   add('Other states', 'o4', 'Intro: your role', 'welcome.start', (e) => { e.state.ui.intro = true; e.emit(); });
 
   /* Accessibility */
-  add('Accessibility', 'a1', 'Settings: display and readability', 'record.details', (e) => e.openSettings(true, 'display'));
-  add('Accessibility', 'a2', 'Settings: motor and touch', 'record.details', (e) => e.openSettings(true, 'motor'));
-  add('Accessibility', 'a3', 'Settings: voice and audio', 'record.details', (e) => e.openSettings(true, 'voice'));
-  add('Accessibility', 'a4', 'Settings: layout and navigation', 'record.details', (e) => e.openSettings(true, 'layout'));
-  add('Accessibility', 'a5', 'Text size: larger (150%)', 'contact.ecLast', (e) => e.setSetting('text', '150'));
-  add('Accessibility', 'a6', 'Text size: largest (200%)', 'contact.ecLast', (e) => e.setSetting('text', '200'));
-  add('Accessibility', 'a6b', 'Largest text: choose screen', 'welcome.start', (e) => e.setSetting('text', '200'));
-  add('Accessibility', 'a6c', 'Largest text: review', 'review.submit', (e) => e.setSetting('text', '200'));
-  add('Accessibility', 'a7', 'High contrast', 'allergies.conflict', (e) => e.setSetting('contrast', 'high'));
-  add('Accessibility', 'a8', 'Large buttons and wide spacing', 'insurance.group', (e) => { e.setSetting('buttons', 'large'); e.setSetting('spacing', 'wide'); });
-  add('Accessibility', 'a10', 'Simplified form', 'welcome.start', (e) => { e.answer(1); e.setSetting('simplified', 'on'); });
-  add('Accessibility', 'a11', 'Read questions aloud', 'symptoms.daily', (e) => e.setSetting('readAloud', 'on'));
-  add('Accessibility', 'a12', 'Speak your answers turned off', 'symptoms.daily', (e) => e.setSetting('voiceInput', 'off'));
+  add('Accessibility', 's1', 'Settings: display and readability', 'record.details', (e) => e.openSettings(true, 'display'));
+  add('Accessibility', 's2', 'Settings: motor and touch', 'record.details', (e) => e.openSettings(true, 'motor'));
+  add('Accessibility', 's3', 'Settings: voice and audio', 'record.details', (e) => e.openSettings(true, 'voice'));
+  add('Accessibility', 's4', 'Settings: layout and navigation', 'record.details', (e) => e.openSettings(true, 'layout'));
+  add('Accessibility', 's5', 'Text size: larger (150%)', 'contact.ecLast', (e) => e.setSetting('text', '150'));
+  add('Accessibility', 's6', 'Text size: largest (200%)', 'contact.ecLast', (e) => e.setSetting('text', '200'));
+  add('Accessibility', 's6b', 'Largest text: choose screen', 'welcome.start', (e) => e.setSetting('text', '200'));
+  add('Accessibility', 's6c', 'Largest text: review', 'review.submit', (e) => e.setSetting('text', '200'));
+  add('Accessibility', 's7', 'High contrast', 'allergies.conflict', (e) => e.setSetting('contrast', 'high'));
+  add('Accessibility', 's8', 'Large buttons and wide spacing', 'insurance.group', (e) => { e.setSetting('buttons', 'large'); e.setSetting('spacing', 'wide'); });
+  add('Accessibility', 's10', 'Simplified form', 'welcome.start', (e) => { e.answer(1); e.setSetting('simplified', 'on'); });
+  add('Accessibility', 's11', 'Read questions aloud', 'symptoms.daily', (e) => e.setSetting('readAloud', 'on'));
+  add('Accessibility', 's12', 'Speak your answers turned off', 'symptoms.daily', (e) => e.setSetting('voiceInput', 'off'));
+  add('Accessibility', 's13', 'Settings open at 150% text', 'record.details', (e) => { e.setSetting('text', '150'); e.openSettings(true, 'display'); });
+  add('Accessibility', 's14', 'Settings open at 200% text', 'record.details', (e) => { e.setSetting('text', '200'); e.openSettings(true, 'motor'); });
+  add('Accessibility', 's15', 'Settings open: demo', 'record.details', (e) => e.openSettings(true, 'demo'));
+  add('Accessibility', 's16', 'Settings open in high contrast', 'record.details', (e) => { e.setSetting('contrast', 'high'); e.openSettings(true, 'voice'); });
 
   function apply(id) {
     const p = P.find((x) => x.id === id);

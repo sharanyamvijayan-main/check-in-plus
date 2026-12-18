@@ -1291,8 +1291,8 @@ CHECKIN.ui = (function () {
         <div class="pane" role="tabpanel">${tab.settings.filter((s) => !s.pending && (!s.requires || (CHECKIN.config || {})[s.requires])).map((s) => `
           <div class="setting" role="group" aria-labelledby="sl-${s.key}">
             <div class="sl" id="sl-${s.key}">${esc(s.label)}</div>${s.desc ? `<div class="sd">${esc(s.desc)}</div>` : '<div class="sd"></div>'}
-            <div class="seg">${s.options.map(([v, l]) =>
-              `<button aria-pressed="${st.settings[s.key] === v}" data-act="setSetting" data-id="${s.key}" data-v="${v}" data-k="set-${s.key}-${v}">${esc(l)}</button>`).join('')}</div>
+            <div class="setseg n${s.options.length}">${s.options.map(([v, l]) => { const on = st.settings[s.key] === v;
+              return `<button aria-pressed="${on}" data-act="setSetting" data-id="${s.key}" data-v="${v}" data-k="set-${s.key}-${v}">${on ? I('check') : ''}<span>${esc(l)}</span></button>`; }).join('')}</div>
           </div>`).join('')}</div>
       </div>
       <footer><button class="linkbtn" data-act="resetSettings" data-k="set-reset">${esc(A.reset)}</button><span>${esc(A.footer)}</span></footer>

@@ -300,18 +300,46 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .settings nav { border-right: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
 .settings nav button { text-align: left; border: 0; background: none; border-radius: var(--radius-sm); padding: 10px 12px; cursor: pointer; font-weight: 600; min-height: 48px; color: var(--ink); }
 .settings nav button[aria-selected="true"] { background: var(--action-tint); color: var(--action); box-shadow: inset 3px 0 0 var(--action); }
-.settings .pane { padding: 18px 24px; overflow-y: auto; }
+.settings .pane { padding: 18px 24px; overflow-y: auto; container-type: inline-size; }
 .setting { padding: 12px 0 18px; border-bottom: 1px solid var(--line); }
 .setting:last-child { border-bottom: 0; }
 .setting .sl { font-weight: 600; }
 .setting .sd { font-size: var(--fs-label); color: var(--muted); margin: 2px 0 10px; }
-.seg { display: flex; flex-wrap: wrap; gap: 8px; }
-.seg button {
-  flex: 1 1 auto; min-height: 48px; min-width: 88px; padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; font-weight: 600;
+/* Settings choices use their own class (.setseg) so the medication answer-row styles (.seg) never reach them.
+ * Each option is a separate outlined button; labels wrap inside the button instead of being clipped. */
+.setseg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); gap: 8px; }
+.setseg button {
+  min-width: 0; min-height: 52px; padding: 10px 14px; border-radius: var(--radius-sm); cursor: pointer;
   border: 2px solid var(--line-strong); background: var(--page); color: var(--ink);
+  font: inherit; font-size: var(--fs-label); font-weight: 600; line-height: 1.3; text-align: center;
+  display: flex; align-items: center; justify-content: center; gap: 6px; overflow-wrap: break-word;
 }
-.seg button[aria-pressed="true"] { border-color: var(--action); background: var(--action-tint); color: var(--action); }
-.settings footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--line); font-size: var(--fs-status); color: var(--muted); }
+.setseg button span { min-width: 0; }
+.setseg button svg { width: 1.1em; height: 1.1em; flex: none; stroke-width: 2.75; }
+.setseg button:hover { border-color: var(--action); }
+.setseg button[aria-pressed="true"] { border-color: var(--action); background: var(--action-tint); color: var(--action); }
+.setseg button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+:root[data-buttons="large"] .setseg button { min-height: 68px; }
+/* Four choices (text size): 2 x 2 in the side sheet, one row of four when there is room */
+.setseg.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 30rem) { .setseg.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.settings footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 24px; border-top: 1px solid var(--line); font-size: var(--fs-status); color: var(--muted); }
+.settings footer .linkbtn { flex: none; white-space: nowrap; min-height: 44px; }
+.settings header { gap: 16px; }
+
+/* Settings at 150% and 200% text: wider sheet, categories become a wrapping row on top, one scroll area */
+:root[data-text="150"] .settings, :root[data-text="200"] .settings { width: min(100vw, 1040px); right: max(0px, calc(50% - 720px)); }
+:root[data-text="150"] .settings .body, :root[data-text="200"] .settings .body { display: block; overflow-y: auto; }
+:root[data-text="150"] .settings nav, :root[data-text="200"] .settings nav { flex-direction: row; flex-wrap: wrap; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 24px; }
+:root[data-text="150"] .settings nav button[aria-selected="true"], :root[data-text="200"] .settings nav button[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--action); }
+:root[data-text="150"] .settings .pane, :root[data-text="200"] .settings .pane { overflow: visible; }
+:root[data-text="150"] .settings footer, :root[data-text="200"] .settings footer { flex-direction: column; align-items: flex-start; gap: 4px; }
+:root[data-text="200"] .setseg, :root[data-text="200"] .setseg.n4 { grid-template-columns: 1fr; }
+/* 200%: the whole sheet scrolls as one page (title stays pinned) so the footer does not eat the screen */
+:root[data-text="200"] .settings { display: block; overflow-y: auto; }
+:root[data-text="200"] .settings header { position: sticky; top: 0; z-index: 1; background: var(--page); }
+:root[data-text="200"] .settings .body { overflow: visible; }
+:root[data-text="200"] .setseg button { justify-content: flex-start; text-align: left; }
 
 /* Offline banner */
 .banner { display: flex; gap: 10px; align-items: center; padding: 10px 32px; background: var(--check-tint); color: var(--ink); border-bottom: 1px solid var(--check); font-size: var(--fs-label); }
@@ -360,8 +388,11 @@ button.srow:hover .t { text-decoration: underline; text-underline-offset: 3px; }
   .assistant { order: -1; }
   :root[data-side="left"] .app { direction: ltr; }
   .settings { width: 100vw; }
-  .settings .body { grid-template-columns: 1fr; }
-  .settings nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .settings .body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .settings nav { flex-direction: row; flex-wrap: wrap; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  .settings nav button { flex: none; }
+  .settings nav button[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--action); }
+  .settings footer { flex-direction: column; align-items: flex-start; gap: 4px; }
   .fields, .focusbox { grid-template-columns: 1fr; }
   .field.half { grid-column: 1 / -1; }
 }
