@@ -755,7 +755,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
 - `helperName` Helper
 - `helping` Helping: [name], [relationship]
 - `placeholder` Type your answer or a question
-- `send` Send
+- `send` Enter (was Send until 12/18)
 - `speak` Speak
 - `stop` Stop
 - `typeInstead` Type instead

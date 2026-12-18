@@ -87,7 +87,7 @@ window.CHECKIN = window.CHECKIN || {};
       helperName: (h) => (h.name ? `${h.name} (helping)` : 'Helper'),
       helping: (h) => `Helping: ${h.name ? `${h.name}, ` : ''}${h.rel.toLowerCase()}`,
       placeholder: 'Type your answer or a question',
-      send: 'Send',
+      send: 'Enter',   // 12/18: was 'Send'. Expert feedback (Michelle Novak): 'Enter' makes the button's purpose clearer
       speak: 'Speak',
       stop: 'Stop',
       typeInstead: 'Type instead',
