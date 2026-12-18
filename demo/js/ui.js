@@ -221,7 +221,6 @@ CHECKIN.ui = (function () {
   /* Welcome: layered AI disclosure. Layer 1 always shown; layer 2 opened by the patient. */
   function welcomeHTML() {
     const W = F.WELCOME;
-    const open = E.state.ui.privacyOpen;
     const ex = W.example;
     return `<div class="welcome">
       <p class="proto"><span class="tag">${esc(W.prototype.tag)}</span>${esc(W.prototype.text)}</p>
@@ -243,8 +242,7 @@ CHECKIN.ui = (function () {
         <div class="exf">${ex.fields.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
         <p class="exc">${esc(ex.caption)}</p>
       </figure>
-      <button class="treetoggle details" data-act="toggleTree" data-id="privacyOpen" aria-expanded="${open}" aria-controls="privacy-details" data-k="tg-privacyOpen">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(W.detailsLabel)}</span></button>
-      ${open ? `<div class="pdetails" id="privacy-details">${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="badge">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}</div>` : ''}
+      <button class="treetoggle details opens" data-act="openDoc" data-id="aiPrivacyMore" aria-haspopup="dialog" data-k="info-aiPrivacyMore"><span>${esc(W.detailsLabel)}</span>${I('chev')}</button>
     </div>`;
   }
 
@@ -1326,12 +1324,45 @@ CHECKIN.ui = (function () {
           ${L.groups.map((g) => `<h3>${esc(g.h)}</h3><dl>${g.rows.map(([k, t]) => `<div><dt>${k === 'record' ? `<span class="pill record">${esc(F.STATUS[k])}</span>` : pill(k)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`).join('')}
           <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
       }
+      if (INFO[st.ui.modal.doc]) return infoHTML(st.ui.modal.doc);
       const d = F.DOCS[st.ui.modal.doc];
       return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="doc-title">
         <h2 id="doc-title" tabindex="-1">${esc(d.title)}</h2><p>${esc(d.body)}</p>
         <div class="btns"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></div></div></div>`;
     }
     return '';
+  }
+
+  /* "How the assistant works" and "Privacy details" (12/18): centred pop-ups instead of
+   * expanding the page. Title and X stay at the top, Close at the bottom; only the middle scrolls. */
+  const chip = (t) => (t ? ` <span class="obchip proposed">${esc(t)}</span>` : '');
+  const detailsList = (W) => W.details.map((d) => `<section class="infosec"><h3>${esc(d.h)}${chip(d.tag)}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</section>`).join('');
+  const INFO = {
+    aiHow: (W) => ({
+      title: W.onboard.howLabel,
+      body: `<dl class="disclose infodl">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+        <section class="infosec infonote"><h3>${esc(W.example.title)}</h3><p>${esc(W.example.caption)}</p></section>`,
+    }),
+    aiPrivacy: (W) => ({
+      title: W.detailsLabel,
+      body: `<section class="infosec infolead"><h3>${esc(W.commitment.title)}${chip(W.commitment.tag)}</h3>
+          <ul class="infonever">${W.commitment.points.map((x) => `<li>${I('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
+          <p class="infomuted">${esc(W.commitment.note)}</p></section>
+        <section class="infosec"><h3>${esc(W.dataKinds.title)}${chip(W.dataKinds.tag)}</h3>
+          <div class="infokinds">${[W.dataKinds.kept, W.dataKinds.temp].map((k) => `<div><h4>${esc(k.h)}</h4><p>${esc(k.p)}</p></div>`).join('')}</div></section>
+        ${detailsList(W)}`,
+    }),
+    // The form's welcome step already shows the commitment and the two kinds of data
+    aiPrivacyMore: (W) => ({ title: W.detailsLabel, body: detailsList(W) }),
+  };
+  function infoHTML(doc) {
+    const m = INFO[doc](F.WELCOME);
+    return `<div class="scrim"><div class="dialog info" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+      <header class="infohead"><h2 id="doc-title" tabindex="-1">${esc(m.title)}</h2>
+        <button class="infox" data-act="closeModal" data-k="doc-x" aria-label="Close ${esc(m.title)}">${I('x')}</button></header>
+      <div class="infobody" id="info-body" data-scroll="info-${doc}" tabindex="0" role="region" aria-label="${esc(m.title)}">${m.body}</div>
+      <footer class="infofoot"><button class="btn primary" data-act="closeModal" data-k="doc-close">Close</button></footer>
+    </div></div>`;
   }
 
   /* Before you use the assistant (12/16, refined): a full page, read down then decide.
@@ -1344,9 +1375,8 @@ CHECKIN.ui = (function () {
     const O = W.onboard;
     const ex = W.example;
     const P = O.data;
-    const how = !!st.ui.agreeHow;
-    const det = !!st.ui.agreeDetails;
-    const tog = (id, label, open) => `<button class="treetoggle obtog" data-act="toggleTree" data-id="${id}" aria-expanded="${open}" aria-controls="${id}-body" data-k="tg-${id}">${I(open ? 'chevUp' : 'chevDown')}<span>${esc(label)}</span></button>`;
+    // 12/18: these open a pop-up instead of expanding the page (chevron after the label = opens elsewhere)
+    const tog = (doc, label) => `<button class="treetoggle obtog opens" data-act="openDoc" data-id="${doc}" aria-haspopup="dialog" data-k="info-${doc}"><span>${esc(label)}</span>${I('chev')}</button>`;
     const row = (cls, icon, r, extra = '') => `<section class="obrow ${cls}" aria-labelledby="ob-${cls}">
         <span class="obic" aria-hidden="true">${I(icon)}</span>
         <div><h2 class="obh" id="ob-${cls}">${esc(r.h)}${cls === 'data' ? ` <span class="obchip proposed">${esc(P.proposed)}</span>` : ''}</h2>
@@ -1382,16 +1412,7 @@ CHECKIN.ui = (function () {
             <p class="obfine">${esc(O.fine)}</p>
           </div>
           <div class="obmore">
-            <div class="obtogs">${tog('agreeHow', O.howLabel, how)}${tog('agreeDetails', W.detailsLabel, det)}</div>
-            ${how ? `<div class="obbody" id="agreeHow-body"><dl class="disclose">${W.layer1.map(([k, v]) => `<div class="drow"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-              <p class="obsmall">${esc(ex.caption)}</p></div>` : ''}
-            ${det ? `<div class="obbody" id="agreeDetails-body">
-              <div class="pd"><h3>${esc(W.commitment.title)} <span class="obchip proposed">${esc(W.commitment.tag)}</span></h3><p>${esc(W.commitment.note)}</p>
-                <ul class="obnever">${W.commitment.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-              <div class="pd"><h3>${esc(W.dataKinds.title)} <span class="obchip proposed">${esc(W.dataKinds.tag)}</span></h3>
-                ${[W.dataKinds.kept, W.dataKinds.temp].map((k) => `<p><b>${esc(k.h)}.</b> ${esc(k.p)}</p>`).join('')}</div>
-              ${W.details.map((d) => `<div class="pd"><h3>${esc(d.h)}${d.tag ? ` <span class="obchip proposed">${esc(d.tag)}</span>` : ''}</h3><p>${esc(d.p)}</p>${d.link ? `<button class="linkbtn" data-act="openDoc" data-id="${d.link.doc}" data-k="agdoc-${d.link.doc}">${esc(d.link.label)}</button>` : ''}</div>`).join('')}
-            </div>` : ''}
+            <div class="obtogs">${tog('aiHow', O.howLabel)}${tog('aiPrivacy', W.detailsLabel)}</div>
           </div>
         </div>
       </div></div>
@@ -1443,13 +1464,6 @@ CHECKIN.ui = (function () {
       }
     }
 
-    // Opening the privacy details brings them into view
-    if (reason === 'tree' && window.__lastToggle === 'privacyOpen' && st.ui.privacyOpen) {
-      const fs = root.querySelector('[data-scroll="choose"]');
-      const tg = fs && fs.querySelector('[data-id="privacyOpen"]');
-      if (tg) fs.scrollTop += tg.getBoundingClientRect().top - fs.getBoundingClientRect().top - 24;
-    }
-
     // Highlight fields that just changed
     for (const fid of st.flash) {
       const el = root.querySelector(`[data-fid="${fid}"]`);
@@ -1467,7 +1481,19 @@ CHECKIN.ui = (function () {
     else if (st.ui.scenario && reason === 'modal') target = root.querySelector('#scn-title');
     else if (reason === 'scenarioClose') target = root.querySelector('[data-k="scenario"]');
     else if (st.ui.timeout) target = root.querySelector('[data-k="still"]');
-    else if (st.ui.modal) target = root.querySelector('#doc-title');
+    else if (st.ui.modal) {
+      // re-renders while open (timer ticks) keep focus where it was inside the pop-up
+      const dlg = root.querySelector('.scrim .dialog');
+      const back = reason === 'modal' && st.ui.modalReturn && dlg && dlg.querySelector(`[data-k="${st.ui.modalReturn}"]`); // closed a pop-up opened from this one
+      st.ui.modalReturn = null;
+      const kept = reason !== 'modal' && dlg && ((active && dlg.querySelector(`[data-k="${active}"]`)) || (activeId && dlg.querySelector('#' + activeId)));
+      target = back || kept || root.querySelector('#doc-title');
+    }
+    else if (reason === 'modal' && st.ui.modalReturn) {
+      // back to the button that opened it, without moving the page
+      target = root.querySelector(`[data-k="${st.ui.modalReturn}"]`); st.ui.modalReturn = null;
+      if (target && !window.__noFocus) { target.focus({ preventScroll: true }); target = null; }
+    }
     else if (st.ui.agree && (reason === 'agree' || reason === 'modal')) target = root.querySelector('#agree-title');
     else if (reason === 'agreeClose') target = root.querySelector('[data-k="ans-0"]');
     else if (reason === 'settingsPanel') target = st.ui.settings ? root.querySelector('#set-title') : root.querySelector('[data-k="fab"]');
@@ -1574,7 +1600,7 @@ CHECKIN.ui = (function () {
       case 'saveNewMed': E.saveNewMed(); break;
       case 'medNotFound': E.medNotFound(); break;
       case 'medChange': { const f = E.state.fields[id]; const k = b.dataset.key; E.chooseMedChange(id, k, f && f.change && f.change[k] === b.dataset.v ? '' : b.dataset.v); break; }
-      case 'openDoc': E.openDoc(id); break;
+      case 'openDoc': E.openDoc(id, b.dataset.k); break;
       case 'openPicker': E.openPicker(id, b.dataset.target || null); break;
       case 'pickItem': E.pickItem(id, b.dataset.v); break;
       case 'saveItem': { const a = E.state.ui.adding; window.__medFocus = a && a.kind === 'famcond' ? `famother-${a.target}` : `add-${a && a.kind}`; E.saveItem(); break; }

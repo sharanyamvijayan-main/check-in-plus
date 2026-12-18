@@ -59,7 +59,7 @@ Written for: Sharanya, to review and edit the wording. Generated from the demo i
   - `back` Go back
   - `fine` You can switch to the form at any time, even after you agree.
 
-### Page after choosing the assistant (`onboard` = what shows first; the rest opens under “How the assistant works” and “Privacy details”) `WELCOME`
+### Page after choosing the assistant (`onboard` = what shows first; the rest opens in pop-ups from “How the assistant works” and “Privacy details”) `WELCOME`
 Shown only after tapping With the assistant, under the heading in `agree` above. Not shown before the choice.
 - *Prototype notice:*
   - *Tag:* Prototype
@@ -128,7 +128,7 @@ Shown only after tapping With the assistant, under the heading in `agree` above.
     - Relationship · Daughter
     - Their phone · Not given yet. Staff will ask
   - *Caption:* One answer fills two fields and notes what’s still needed. Later questions build on it, so you don’t repeat yourself or tap into each box.
-- *Details toggle:* Privacy details
+- *Details link (opens a pop-up):* Privacy details
 - *Details:*
   - **What the assistant sees**
     - *Text:* Your clinic record from your last visit and what you share during check-in. In this prototype, the record is made up.

@@ -1585,7 +1585,9 @@ CHECKIN.engine = (function () {
   /* ── Errors and notices ────────────────────────────────── */
   function setError(kind, extra) { st.ui.error = kind ? { kind, ...(extra || {}) } : null; st.ui.voice = null; emit(); }
   function dismiss() { st.ui.error = null; st.ui.notice = null; emit(); }
-  function closeModal() { st.ui.modal = null; emit('modal'); }
+  /* Closing a pop-up opened from another pop-up (the privacy notice inside "Privacy details")
+   * goes back to that one. Closing the last one returns focus to the button that opened it (12/18). */
+  function closeModal() { const m = st.ui.modal; st.ui.modal = (m && m.prev) || null; st.ui.modalReturn = (m && m.from) || null; emit('modal'); }
   /* The assistant disclosure pop-up (welcome.start) */
   let agreeing = false;
   function openAgree() { touch(); st.ui.agree = true; emit('agree'); }
@@ -1593,7 +1595,8 @@ CHECKIN.engine = (function () {
   function agreeAssistant() { st.ui.agree = false; st.ui.agreeDetails = false; st.ui.agreeHow = false; agreeing = true; try { answer(0); } finally { agreeing = false; } }
   // "Use the form instead" from the assistant page: straight to the form
   function agreeForm() { st.ui.agree = false; st.ui.agreeDetails = false; st.ui.agreeHow = false; answer(1); }
-  function openDoc(doc) { touch(); st.ui.modal = { doc }; emit('modal'); }
+  // from = data-k of the button that opened it; prev = a pop-up this one was opened from
+  function openDoc(doc, from) { touch(); st.ui.modal = { doc, from: from || null, prev: st.ui.modal || null }; emit('modal'); }
 
   /* ── Composer and voice state (UI calls these) ─────────── */
   function openComposer() { touch(); st.ui.composer = true; st.ui.error = null; emit('composer'); }
